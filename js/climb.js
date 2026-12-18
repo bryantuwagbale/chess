@@ -49,15 +49,15 @@ export const climb = {
 let note = '';
 const plural = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
 function saveBackup() {
-  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(store.backup())], { type: 'application/json' })), download: `climb-backup-${today()}.json` });
-  document.body.append(a); a.click(); a.remove(); say(`Saved climb-backup-${today()}.json to your downloads.`);
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(store.backup())], { type: 'application/json' })), download: `chess-trainer-backup-${today()}.json` });
+  document.body.append(a); a.click(); a.remove(); say(`Saved chess-trainer-backup-${today()}.json to your downloads.`);
 }
 function say(t, ...kids) { const m = $('#bmsg'); if (m) m.replaceChildren(h('p', { class: 'small' }, t), ...kids); }
 async function readBackup(input) {
   const f = input.files && input.files[0]; input.value = ''; if (!f) return; let x = null;
-  try { x = JSON.parse(await f.text()); if (!x || x.app !== 'climb' || !x.state) throw 0; } catch { return say("That file isn't a Climb backup."); }
+  try { x = JSON.parse(await f.text()); if (!x || x.app !== 'climb' || !x.state) throw 0; } catch { return say("That file isn't a Chess Trainer backup."); }
   const when = x.at ? new Date(x.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'that file';
   say(`Replace this device's progress with the backup from ${when}? It has ${plural(x.state.reps || 0, 'position')} and ${plural(Object.keys(x.docs.ratings || {}).length, 'rating')}.`,
-    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: () => { try { store.restore(x); note = `Restored the backup from ${when}.`; climb.draw(); note = ''; } catch { say("That file isn't a Climb backup."); } } }, 'Replace'), h('button', { type: 'button', onclick: () => say('Kept what this device has.') }, 'Cancel')));
+    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: () => { try { store.restore(x); note = `Restored the backup from ${when}.`; climb.draw(); note = ''; } catch { say("That file isn't a Chess Trainer backup."); } } }, 'Replace'), h('button', { type: 'button', onclick: () => say('Kept what this device has.') }, 'Cancel')));
 }
 const flag = () => { const g = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); g.append(s('path', { d: 'M7 3v18', class: 'pole' }), s('path', { d: 'M8 4l11 4-11 5z', class: 'cloth' })); return g; };

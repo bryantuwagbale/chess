@@ -1,4 +1,4 @@
-# Climb
+# Chess Trainer
 
 Chess training for climbing in Chess.com rapid. The first goal is 800, and the app keeps going after that.
 

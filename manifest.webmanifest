@@ -1,6 +1,6 @@
 {
- "name": "Climb: chess training",
- "short_name": "Climb",
+ "name": "Chess Trainer",
+ "short_name": "Chess Trainer",
  "description": "Chess training for climbing in rapid: five positions at a time, a move-by-move explainer, an untimed practice bot and game review.",
  "start_url": "./",
  "scope": "./",
