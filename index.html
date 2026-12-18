@@ -7,7 +7,7 @@
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <meta name="theme-color" content="#1b1f27">
 <meta name="claude:search" content="A chess trainer for climbing in Chess.com rapid: start around 500, reach 800 first, then keep setting higher goals. Solve five positions at a time, then step through what happens next move by move, with a plain-word note and a material count for each move. Learn what to do after development in the London, King&#39;s Indian and Pirc, play an untimed bot from 500 to 1600 that saves every move, and paste your own games to find the moves that decided them. Dark slate-blue glass look in the style of the Chess.com Glass theme, with periwinkle buttons, a rating chart, red clock flags and a periwinkle pawn icon on black. Also known as a chess tactics app, puzzle trainer or game review tool.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="pieces.css">
@@ -59,8 +59,8 @@ main{flex:1;width:100%;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .pick{position:relative}.pick::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}.pick select{appearance:none;background:var(--raise);border:0;border-radius:10px;min-height:44px;padding:0 32px 0 14px;font-size:16px;font-weight:600}
 .pick option{background:var(--deep);color:var(--ink)}
 #ask{padding:0 14px;font-size:19px;line-height:1.28;font-weight:650;min-height:49px;display:flex;align-items:flex-end;text-wrap:pretty}
-.board{position:relative;width:min(100%,max(300px,calc(100dvh - 306px)));aspect-ratio:1;margin:0 auto;user-select:none;-webkit-user-select:none}
-.board.live{touch-action:none}
+.board{position:relative;width:min(100%,max(288px,calc(100vh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))));width:min(100%,max(288px,calc(100svh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))));aspect-ratio:1;margin:0 auto;user-select:none;-webkit-user-select:none}
+.board:not(.mini){overflow:hidden;overflow:clip}.board.live{touch-action:none}
 .grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
 .sq{position:relative;border:0;padding:0;margin:0;border-radius:0;min-height:0;cursor:default}
 .live .sq{cursor:pointer}
@@ -82,7 +82,7 @@ main{flex:1;width:100%;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .bad line{stroke:#ff7a68}.bad path{fill:#ff7a68}.bad{opacity:.95}
 .promo{position:absolute;inset:auto 0 0;margin:auto;top:0;height:25%;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:var(--deep);z-index:4}
 .promo .wq{background-image:var(--wq)!important}.promo .wn{background-image:var(--wn)!important}.promo .wr{background-image:var(--wr)!important}.promo .wb{background-image:var(--wb)!important}.promo .bq{background-image:var(--bq)!important}.promo .bn{background-image:var(--bn)!important}.promo .br{background-image:var(--br)!important}.promo .bb{background-image:var(--bb)!important}.promo button{background-color:var(--sqL)!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;min-height:0!important;padding:0!important}
-#loop{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 12px}
+#loop{display:grid;grid-template-columns:repeat(4,1fr) 28px;gap:6px;padding:0 12px}
 #loop li{text-align:center;font-size:15px;font-weight:600;line-height:30px;border-radius:8px;color:var(--soft);background:var(--deep);transition:background .2s}
 #loop li.done::before{content:"";display:inline-block;width:6px;height:11px;margin-right:7px;border:solid var(--soft);border-width:0 2.4px 2.4px 0;transform:rotate(42deg) translate(-1px,-1px)}
 #loop li.lit{background:var(--go);color:var(--pen)}#loop li.lit.done::before{border-color:var(--pen)}
@@ -164,6 +164,20 @@ table{border-collapse:collapse;width:100%;max-width:420px}td{padding:2px 8px 2px
   .rail,#ask,#loop,#panel{grid-column:2;padding-left:0;padding-right:0;margin:0}#panel[data-card="1"]{padding:18px 20px 20px}#ask{font-size:23px;min-height:62px;align-items:flex-start}
   #plans,#play,#review,#climb{padding:36px 28px 56px;gap:44px}.open{grid-template-columns:360px minmax(0,1fr);gap:32px}
 }
+
+button.info{min-height:0!important;width:26px;height:26px;padding:0!important;border-radius:50%!important;border:1.5px solid var(--line)!important;background:transparent!important;color:var(--soft)!important;font:italic 700 15px/1 Georgia,"Times New Roman",serif!important;display:inline-grid;place-items:center;position:relative;flex:none;vertical-align:middle;text-transform:none}
+button.info::after{content:"";position:absolute;inset:-9px}
+#panel button.info{border-color:var(--cline)!important;color:var(--csoft)!important}
+#loop li.qi{background:transparent!important;display:grid;place-items:center}
+#panel.story .shr{display:flex;align-items:center;gap:10px}
+#sheet{border:0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:560px;max-height:85dvh;overflow:auto;border-radius:22px 22px 0 0;background:var(--card);color:var(--cink);box-shadow:0 -14px 40px #0009}
+#sheet::backdrop{background:#000a;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#sheet h2{margin-bottom:8px}#sheet p{line-height:1.5;color:var(--csoft)}#sheet p+p{margin-top:8px}#sheet button.main{margin-top:18px;width:100%}
+.board{-webkit-touch-callout:none}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+@media(min-width:860px){#sheet{margin:auto;border-radius:22px;padding:26px}}
+#panel .small+.acts{margin-top:10px}
+@media(max-height:740px) and (max-width:859px){#panel.story .detail{min-height:2.9em}.ctl{margin:8px 0 6px}}
 </style>
 </head>
 <body data-tab="train">
@@ -180,7 +194,7 @@ table{border-collapse:collapse;width:100%;max-width:420px}td{padding:2px 8px 2px
     <div class="rail"><div id="walk" role="img"></div><div id="tools"></div></div>
     <p id="ask" aria-live="polite">Setting up the board.</p>
     <div id="board" class="board"></div>
-    <ol id="loop" aria-label="Four questions to ask before every move"><li data-q="safe">Safe?</li><li data-q="free">Free?</li><li data-q="force">Force?</li><li data-q="plan">Plan?</li></ol>
+    <ol id="loop" aria-label="Four questions to ask before every move"><li data-q="safe">Safe?</li><li data-q="free">Free?</li><li data-q="force">Force?</li><li data-q="plan">Plan?</li><li class="qi"><button type="button" class="info" data-info="loop" aria-label="About: the four questions">i</button></li></ol>
     <div id="panel" aria-live="polite"></div>
   </section>
   <section id="plans" aria-label="Plans" hidden></section>

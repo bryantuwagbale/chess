@@ -29,7 +29,7 @@ stage.init(); boot(); rating(); go(here()); setTimeout(() => loadBank().catch(()
 if (window.top === window && !window.claude) {
   const add = (t, a) => document.head.append(Object.assign(document.createElement(t), a));
   add('link', { rel: 'manifest', href: 'manifest.webmanifest' }); add('link', { rel: 'apple-touch-icon', href: 'icons/apple-touch-icon.png' });
-  add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }); add('meta', { name: 'apple-mobile-web-app-title', content: 'Climb' }); add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black' });
+  add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }); add('meta', { name: 'apple-mobile-web-app-title', content: 'Climb' }); add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) addEventListener('load', () => { const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } }); navigator.serviceWorker.register('sw.js').catch(() => { }); }); // a new version takes over on the next open, with one reload
 }
 window.claude?.hot?.snapshot?.(() => ({ tab: here(), draft: review.draft }));

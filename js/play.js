@@ -6,7 +6,7 @@ import { think } from './think.js';
 import { botMove, LEVELS, depthFor } from './bot.js';
 import { store, today } from './store.js';
 import { OPEN, SETUP } from './plans.js';
-import { stage, h, pause, cap, $ } from './stage.js';
+import { stage, info, h, pause, cap, $ } from './stage.js';
 
 const SETS = { london: ['London', 'White'], d4: ["King's Indian", 'Black, vs d4'], e4: ['Pirc', 'Black, vs e4'], queen: ['Queen mate', 'Finish a won game'], rook: ['Rook mate', 'Finish a won game'] };
 const ENDS = { queen: '8/8/8/3k4/8/8/8/3QK3 w - - 0 1', rook: '8/8/8/3k4/8/8/8/R3K3 w - - 0 1' };
@@ -23,7 +23,7 @@ export const play = {
     stage.own(null); const box = $('#play'), S = store.S; box.hidden = false; let set = SETS[S.prefs.set] ? S.prefs.set : 'london', lv = S.prefs.bot;
     const main = h('header', { class: 'lead' }, h('h1', {}, 'Got 20 quiet minutes?'), h('p', {}, 'A rated game started at work is how the timeouts happen. If you might get pulled away, play here. It saves every move and never runs out.'),
       h('div', { class: 'doors' }, h('button', { type: 'button', class: step === 'rated' ? 'door on' : 'door', 'aria-pressed': step === 'rated', onclick: () => this.home('rated') }, h('b', {}, 'Yes, play rated'), h('small', {}, 'Chess.com, 10 minutes or longer')), h('button', { type: 'button', class: step === 'rated' ? 'door' : 'door on', 'aria-pressed': step !== 'rated', onclick: () => this.home('') }, h('b', {}, 'No, play here'), h('small', {}, 'No clock. Walk off any time'))));
-    const body = step === 'rated' ? this.logForm() : h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => this.start(set, lv) }, 'Start'));
+    const body = step === 'rated' ? this.logForm() : h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.querySelector('legend').append(' ', info('bot')); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => this.start(set, lv) }, 'Start'));
     box.replaceChildren(main, body);
   },
   logForm() {

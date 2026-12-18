@@ -119,10 +119,13 @@ export function fixText(b, T, m, done = true) {
   return still || !guards ? '' : say(`Your ${p} now guards it.`, `The fix: guard it with the ${p}.`);
 }
 
+// One move's effect on the totals: a capture wins that piece; a promotion swaps a pawn for the new piece.
+function count(m, me, hc, oc) { const k = mCap(m) & 7, pro = mPro(m); if (k) (me ? hc : oc)[k]++; if (pro) { (me ? hc : oc)[pro]++; (me ? oc : hc)[P]++; } }
+
 // What a whole line wins or loses for the hero.
 export function lineTally(fen, line, hero) {
   const b = new Board(fen), hc = [0, 0, 0, 0, 0, 0, 0], oc = [0, 0, 0, 0, 0, 0, 0];
-  for (const u of line) { const m = b.find(u); if (!m) break; const k = mCap(m) & 7; if (k) (b.turn === hero ? hc : oc)[k]++; b.make(m); }
+  for (const u of line) { const m = b.find(u); if (!m) break; count(m, b.turn === hero, hc, oc); b.make(m); }
   return tally(hc, oc);
 }
 
@@ -146,7 +149,7 @@ export function buildSteps(fen, line, hero, { lead = '', last = [] } = {}) {
   for (const m of ms) { d.make(m); mats.push(points(d, hero)); } const end = mats.length ? mats[mats.length - 1] : start;
   const steps = [{ fen, last, arrows: F.arrows, head: lead || 'Before your move.', text: F.text, mat: start, me: false, chk: false }]; let prev = 0;
   ms.forEach((m, i) => {
-    const me = b.turn === hero, k = mCap(m) & 7; if (k) (me ? hc : oc)[k]++;
+    const me = b.turn === hero; count(m, me, hc, oc);
     const s = narrate(b, m, hero, prev, { start, after: mats[i], end, last: i === ms.length - 1 }); b.make(m); prev = m;
     steps.push({ fen: b.fen(), last: [mFrom(m), mTo(m)], arrows: s.arrows, head: s.head, text: s.text, mat: mats[i], me, chk: b.inCheck(), mate: s.mate });
   });

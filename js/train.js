@@ -5,7 +5,7 @@ import { buildSteps, settle, withTail, lineTally, fixText } from './line.js';
 import { Story } from './story.js';
 import { think } from './think.js';
 import { store } from './store.js';
-import { stage, h, pause, cap, num, $ } from './stage.js';
+import { stage, h, pause, cap, num, $, info } from './stage.js';
 
 export const Q = {
   safe: ['Safe?', 'Their last move attacks something. Find it before you plan anything.'], free: ['Free?', 'Something of theirs has no real guard. Scan every piece.'],
@@ -71,7 +71,7 @@ export class Rep {
     if (lm) { await pause(420); if (!this.live) return; b.make(lm); } this.b = b; this.home = b.fen(); stage.board.show(b, { last: this.last }); this.turn();
   }
   turn(t) { stage.ask(t || `${this.lead} ${this.tail}`.trim()); stage.board.allow(this.hero); this.busy = false; }
-  idle() { stage.panel({ text: !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : '', buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
+  idle() { stage.panel({ small: !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : '', buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
   key() { return this.seq ? this.seq[this.k] : this.rep.best; }
   hint() {
     if (!this.b || this.busy) return; const t = this.rep.t; this.hints++;
@@ -116,7 +116,7 @@ export class Rep {
         s1.text = [job && job.why, !same ? (r.rt ? `In the real game a ${num(r.rt)} played ${say(c, bm)}. ${bj.why}` : `Strongest was ${say(c, bm)}. ${bj.why}`) : r.rt ? `Same move a ${num(r.rt)} chose here.` : '', r.src ? this.past() : ''].filter(Boolean).join(' ');
       } });
     }
-    const title = r.t === 'safe' ? (v === 1 && !this.hints && !this.wrong ? 'Safe. You saw it.' : 'Safe.') : r.t === 'free' ? 'Free material.' : 'Found it.';
+    const title = S => r.t === 'safe' ? (v === 1 && !this.hints && !this.wrong ? 'Safe. You saw it.' : 'Safe.') : r.t === 'free' ? (S.sum.net > 0 || S.steps[S.steps.length - 1].mate ? 'Free material.' : 'Best move here.') : 'Found it.';
     const T = r.t === 'safe' && !r.src ? threats(c, 150)[0] : null, g = r.t === 'free' && m ? gains(c).find(x => x.to === mTo(m)) : null;
     const lead = [T ? `${threatText(c, T, this.them, true)} ${fixText(c, T, m)}`.trim() : g ? cap(whyWinnable(c, g.from, g.to, true)) + '.' : '', r.src ? this.past() || (r.t === 'free' ? '' : 'That was the strongest move.') : ''].filter(Boolean).join(' ');
     return this.follow({ pos: before, first: u, title, tone, ctx, lead, buttons: next });
@@ -161,14 +161,15 @@ export class Rep {
       const s1 = S.steps[1]; if (!s1) return; s1.text = lead || s1.text; let piece = '';
       if (L.hl.length > 1) { const c = new Board(pos); c.play(L.hl[0]); const x = c.find(L.hl[1]); if (x) { piece = NAMES[c.b[mTo(x)] & 7]; s1.text += ` Your ${piece} on ${sqName(mTo(x))} is still attacked. Tap \u203a to see why that's fine.`; s1.arrows = [...s1.arrows, [mFrom(x), mTo(x), 'bad']]; } }
       if (!fin) return; const n = S.steps.length - 1, alt = piece ? lineTally(pos, L.ln, this.hero) : null;
-      S.steps[n].bold = [S.sum.text, alt && alt.net > 0 ? `If they don't take your ${piece}, ${alt.s.replace("you've", "you've still")}.` : ''].filter(Boolean).join(' ');
+      S.steps[n].bold = [S.sum.text, alt && alt.net > 0 ? `If they don't take your ${piece}, ${alt.s.replace("you've", "you've still")}.` : '', S.sum.net < 0 && first === this.rep.best ? 'Nothing saves everything here. This loses the least.' : ''].filter(Boolean).join(' ');
     };
     const build = (L, fin) => { const S = buildSteps(pos, L.hl.length > 1 ? L.hl : L.ln, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); edit(S, L, fin); return S; };
     const pre = this.cached(pos, first), S0 = build(pre || { ln: [first], hl: [] }, !!pre), view = ++this.view;
-    this.hush(); const st = this.story = new Story({ steps: S0.steps, at: 1, title, tone, flip: this.hero === BLACK, buttons, small, wait: !pre });
+    const name = S => typeof title === 'function' ? title(S) : title;
+    this.hush(); const st = this.story = new Story({ steps: S0.steps, at: 1, title: name(S0), tone, flip: this.hero === BLACK, buttons, small, wait: !pre });
     this.full = pre ? S0.steps : null; this.lights(S0, null, done); st.show(); if (pre) return;
     let L; try { L = await this.lineFor(pos, first); } catch { L = { ln: [first], hl: [] }; }
-    if (!this.live || this.story !== st) return; const S = build(L, true); this.full = S.steps; if (view === this.view) { st.extend(S.steps); this.lights(S, null, done); }
+    if (!this.live || this.story !== st) return; const S = build(L, true); this.full = S.steps; if (view === this.view) { st.extend(S.steps); st.retitle(name(S)); this.lights(S, null, done); }
   }
   cached(pos, first) {
     const r = this.rep, sp = s => (s || '').split(' ').filter(Boolean); if (pos !== this.home) return null;
@@ -214,7 +215,7 @@ export const train = {
   onMove(m) { this.cur && this.cur.onMove(m); },
   tools() {
     const n = Object.keys(store.S.srs).length, o = [['mix', 'Mix'], ['safe', 'Safe?'], ['free', 'Free?'], ['force', 'Force?'], ['plan', 'Plan?'], ['mine', `Mistakes (${n})`]];
-    stage.tools([h('label', { class: 'pick' }, h('span', { class: 'vh' }, 'What to train'), h('select', { id: 'filter', onchange: e => { this.filter = e.target.value; this.res = []; if (this.cur) this.cur.leave(); this.cur = null; this.tools(); stage.walk(this.res); this.go(); } }, o.map(([v, t]) => h('option', { value: v, selected: v === this.filter }, t))))]);
+    stage.tools([h('label', { class: 'pick' }, h('span', { class: 'vh' }, 'What to train'), h('select', { id: 'filter', onchange: e => { this.filter = e.target.value; this.res = []; if (this.cur) this.cur.leave(); this.cur = null; this.tools(); stage.walk(this.res); this.go(); } }, o.map(([v, t]) => h('option', { value: v, selected: v === this.filter }, t)))), info('filter')]);
   },
   go() {
     const r = pickRep(this.filter, this.res.length);
