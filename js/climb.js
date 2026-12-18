@@ -42,7 +42,7 @@ export const climb = {
           h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => saveBackup() }, 'Save a backup'), h('label', { class: 'filebtn' }, h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
           h('div', { id: 'bmsg', role: 'status' }, note ? h('p', { class: 'small' }, note) : null)),
         h('p', { class: 'small', id: 'where' }, store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'),
-        h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analysed there with Stockfish and checked again here. The opponent and the game review run on a small engine written for this page. It is strong enough to catch dropped pieces and short tactics, and weaker than Stockfish on deep ones. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('claude-share', {}))].filter(Boolean));
+        h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. The opponent and the game review run on a small engine written for this page. It is strong enough to catch dropped pieces and short tactics, and weaker than Stockfish on deep ones. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('claude-share', {}))].filter(Boolean));
     const c = box.querySelector('.chart'); if (c) chart(c, R, P.goal, P.by);
   }
 };

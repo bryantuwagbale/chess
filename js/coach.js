@@ -51,7 +51,7 @@ export function freeText(b, g) { return `Their ${on(b, g.to)} can be taken by yo
 const JOBS = {
   castle: ['Castle', 1], threat: ['Make a threat', 1], kick: ['Kick a piece', 1], break: ['Pawn break', 1], outpost: ['Outpost', 1], advance: ['Knight forward', 1],
   open: ['Rook to an open file', 1], aim: ['Aim at the king', 1], storm: ['Pawn storm', 1], trade: ['Trade while ahead', 1], develop: ['Finish developing', 1], upgrade: ['Upgrade a piece', 1],
-  connect: ['Connect the rooks', 1], swap: ['Even trade', 2], space: ['Take space', 2], support: ['Back up the centre', 2], guard: ['Deny a square', 2], air: ['Give the king air', 2], nudge: ['Small upgrade', 2]
+  connect: ['Connect the rooks', 1], swap: ['Even trade', 2], space: ['Take space', 2], support: ['Back up the center', 2], guard: ['Deny a square', 2], air: ['Give the king air', 2], nudge: ['Small upgrade', 2]
 };
 export const jobName = k => JOBS[k][0], jobTier = k => JOBS[k][1];
 const job = (k, why) => ({ k, name: JOBS[k][0], tier: JOBS[k][1], why });
@@ -85,13 +85,13 @@ export function planOf(b, m) {
       const kf = ek & 7, side = kf > 4 ? 1 : kf < 3 ? -1 : 0, pf = t & 7, ok = b.kg[us >> 3] & 7;
       const wing = side === 1 ? pf > 4 : side === -1 ? pf < 3 : false, mine = side === 1 ? ok > 4 : ok < 3;
       const locked = b.b[0x33] === 1 && b.b[0x43] === 9 || b.b[0x34] === 1 && b.b[0x44] === 9 || b.b[0x43] === 1 && b.b[0x53] === 9;
-      if (!cap && wing && rel >= 3 && relF >= 1 && (!mine || (locked && pf === 5))) return job('storm', `It marches at their king on ${sqName(ek)}. ${mine ? 'The centre is locked, so they cannot punish it quickly.' : 'Your own king is on the other side, so the push costs you little.'}`);
+      if (!cap && wing && rel >= 3 && relF >= 1 && (!mine || (locked && pf === 5))) return job('storm', `It marches at their king on ${sqName(ek)}. ${mine ? 'The center is locked, so they cannot punish it quickly.' : 'Your own king is on the other side, so the push costs you little.'}`);
       if (cap) return see > 60 ? null : job(ahead >= 200 ? 'trade' : 'swap', ahead >= 200 ? 'You are ahead, and every even trade makes that lead count for more.' : `Pawn for pawn. It opens the ${FILES[f & 7]}-file.`);
       if (hitsPiece) return job('threat', `It opens an attack on their ${on(b, hitsPiece.to)}.`);
       const cover = [t + (us ? -15 : 15), t + (us ? -17 : 17)].filter(q => !(q & 0x88));
       const held = cover.find(q => b.b[q] === (us | P) && (q & 7) > 1 && (q & 7) < 5 && [3, 4].includes(q >> 4));
       if (held !== undefined) return job('support', `It guards your pawn on ${sqName(held)}.`);
-      if ((pf === 3 || pf === 4) && rel >= 3) return job('space', `A centre pawn on ${sqName(t)} keeps their pieces off ${list(cover.map(sqName))}.`);
+      if ((pf === 3 || pf === 4) && rel >= 3) return job('space', `A center pawn on ${sqName(t)} keeps their pieces off ${list(cover.map(sqName))}.`);
       if (rel === 2 && (pf === 0 || pf === 7)) {
         const q = cover[0], x = b; let who = -1; for (const a of x.attackers(q, them)) if ([N, B].includes(b.b[a] & 7)) who = a;
         if (who >= 0 && !b.b[q]) return job('guard', `Their ${on(b, who)} can no longer use ${sqName(q)}.`);
