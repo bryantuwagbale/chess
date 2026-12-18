@@ -7,6 +7,8 @@ import { play } from './play.js';
 import { review } from './review.js';
 import { climb } from './climb.js';
 
+// Opened from the Home Screen: the CSS then clears the status bar's blur and fills the screen.
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) document.documentElement.classList.add('app');
 const TABS = { train, plans, play, review, climb }; let cur = null;
 play.review = g => { location.hash = 'review'; go('review', () => review.fromBot(g)); };
 function go(name, then) {

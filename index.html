@@ -13,6 +13,10 @@
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--lift:0px}
+/* Home Screen app: iOS blurs a band just under the status bar, so the first row starts below it */
+html.app{--lift:36px}
+@media(max-height:700px){html.app{--lift:20px}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -34,11 +38,12 @@ button.plain{border-color:transparent!important;padding:0 10px!important;text-de
 
 /* frame */
 .top{display:none}
-nav{position:fixed;inset:auto 0 0;z-index:5;background:#171b22f2;border-top:1px solid #ffffff14;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;inset:auto 0 0;z-index:5;background:#171b22f2;border-top:1px solid #ffffff14;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:var(--sab)}
 nav a{display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;color:var(--soft);text-decoration:none;font-size:13px;font-weight:550;border-top:3px solid transparent}
 nav a[aria-current]{color:var(--ink);border-top-color:var(--go)}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-main{flex:1;width:100%;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+main{flex:1;width:100%;padding-bottom:calc(60px + var(--sab))}
+main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its section up under the status bar */
 
 /* stage */
 #stage{display:grid;gap:8px;padding:8px 0 12px;max-width:560px;margin:0 auto}
@@ -59,7 +64,7 @@ main{flex:1;width:100%;padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .pick{position:relative}.pick::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}.pick select{appearance:none;background:var(--raise);border:0;border-radius:10px;min-height:44px;padding:0 32px 0 14px;font-size:16px;font-weight:600}
 .pick option{background:var(--deep);color:var(--ink)}
 #ask{padding:0 14px;font-size:19px;line-height:1.28;font-weight:650;min-height:49px;display:flex;align-items:flex-end;text-wrap:pretty}
-.board{position:relative;width:min(100%,max(288px,calc(100vh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))));width:min(100%,max(288px,calc(100svh - 330px - env(safe-area-inset-bottom) - env(safe-area-inset-top))));aspect-ratio:1;margin:0 auto;user-select:none;-webkit-user-select:none}
+.board{position:relative;width:min(100%,max(288px,calc(100vh - 330px - var(--sab) - var(--sat) - var(--lift))));width:min(100%,max(288px,calc(100svh - 330px - var(--sab) - var(--sat) - var(--lift))));aspect-ratio:1;margin:0 auto;user-select:none;-webkit-user-select:none}
 .board:not(.mini){overflow:hidden;overflow:clip}.board.live{touch-action:none}
 .grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
 .sq{position:relative;border:0;padding:0;margin:0;border-radius:0;min-height:0;cursor:default}
@@ -170,11 +175,19 @@ button.info::after{content:"";position:absolute;inset:-9px}
 #panel button.info{border-color:var(--cline)!important;color:var(--csoft)!important}
 #loop li.qi{background:transparent!important;display:grid;place-items:center}
 #panel.story .shr{display:flex;align-items:center;gap:10px}
-#sheet{border:0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));margin:auto auto 0;width:100%;max-width:560px;max-height:85dvh;overflow:auto;border-radius:22px 22px 0 0;background:var(--card);color:var(--cink);box-shadow:0 -14px 40px #0009}
+#sheet{border:0;padding:22px 20px calc(20px + var(--sab));margin:auto auto 0;width:100%;max-width:560px;max-height:85dvh;overflow:auto;border-radius:22px 22px 0 0;background:var(--card);color:var(--cink);box-shadow:0 -14px 40px #0009}
 #sheet::backdrop{background:#000a;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 #sheet h2{margin-bottom:8px}#sheet p{line-height:1.5;color:var(--csoft)}#sheet p+p{margin-top:8px}#sheet button.main{margin-top:18px;width:100%}
 .board{-webkit-touch-callout:none}
-body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body{padding:calc(var(--sat) + var(--lift)) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+/* Home Screen app on a phone: the board screens fill the height, cards sit just above the tabs and the buttons stay in thumb reach */
+@media(max-width:859px){
+  html.app main{display:flex;flex-direction:column}
+  html.app #stage{flex:1 0 auto;width:100%;display:flex;flex-direction:column}
+  html.app #panel[data-card="1"]{margin-top:auto}
+  html.app #panel:not([data-card="1"]){flex:1 0 auto;display:flex;flex-direction:column}
+  html.app #panel:not([data-card="1"])>.acts:last-child{margin-top:auto}
+}
 @media(min-width:860px){#sheet{margin:auto;border-radius:22px;padding:26px}}
 #panel .small+.acts{margin-top:10px}
 @media(max-height:740px) and (max-width:859px){#panel.story .detail{min-height:2.9em}.ctl{margin:8px 0 6px}}
