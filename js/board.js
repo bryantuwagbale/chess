@@ -51,7 +51,7 @@ export class BoardView {
     this.svg.innerHTML = a.map(([f, t, k]) => {
       const [x1, y1] = this.xy(f).map(v => v * 10 + 5), [x2, y2] = this.xy(t).map(v => v * 10 + 5), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, ex = x2 - ux * 2.2, ey = y2 - uy * 2.2, bx = ex - ux * 3.4, by = ey - uy * 3.4;
       const ln = c => `<line ${c} x1="${x1 + ux * 1.2}" y1="${y1 + uy * 1.2}" x2="${bx}" y2="${by}"/>`;
-      return `<g class="${k}">${k === 'alt' ? ln('class="o"') : ''}${ln('')}<path d="M${ex} ${ey}L${bx - uy * 2.3} ${by + ux * 2.3}L${bx + uy * 2.3} ${by - ux * 2.3}Z"/></g>`;
+      return `<g class="${k}">${ln('class="o"')}${ln('')}<path d="M${ex} ${ey}L${bx - uy * 2.3} ${by + ux * 2.3}L${bx + uy * 2.3} ${by - ux * 2.3}Z"/></g>`;
     }).join('');
   }
   allow(c) { this.who = c; this.sel = -1; this.paint(); this.root.classList.toggle('live', c >= 0); }
