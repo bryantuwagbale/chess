@@ -1,0 +1,9 @@
+// Keeps the app working with no connection. tools/build_pages.py writes the list and the version.
+const V = 'climb-bc83aa8f59', FILES = ["./", "data/book.json", "data/force.json", "data/free.json", "data/games.json", "data/hang.json", "data/plan.json", "data/safe.json", "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/favicon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon.svg", "icons/maskable-512.png", "index.html", "js/app.js", "js/board.js", "js/bot.js", "js/climb.js", "js/coach.js", "js/core.js", "js/engine.js", "js/line.js", "js/plans.js", "js/play.js", "js/review.js", "js/stage.js", "js/store.js", "js/story.js", "js/think.js", "js/train.js", "js/worker.js", "manifest.webmanifest", "pieces.css"];
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES))));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('climb-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url);
+  if (u.origin === location.origin) e.respondWith(caches.match(r, { ignoreSearch: true }).then(hit => hit || fetch(r)));
+  else if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) e.respondWith(caches.open('chess-fonts').then(c => c.match(r).then(hit => hit || fetch(r).then(res => { c.put(r, res.clone()); return res; }))));
+});

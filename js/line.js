@@ -1,0 +1,154 @@
+// A line of play turned into steps: the board after each move, what the move does in plain words,
+// and the material count. Every sentence is built from facts read off the board.
+import { Board, P, N, K, VAL, NAMES, CASTLE, EP, mFrom, mTo, mCap, mPro, mFlag, sqName } from './core.js';
+import { gains, threats, planOf, list } from './coach.js';
+
+const PTS = [0, 1, 3, 3, 5, 9, 0], NUM = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+
+// Material balance in points (pawn 1, knight and bishop 3, rook 5, queen 9), from the hero's side.
+export function points(b, hero) {
+  let v = 0;
+  for (let s = 0; s < 120; s++) { if (s & 0x88) { s += 7; continue; } const p = b.b[s]; if (p) v += ((p & 8) === hero ? 1 : -1) * PTS[p & 7]; }
+  return v;
+}
+
+// Cut a line where the position goes quiet: nobody in check, nothing to win, nothing left hanging.
+export function settle(fen, line, max = 10) {
+  const b = new Board(fen), out = [];
+  for (const u of line) {
+    if (out.length >= max) break;
+    const m = b.find(u); if (!m) break;
+    b.make(m); out.push(u);
+    if (b.inCheck()) { if (!b.legal().length) break; continue; }
+    if (gains(b, 90).length || threats(b, 90).length) continue;
+    break;
+  }
+  return out;
+}
+
+function phrase(c) { const o = []; for (const t of [5, 4, 3, 2, 1]) if (c[t]) o.push(c[t] === 1 ? 'a ' + NAMES[t] : `${NUM[c[t]]} ${NAMES[t]}s`); return list(o); }
+
+// What a line wins or loses overall, with equal captures cancelled out.
+export function tally(hc, oc) {
+  if (!hc.some(Boolean) && !oc.some(Boolean)) return { text: '', s: '', net: 0, won: '', lost: '' };
+  const h = hc.slice(), o = oc.slice(); let queens = false;
+  for (let t = 1; t <= 5; t++) { const k = Math.min(h[t], o[t]); h[t] -= k; o[t] -= k; if (t === 5 && k) queens = true; }
+  for (let k = Math.min(h[2] + h[3], o[2] + o[3]); k > 0; k--) { h[h[3] ? 3 : 2]--; o[o[3] ? 3 : 2]--; }
+  const won = phrase(h), lost = phrase(o), net = h.reduce((a, n, t) => a + n * PTS[t], 0) - o.reduce((a, n, t) => a + n * PTS[t], 0);
+  const s = won && !lost ? `you've won ${won}` : lost && !won ? `you've lost ${lost}` : won && lost ? (net > 0 ? `you've won ${won} for ${lost}` : net < 0 ? `you've given ${lost} for ${won}` : `you've traded ${lost} for ${won}`) : 'material comes out even';
+  return { text: queens ? `Queens are traded, and ${s}.` : s[0].toUpperCase() + s.slice(1) + '.', s, net, won: won && !lost ? won : '', lost: lost && !won ? lost : '' };
+}
+
+// The position before your move: what is attacked, what is loose. hot = which of the four questions it raises.
+export function facts(b) {
+  const arrows = [], out = [], hot = [];
+  if (b.inCheck()) { hot.push('safe'); out.push('You are in check.'); }
+  const T = threats(b, 150)[0];
+  if (T) { hot.push('safe'); arrows.push([T.from, T.to, 'bad']); out.push(T.mate ? `They threaten checkmate on ${sqName(T.to)}.` : `Their ${NAMES[b.b[T.from] & 7]} on ${sqName(T.from)} attacks your ${NAMES[b.b[T.to] & 7]} on ${sqName(T.to)}.`); }
+  const G = gains(b, 150)[0];
+  if (G) { hot.push('free'); arrows.push([G.from, G.to, 'plan']); out.push(`Their ${NAMES[b.b[G.to] & 7]} on ${sqName(G.to)} ${b.attackers(G.to, b.b[G.to] & 8).length ? 'can be won' : 'has no guard'}.`); }
+  if (!out.length) out.push('Nothing of yours is attacked, and nothing of theirs is loose.');
+  return { text: out.join(' '), arrows, hot };
+}
+
+// Pieces of the other side that the piece on s attacks and that matter: the king, anything worth more, anything unguarded.
+function targets(b, s) {
+  const p = b.b[s], me = p & 8, out = [];
+  for (let q = 0; q < 120; q++) {
+    if (q & 0x88) { q += 7; continue; }
+    const x = b.b[q]; if (!x || (x & 8) === me || !b.hits(s, q)) continue;
+    const t = x & 7; if (t === K || VAL[t] > VAL[p & 7] + 50 || (t > P && !b.attackers(q, x & 8).length)) out.push(q);
+  }
+  return out;
+}
+
+// One move in words. b is the board before the move. x: material at the start, after this move, at the end.
+function narrate(b, m, hero, prev, x) {
+  const f = mFrom(m), t = mTo(m), p = b.b[f] & 7, c = mCap(m) & 7, pro = mPro(m), us = b.turn, me = us === hero;
+  const Own = me ? 'Your' : 'Their', own = me ? 'your' : 'their', opp = me ? 'their' : 'your', Who = me ? 'You' : 'They', name = NAMES[p];
+  const chk0 = b.inCheck(), checkers = chk0 ? b.attackers(b.kg[us >> 3], us ^ 8) : [];
+  const hung = !chk0 && threats(b, 90).some(q => q.to === f), guarded = c ? b.attackers(t, us ^ 8).length > 0 : false;
+  const sv = c ? b.see(m) : 0, back = !!(c && prev && mCap(prev) && mTo(prev) === t), job = !chk0 && !c && !pro && mFlag(m) !== CASTLE ? planOf(b, m) : null;
+  b.make(m);
+  const chk = b.inCheck(), mate = chk && !b.legal().length, ksq = b.kg[b.turn >> 3], T = targets(b, t);
+  const disc = chk && !b.hits(t, ksq), from = chk ? b.attackers(ksq, us) : [], lost = !mate && gains(b, 90).some(g => g.to === t);
+  const named = T.filter(q => (b.b[q] & 7) !== K).map(q => `${NAMES[b.b[q] & 7]} on ${sqName(q)}`);
+  b.unmake();
+
+  let head;
+  if (mFlag(m) === CASTLE) head = `${Who} castle`;
+  else if (pro) head = `${Own} pawn ${c ? `takes ${opp} ${NAMES[c]} on ${sqName(t)} and` : `reaches ${sqName(t)} and`} becomes a ${NAMES[pro]}`;
+  else if (c) head = `${Own} ${name} takes ${opp} ${NAMES[c]}${back ? ' back' : ''} on ${sqName(t)}${mFlag(m) === EP ? ' in passing' : ''}`;
+  else head = `${Own} ${name} goes to ${sqName(t)}`;
+  head += mate ? '. Checkmate.' : chk ? ', with check.' : '.';
+
+  const d = [], other = me ? 'they take' : 'you take';
+  if (chk0) d.push(p === K ? ((b.b[checkers[0]] & 7) === N ? "A knight check can't be blocked, so the king steps away." : 'The king steps out of check.') : c && checkers.includes(t) ? 'That takes the piece giving check.' : 'That blocks the check.');
+  if (!mate) {
+    if (disc) d.push('Moving that piece opened a line to the king: a discovered check.');
+    if (named.length) d.push(`It ${chk ? 'also ' : ''}attacks ${opp} ${list(named)}${chk || named.length > 1 ? (p === N || p === P ? ". That's a fork" : ". That's a double attack") : ''}.`);
+  }
+  const bad = !me && !mate && c && VAL[c] >= 300 && sv > 50 && x.after < x.start && x.end > x.start && !x.last;
+  if (bad && named.length) d.pop(); // the comeback matters more than what the piece eyes next
+  if (c && !back && !mate && (!named.length || c > P || bad)) {
+    const why = !guarded ? 'Nothing guarded it.' : sv >= VAL[c] - 50 ? `That wins a ${NAMES[c]}${me ? '' : ' for them'}.`
+      : sv > 50 ? `Even if ${other} back, a ${NAMES[c]} is worth more than a ${name}.` : sv >= -50 ? `If ${other} back, it's an even trade.`
+      : me && x.end > x.after ? 'A sacrifice. It pays off a few moves later.' : `${me ? 'You' : 'They'} give up a ${name} for a ${NAMES[c]}.`;
+    if (hung && VAL[c] <= VAL[p] + 50) d.push(lost ? `That ${name} was lost anyway, so it grabs a ${NAMES[c]} first.` : `${why} It also gets ${own} ${name} out of the attack.`);
+    else d.push(why);
+  }
+  if (bad) d.push('It looks bad, but watch what comes next.');
+  if (!c && !pro && !chk && !named.length) { if (hung) d.push(`${Own} ${name} gets out of the attack.`); else if (job) d.push(me ? job.why : `Their idea: ${job.name.toLowerCase()}.`); }
+
+  const arrows = T.map(q => [t, q, me ? 'plan' : 'bad']); if (disc) for (const q of from) if (q !== t) arrows.push([q, ksq, me ? 'plan' : 'bad']);
+  return { head, text: d.slice(0, 2).join(' '), arrows, mate };
+}
+
+// How your move dealt with the threat T, said plainly. b is the board before the move.
+function between(a, z, s) {
+  const df = (z & 7) - (a & 7), dr = (z >> 4) - (a >> 4); if (df && dr && Math.abs(df) !== Math.abs(dr)) return false;
+  const st = Math.sign(df) + 16 * Math.sign(dr); for (let q = a + st; q !== z; q += st) if (q === s) return true; return false;
+}
+export function fixText(b, T, m, done = true) {
+  if (!T || T.mate || !m) return ''; const f = mFrom(m), t = mTo(m), p = NAMES[b.b[f] & 7];
+  const say = (a, z) => done ? a : z;
+  if (f === T.to) return say('You moved it out of the way.', 'The fix: move it out of the way.');
+  if (t === T.from) return say('You took the attacker.', 'The fix: take the attacker.');
+  if ((b.b[T.from] & 7) > N && (b.b[T.from] & 7) < K && between(T.from, T.to, t)) return say('You blocked the line.', 'The fix: block the line.');
+  b.make(m); const still = gains(b, 150).some(g => g.to === T.to), guards = b.hits(t, T.to); b.unmake();
+  return still || !guards ? '' : say(`Your ${p} now guards it.`, `The fix: guard it with the ${p}.`);
+}
+
+// What a whole line wins or loses for the hero.
+export function lineTally(fen, line, hero) {
+  const b = new Board(fen), hc = [0, 0, 0, 0, 0, 0, 0], oc = [0, 0, 0, 0, 0, 0, 0];
+  for (const u of line) { const m = b.find(u); if (!m) break; const k = mCap(m) & 7; if (k) (b.turn === hero ? hc : oc)[k]++; b.make(m); }
+  return tally(hc, oc);
+}
+
+// A finished puzzle line plus what follows it. tail: precomputed engine moves; without one, only recaptures on the last square.
+export function withTail(fen, line, tail = '', max = 4) {
+  const b = new Board(fen), out = [];
+  for (const u of line) { const m = b.find(u); if (!m) return out; b.make(m); out.push(u); }
+  if (tail) { for (const u of tail.split(' ')) { const m = b.find(u); if (!m) break; b.make(m); out.push(u); } return out; }
+  for (let n = 0; n < max; n++) {
+    const last = out.length ? out[out.length - 1].slice(2, 4) : ''; if (!b.legal().length) break;
+    const g = gains(b, 90).find(x => sqName(x.to) === last); if (!g) break; b.make(g.m); out.push(g.uci);
+  }
+  return out;
+}
+
+// Steps 0..n: step 0 is the position before your move, step i the position after the i-th move of the line.
+export function buildSteps(fen, line, hero, { lead = '', last = [] } = {}) {
+  const b0 = new Board(fen), F = facts(b0), start = points(b0, hero), c = new Board(fen), ms = [];
+  for (const u of line) { const m = c.find(u); if (!m) break; ms.push(m); c.make(m); }
+  const b = new Board(fen), hc = [0, 0, 0, 0, 0, 0, 0], oc = [0, 0, 0, 0, 0, 0, 0], mats = [], d = new Board(fen);
+  for (const m of ms) { d.make(m); mats.push(points(d, hero)); } const end = mats.length ? mats[mats.length - 1] : start;
+  const steps = [{ fen, last, arrows: F.arrows, head: lead || 'Before your move.', text: F.text, mat: start, me: false, chk: false }]; let prev = 0;
+  ms.forEach((m, i) => {
+    const me = b.turn === hero, k = mCap(m) & 7; if (k) (me ? hc : oc)[k]++;
+    const s = narrate(b, m, hero, prev, { start, after: mats[i], end, last: i === ms.length - 1 }); b.make(m); prev = m;
+    steps.push({ fen: b.fen(), last: [mFrom(m), mTo(m)], arrows: s.arrows, head: s.head, text: s.text, mat: mats[i], me, chk: b.inCheck(), mate: s.mate });
+  });
+  return { steps, sum: steps[steps.length - 1].mate ? { text: '', s: '', net: 0, won: '', lost: '' } : tally(hc, oc), hot: F.hot, line: ms.length };
+}

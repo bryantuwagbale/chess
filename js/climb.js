@@ -1,0 +1,63 @@
+// Where the rating is, where it needs to be, and what the timeouts are hiding.
+import { store, today, TYPES } from './store.js';
+import { stage, h, num, $ } from './stage.js';
+import { Q } from './train.js';
+
+const DAY = 864e5, at = d => Date.parse(d + 'T12:00:00'), mon = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const NS = 'http://www.w3.org/2000/svg', s = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt !== undefined) e.textContent = txt; return e; };
+// If a share p of games is thrown away on the clock, the rating settles this far under the level shown in finished games.
+export const hidden = p => p >= .5 ? Infinity : Math.round(400 * Math.log10((.5 / (1 - p)) / (1 - .5 / (1 - p))));
+const series = () => { const m = new Map(); for (const r of store.list('ratings').sort((a, b) => (a.d + (a.t || 0)) < (b.d + (b.t || 0)) ? -1 : 1)) m.set(r.d, r); return [...m.values()]; };
+
+function chart(box, R, goal, by) {
+  const draw = () => {
+    const W = Math.max(280, box.clientWidth), H = Math.round(Math.min(260, Math.max(190, W * .5))), pad = { l: 8, r: 8, t: 22, b: 24 }, t0 = Math.min(at(R[0].d), Date.now() - 14 * DAY), t1 = Math.max(at(by), at(R[R.length - 1].d)); const lo = Math.floor((Math.min(...R.map(r => r.r)) - 40) / 100) * 100, hi = Math.max(goal, ...R.map(r => r.r)) + 25;
+    const X = t => pad.l + (t - t0) / (t1 - t0) * (W - pad.l - pad.r), Y = v => H - pad.b - (v - lo) / (hi - lo) * (H - pad.t - pad.b), last = R[R.length - 1]; const g = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Rating from ${R[0].r} on ${mon(at(R[0].d))} to ${last.r} on ${mon(at(last.d))}. Goal ${goal} by ${mon(at(by))}.` });
+    for (let v = lo + 100; v < goal; v += 100) g.append(s('line', { class: 'grid', x1: pad.l, x2: W - pad.r, y1: Y(v), y2: Y(v) }), s('text', { class: 'tick', x: W - pad.r, y: Y(v) - 5, 'text-anchor': 'end' }, v));
+    g.append(s('line', { class: 'goal', x1: pad.l, x2: W - pad.r, y1: Y(goal), y2: Y(goal) }), s('text', { class: 'lab', x: W - pad.r, y: Y(goal) - 7, 'text-anchor': 'end' }, `${goal} by ${mon(at(by))}`), s('line', { class: 'pace', x1: X(at(last.d)), y1: Y(last.r), x2: X(at(by)), y2: Y(goal) }));
+    if (R.length > 1) g.append(s('path', { class: 'line', d: 'M' + R.map(r => `${X(at(r.d)).toFixed(1)} ${Y(r.r).toFixed(1)}`).join('L') })); for (const r of R.slice(-60)) g.append(s('circle', { class: 'pt', cx: X(at(r.d)), cy: Y(r.r), r: r === last ? 6 : 4 }));
+    const lx = X(at(last.d)), near = lx > W - 60; g.append(s('text', { class: 'lab big', x: lx + (near ? -10 : 10), y: Y(last.r) + 18, 'text-anchor': near ? 'end' : 'start' }, last.r), s('text', { class: 'tick', x: pad.l, y: H - 6 }, mon(t0)), s('text', { class: 'tick', x: W - pad.r, y: H - 6, 'text-anchor': 'end' }, mon(t1)));
+    const tip = h('div', { class: 'tip', hidden: true }); g.addEventListener('pointermove', e => { const q = g.getBoundingClientRect(), x = (e.clientX - q.left) * W / q.width, r = R.reduce((a, c) => Math.abs(X(at(c.d)) - x) < Math.abs(X(at(a.d)) - x) ? c : a); tip.hidden = false; tip.textContent = `${r.r}, ${mon(at(r.d))}`; tip.style.left = Math.min(W - 110, Math.max(0, X(at(r.d)) - 50)) + 'px'; tip.style.top = Math.max(0, Y(r.r) - 44) + 'px'; }); g.addEventListener('pointerleave', () => { tip.hidden = true; }); box.replaceChildren(g, tip);
+  };
+  if (box._ro) box._ro.disconnect(); let w = 0; const ro = box._ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w) > 2) { w = box.clientWidth; draw(); } }); ro.observe(box);
+}
+
+export const climb = {
+  on: false,
+  enter() { this.on = true; stage.own(null); $('#climb').hidden = false; this.draw(); }, leave() { this.on = false; $('#climb').hidden = true; }, onMove() { },
+  draw() {
+    const box = $('#climb'), S = store.S, P = S.prefs, R = series(), all = store.list('results').filter(r => 'wltd'.includes(r.res)).sort((a, b) => (b.t || 0) - (a.t || 0)), ten = all.slice(0, 10), t = ten.filter(r => r.res === 't').length, l = ten.filter(r => r.res === 'l').length, w = ten.filter(r => r.res === 'w').length, last = R[R.length - 1];
+    const weeks = last ? Math.max(.5, (at(P.by) - Date.now()) / (7 * DAY)) : 0, need = last ? Math.ceil((P.goal - last.r) / weeks) : 0, gap = ten.length >= 5 ? hidden(t / ten.length) : 0;
+    const focus = document.activeElement && document.activeElement.id; if (['rnow', 'goal', 'by'].includes(focus)) return;
+    box.replaceChildren(...[
+      h('header', { class: 'lead' }, h('h1', {}, !last ? 'Log your first rating' : last.r >= P.goal ? `${P.goal} reached.` : `${P.goal - last.r} points to go`), last && last.r < P.goal ? h('p', {}, `About ${need} points a week gets you to ${P.goal} by ${mon(at(P.by))}.`) : h('p', {}, last ? 'Time for the next one.' : 'Type your current Chess.com rapid rating below. One number is enough.'),
+        last && last.r >= P.goal ? (() => { const g = Math.ceil((last.r + 1) / 100) * 100 + 100, by = today(new Date(Math.max(Date.now(), at(P.by)) + 91 * DAY)); return h('button', { type: 'button', class: 'main', onclick: () => { store.pref('goal', g); store.pref('by', by); } }, `Aim for ${g} by ${mon(at(by))}`); })() : null),
+      ten.length ? h('section', { class: 'flags' }, h('div', { class: 'ten', role: 'img', 'aria-label': `Last ${ten.length} rated games: ${w} won, ${l} lost, ${t} timed out` }, [...ten].reverse().map(r => h('i', { class: 'g-' + r.res }, r.res === 't' ? flag() : r.res === 'w' ? 'W' : r.res === 'l' ? 'L' : 'D'))), h('h2', {}, t ? `${t} of your last ${ten.length} ended on the clock` : `No timeouts in your last ${ten.length}`),
+        h('p', {}, !t ? 'Your rating now shows your real level.' : l === 0 ? `You lost none of the ${w + (ten.length - w - l - t)} you finished. Right now the clock is the opponent.` : gap === Infinity ? 'Half your games are decided by walking away. Your rating says very little about your chess.' : `At that rate your rating sits ${gap > 250 ? 'well over 200' : 'about ' + gap} points under the level you play at when you finish games.`)) : null,
+      R.length ? h('section', { class: 'wide-chart' }, h('div', { class: 'chart' }), h('details', {}, h('summary', {}, 'See or fix the numbers'), h('table', {}, h('tbody', {}, [...R].reverse().slice(0, 30).map(r => h('tr', {}, h('td', {}, mon(at(r.d))), h('td', { class: 'n' }, String(r.r)), h('td', {}, h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${r.r} from ${mon(at(r.d))}`, onclick: () => store.del('ratings', r.id) }, 'Remove')))))))) : null,
+      h('section', {}, h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = parseInt($('#rnow').value, 10); if (!(v >= 100 && v <= 3200)) { $('#rmsg').textContent = 'Type a rating between 100 and 3200.'; return; } $('#rnow').value = ''; $('#rnow').blur(); store.put('ratings', Date.now().toString(36), { d: today(), t: Date.now(), r: v }); } }, h('label', { class: 'field' }, h('span', {}, 'Rapid rating today'), h('input', { id: 'rnow', type: 'number', inputmode: 'numeric', min: 100, max: 3200, placeholder: last ? String(last.r) : '480' })), h('button', { type: 'submit', class: 'main' }, 'Save')), h('p', { class: 'small', id: 'rmsg', role: 'status' }, '')),
+      S.reps ? h('section', {}, h('h2', {}, 'The four questions'), h('div', { class: 'bars' }, TYPES.map(k => { const a = S.hist[k].slice(-20), v = a.length ? Math.round(100 * a.reduce((x, y) => x + y, 0) / a.length) : 0; return h('div', { class: 'hbar' }, h('span', {}, Q[k][0]), h('i', { style: `--w:${v}%` }), h('b', {}, a.length ? v + '%' : 'new')); })), h('p', { class: 'small' }, `First-try score over your last 20 of each. ${num(S.reps)} positions so far.`)) : null,
+      h('section', { class: 'set' }, h('h2', {}, 'Settings'), h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'guard', checked: P.guard, onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', value: P.goal, onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', value: P.by, onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
+        h('div', { class: 'backup' }, h('h3', {}, 'Backup'), h('p', { class: 'small' }, 'Move your progress to another browser, or keep a copy. Restoring replaces what this device has.'),
+          h('div', { class: 'acts' }, h('button', { type: 'button', onclick: () => saveBackup() }, 'Save a backup'), h('label', { class: 'filebtn' }, h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
+          h('div', { id: 'bmsg', role: 'status' }, note ? h('p', { class: 'small' }, note) : null)),
+        h('p', { class: 'small', id: 'where' }, store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'),
+        h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analysed there with Stockfish and checked again here. The opponent and the game review run on a small engine written for this page. It is strong enough to catch dropped pieces and short tactics, and weaker than Stockfish on deep ones. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('claude-share', {}))].filter(Boolean));
+    const c = box.querySelector('.chart'); if (c) chart(c, R, P.goal, P.by);
+  }
+};
+let note = '';
+const plural = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
+function saveBackup() {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(store.backup())], { type: 'application/json' })), download: `climb-backup-${today()}.json` });
+  document.body.append(a); a.click(); a.remove(); say(`Saved climb-backup-${today()}.json to your downloads.`);
+}
+function say(t, ...kids) { const m = $('#bmsg'); if (m) m.replaceChildren(h('p', { class: 'small' }, t), ...kids); }
+async function readBackup(input) {
+  const f = input.files && input.files[0]; input.value = ''; if (!f) return; let x = null;
+  try { x = JSON.parse(await f.text()); if (!x || x.app !== 'climb' || !x.state) throw 0; } catch { return say("That file isn't a Climb backup."); }
+  const when = x.at ? new Date(x.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'that file';
+  say(`Replace this device's progress with the backup from ${when}? It has ${plural(x.state.reps || 0, 'position')} and ${plural(Object.keys(x.docs.ratings || {}).length, 'rating')}.`,
+    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: () => { try { store.restore(x); note = `Restored the backup from ${when}.`; climb.draw(); note = ''; } catch { say("That file isn't a Climb backup."); } } }, 'Replace'), h('button', { type: 'button', onclick: () => say('Kept what this device has.') }, 'Cancel')));
+}
+const flag = () => { const g = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); g.append(s('path', { d: 'M7 3v18', class: 'pole' }), s('path', { d: 'M8 4l11 4-11 5z', class: 'cloth' })); return g; };
