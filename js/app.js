@@ -27,11 +27,20 @@ store.on(w => {
 });
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap' }));
 stage.init(); boot(); rating(); go(here()); setTimeout(() => loadBank().catch(() => { }), 800);
-// On its own site (not inside Claude): installable, and it keeps working offline.
+// iOS can open a Home Screen app laid out short by the status bar's height, with the tabs floating above a dark strip,
+// and only re-measure after a scroll. When that happens, size the app to the screen instead.
+const probe = Object.assign(document.createElement('div'), { ariaHidden: 'true' });
+probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:var(--sat);visibility:hidden;pointer-events:none';
+document.body.append(probe);
+function fit() {
+  const de = document.documentElement; if (!de.classList.contains('app')) return;
+  const full = innerHeight >= innerWidth ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height), short = full - innerHeight;
+  const on = probe.offsetHeight > 0 && short > 30 && short <= 100; // only when the app draws under the status bar and comes up short by about its height
+  de.classList.toggle('fit', on); if (on) de.style.setProperty('--app-h', full + 'px'); else de.style.removeProperty('--app-h');
+}
+fit(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, fit); document.addEventListener('visibilitychange', () => { if (!document.hidden) fit(); }); setTimeout(fit, 400);
+// On its own site (not inside Claude): keeps working offline. The Home Screen tags are in index.html, so iOS sees them before it lays out the app.
 if (window.top === window && !window.claude) {
-  const add = (t, a) => document.head.append(Object.assign(document.createElement(t), a));
-  add('link', { rel: 'manifest', href: 'manifest.webmanifest' }); add('link', { rel: 'apple-touch-icon', href: 'icons/apple-touch-icon.png' });
-  add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }); add('meta', { name: 'apple-mobile-web-app-title', content: 'Chess Trainer' }); add('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) addEventListener('load', () => { const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } }); navigator.serviceWorker.register('sw.js').catch(() => { }); }); // a new version takes over on the next open, with one reload
 }
 window.claude?.hot?.snapshot?.(() => ({ tab: here(), draft: review.draft }));

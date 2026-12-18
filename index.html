@@ -8,6 +8,12 @@
 <meta name="theme-color" content="#1b1f27">
 <meta name="claude:search" content="A chess trainer for climbing in Chess.com rapid: start around 500, reach 800 first, then keep setting higher goals. Solve five positions at a time, then step through what happens next move by move, with a plain-word note and a material count for each move. Learn what to do after development in the London, King&#39;s Indian and Pirc, play an untimed bot from 500 to 1600 that saves every move, and paste your own games to find the moves that decided them. Dark slate-blue glass look in the style of the Chess.com Glass theme, with periwinkle buttons, a rating chart, red clock flags and a periwinkle pawn icon on black. Also known as a chess tactics app, puzzle trainer or game review tool.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chess Trainer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="pieces.css">
@@ -188,6 +194,12 @@ body{padding:calc(var(--sat) + var(--lift)) env(safe-area-inset-right) 0 env(saf
   html.app #panel:not([data-card="1"]){flex:1 0 auto;display:flex;flex-direction:column}
   html.app #panel:not([data-card="1"])>.acts:last-child{margin-top:auto}
 }
+/* Home Screen app: the screen doesn't bounce when dragged (pages taller than the screen still scroll) */
+html.app,html.app body{overscroll-behavior:none}
+/* when iOS opens the app short, size it to the screen (see fit() in app.js) */
+html.app.fit body{min-height:var(--app-h)}
+html.app.fit nav{top:var(--app-h);bottom:auto;transform:translateY(-100%)}
+html.app.fit #board{width:min(100%,max(288px,calc(var(--app-h) - 330px - var(--sab) - var(--sat) - var(--lift))))}
 @media(min-width:860px){#sheet{margin:auto;border-radius:22px;padding:26px}}
 #panel .small+.acts{margin-top:10px}
 @media(max-height:740px) and (max-width:859px){#panel.story .detail{min-height:2.9em}.ctl{margin:8px 0 6px}}
