@@ -3,12 +3,13 @@ import { store, today, TYPES } from './store.js';
 import { stage, h, num, $, info, toolBtn, count } from './stage.js';
 import { icon } from './icons.js';
 import { Q } from './train.js';
+import { ccSaved, ccStale, ccLoad, ccName } from './cc.js';
 
 const DAY = 864e5, at = d => Date.parse(d + 'T12:00:00'), mon = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const NS = 'http://www.w3.org/2000/svg', s = (t, a, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt !== undefined) e.textContent = txt; return e; };
 // If a share p of games is thrown away on the clock, the rating settles this far under the level shown in finished games.
 export const hidden = p => p >= .5 ? Infinity : Math.round(400 * Math.log10((.5 / (1 - p)) / (1 - .5 / (1 - p))));
-const series = () => { const m = new Map(); for (const r of store.list('ratings').sort((a, b) => (a.d + (a.t || 0)) < (b.d + (b.t || 0)) ? -1 : 1)) m.set(r.d, r); return [...m.values()]; };
+const series = cc => { const m = new Map(); for (const r of [...store.list('ratings'), ...(cc ? cc.games.map(g => ({ d: today(new Date(g.t)), t: g.t, r: g.r, cc: 1 })) : [])].sort((a, b) => (a.d + (a.t || 0)) < (b.d + (b.t || 0)) ? -1 : 1)) m.set(r.d, r); return [...m.values()]; };
 
 function chart(box, R, goal, by) {
   const draw = () => {
@@ -23,20 +24,51 @@ function chart(box, R, goal, by) {
   if (box._ro) box._ro.disconnect(); let w = 0; const ro = box._ro = new ResizeObserver(() => requestAnimationFrame(() => { if (box.isConnected && Math.abs(box.clientWidth - w) > 2) { w = box.clientWidth; draw(); } })); ro.observe(box);
 }
 
+// Chess.com: one username fills in the rating, the chart and the last ten games. Review uses the same name.
+const NET = () => !window.claude && window.top === window;
+let cs = { u: '', st: '', at: 0 }, editing = false;
+const ago = t => { const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : new Date(t).toDateString() === new Date().toDateString() ? 'at ' + new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'on ' + mon(t); };
+function refresh(user) {
+  const n = ccName(user); if (!n) return; cs = { u: n, st: 'loading', at: Date.now() };
+  ccLoad(user).then(x => { cs = { u: n, st: '', at: Date.now() }; fitGoal(x); }, e => { cs = { u: n, st: e.message === 'nouser' ? 'nouser' : 'offline', at: Date.now() }; }).then(() => { if (climb.on) climb.draw(); });
+}
+// A new phone starts on 800 by March. A player already past that gets their next step instead.
+function fitGoal(x) {
+  const P = store.S.prefs; if (store.list('ratings').length || P.goal !== 800 || P.by !== '2027-03-31' || !(x.now >= 800)) return;
+  store.pref('goal', Math.ceil((x.now + 1) / 100) * 100 + 100); store.pref('by', today(new Date(Date.now() + 91 * DAY)));
+}
+const ccForm = P => h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const i = $('#ccu'), v = i.value.trim(); if (!v) { i.focus(); return; } editing = false; i.blur(); if (ccName(v) !== ccName(P.user)) store.pref('user', v); refresh(v); climb.draw(); } },
+      h('label', { class: 'field' }, h('span', {}, 'Username'), h('input', { id: 'ccu', type: 'text', value: P.user || '', placeholder: 'Your Chess.com name', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go' })),
+      h('button', { type: 'submit', class: 'main ib' }, icon('download'), 'Load'));
+function ccCard(P, cc, st) {
+  if (!P.user || editing) return h('section', { class: 'ccme' }, h('h2', {}, 'Your Chess.com'), ccForm(P),
+    editing ? h('button', { type: 'button', class: 'plain', onclick: () => { editing = false; climb.draw(); } }, 'Cancel') : h('p', { class: 'small' }, 'Fills in your rating, goal and recent games from your public profile.'));
+  const av = h('span', { class: 'av', 'aria-hidden': 'true' }, (P.user.trim()[0] || '?').toUpperCase());
+  const pic = cc && cc.avatar ? h('img', { class: 'av', src: cc.avatar, alt: '', onerror: e => e.target.replaceWith(av) }) : av;
+  const line = cc ? (cc.now ? `Rapid ${num(cc.now)}${cc.best > cc.now ? `, best ${num(cc.best)}` : ''}` : 'No rated rapid games yet') : st === 'loading' ? 'Loading from Chess.com.' : st === 'nouser' ? 'Not found on Chess.com' : 'Not loaded yet';
+  const note = st === 'loading' ? (cc ? 'Updating from Chess.com.' : '') : st === 'nouser' ? `No Chess.com player is called "${P.user}". Tap Change to fix it.` : st === 'offline' ? (cc ? `Chess.com did not answer. Showing what loaded ${ago(cc.at)}.` : 'Chess.com did not answer. Check your connection.') : cc ? `Updated ${ago(cc.at)}.` : '';
+  return h('section', { class: 'ccme' }, h('div', { class: 'me' }, pic, h('div', { class: 'who' }, h('b', {}, P.user), h('span', {}, line)),
+    h('button', { type: 'button', class: 'plain', onclick: () => { editing = true; climb.draw(); const i = $('#ccu'); if (i) { i.focus(); i.select(); } } }, 'Change')),
+    note ? h('p', { class: 'small', role: 'status' }, note) : null);
+}
+
 export const climb = {
   on: false,
   enter() { this.on = true; stage.own(null); $('#climb').hidden = false; this.draw(); }, leave() { this.on = false; $('#climb').hidden = true; }, onMove() { },
   draw() {
-    const box = $('#climb'), S = store.S, P = S.prefs, R = series(), all = store.list('results').filter(r => 'wltd'.includes(r.res)).sort((a, b) => (b.t || 0) - (a.t || 0)), ten = all.slice(0, 10), t = ten.filter(r => r.res === 't').length, l = ten.filter(r => r.res === 'l').length, w = ten.filter(r => r.res === 'w').length, last = R[R.length - 1];
+    const box = $('#climb'), S = store.S, P = S.prefs, net = NET(), me = net ? ccName(P.user) : ''; let st = cs.u === me ? cs.st : '';
+    if (me && st !== 'loading' && ccStale(P.user) && !(st && Date.now() - cs.at < 60e3)) { refresh(P.user); st = 'loading'; }
+    const cc = me ? ccSaved(P.user) : null, R = series(cc), start = net && !me && !R.length, all = cc && cc.games.length ? cc.games.filter(g => 'wltd'.includes(g.res)) : store.list('results').filter(r => 'wltd'.includes(r.res)).sort((a, b) => (b.t || 0) - (a.t || 0)), ten = all.slice(0, 10), t = ten.filter(r => r.res === 't').length, l = ten.filter(r => r.res === 'l').length, w = ten.filter(r => r.res === 'w').length, last = R[R.length - 1];
     const weeks = last ? Math.max(.5, (at(P.by) - Date.now()) / (7 * DAY)) : 0, need = last ? Math.ceil((P.goal - last.r) / weeks) : 0, gap = ten.length >= 5 ? hidden(t / ten.length) : 0;
-    const focus = document.activeElement && document.activeElement.id; if (['rnow', 'goal', 'by'].includes(focus)) return;
+    const focus = document.activeElement && document.activeElement.id; if (['rnow', 'goal', 'by', 'ccu'].includes(focus)) return;
     box.replaceChildren(...[
-      h('header', { class: 'lead' }, h('h1', {}, !last ? 'Log your first rating' : last.r >= P.goal ? `${P.goal} reached.` : `${P.goal - last.r} points to go`), last && last.r < P.goal ? h('p', {}, `About ${need} points a week gets you to ${P.goal} by ${mon(at(P.by))}.`) : h('p', {}, last ? 'Time for the next one.' : 'Type your current Chess.com rapid rating below. One number is enough.'),
+      net && !start ? ccCard(P, cc, st) : null,
+      start ? h('header', { class: 'lead ccme' }, h('h1', {}, 'Who are you on Chess.com?'), h('p', {}, 'Your rating, goal and recent games fill in from your public profile.'), ccForm(P)) : h('header', { class: 'lead' }, h('h1', {}, !last ? (st === 'loading' ? 'Loading your rating' : 'Log your first rating') : last.r >= P.goal ? `${P.goal} reached.` : `${P.goal - last.r} points to go`), last && last.r < P.goal ? h('p', {}, `About ${need} points a week gets you to ${P.goal} by ${mon(at(P.by))}.`) : h('p', {}, last ? 'Time for the next one.' : st === 'loading' ? 'Reading your recent games on Chess.com.' : net ? 'Check the name above, or type your rapid rating below.' : 'Type your current Chess.com rapid rating below. One number is enough.'),
         last && last.r >= P.goal ? (() => { const g = Math.ceil((last.r + 1) / 100) * 100 + 100, by = today(new Date(Math.max(Date.now(), at(P.by)) + 91 * DAY)); return h('button', { type: 'button', class: 'main', onclick: () => { store.pref('goal', g); store.pref('by', by); } }, `Aim for ${g} by ${mon(at(by))}`); })() : null),
       ten.length ? h('section', { class: 'flags' }, h('div', { class: 'ten', role: 'img', 'aria-label': `Last ${count(ten.length, 'rated game')}: ${w} won, ${l} lost, ${t} timed out` }, [...ten].reverse().map(r => h('i', { class: 'g-' + r.res }, r.res === 't' ? flag() : r.res === 'w' ? 'W' : r.res === 'l' ? 'L' : 'D'))), h('h2', {}, t ? `${t} of your last ${ten.length} ended on the clock` : `No timeouts in your last ${ten.length}`, ' ', info('gap')),
         h('p', {}, !t ? 'Your rating now shows your real level.' : l === 0 ? `You lost none of the ${w + (ten.length - w - l - t)} you finished. Right now the clock is the opponent.` : gap === Infinity ? 'Half your games are decided by walking away. Your rating says very little about your chess.' : `At that rate your rating sits ${gap > 250 ? 'well over 200' : 'about ' + gap} points under the level you play at when you finish games.`)) : null,
-      R.length ? h('section', { class: 'wide-chart' }, h('div', { class: 'chart' }), h('details', {}, h('summary', {}, 'See or fix the numbers'), h('table', {}, h('tbody', {}, [...R].reverse().slice(0, 30).map(r => h('tr', {}, h('td', {}, mon(at(r.d))), h('td', { class: 'n' }, String(r.r)), h('td', {}, h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${r.r} from ${mon(at(r.d))}`, onclick: () => store.del('ratings', r.id) }, 'Remove')))))))) : null,
-      h('section', {}, h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = parseInt($('#rnow').value, 10); if (!(v >= 100 && v <= 3200)) { $('#rmsg').textContent = 'Type a rating between 100 and 3200.'; return; } $('#rnow').value = ''; $('#rnow').blur(); store.put('ratings', Date.now().toString(36), { d: today(), t: Date.now(), r: v }); } }, h('label', { class: 'field' }, h('span', {}, 'Rapid rating today'), h('input', { id: 'rnow', type: 'number', inputmode: 'numeric', min: 100, max: 3200, placeholder: last ? String(last.r) : '480' })), h('button', { type: 'submit', class: 'main' }, 'Save')), h('p', { class: 'small', id: 'rmsg', role: 'status' }, '')),
+      R.length ? h('section', { class: 'wide-chart' }, h('div', { class: 'chart' }), h('details', {}, h('summary', {}, 'See or fix the numbers'), h('table', {}, h('tbody', {}, [...R].reverse().slice(0, 30).map(r => h('tr', {}, h('td', {}, mon(at(r.d))), h('td', { class: 'n' }, String(r.r)), h('td', {}, r.cc ? h('span', { class: 'small' }, 'Chess.com') : h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${r.r} from ${mon(at(r.d))}`, onclick: () => store.del('ratings', r.id) }, 'Remove')))))))) : null,
+      cc && cc.games.length ? null : h('section', {}, h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = parseInt($('#rnow').value, 10); if (!(v >= 100 && v <= 3200)) { $('#rmsg').textContent = 'Type a rating between 100 and 3200.'; return; } $('#rnow').value = ''; $('#rnow').blur(); store.put('ratings', Date.now().toString(36), { d: today(), t: Date.now(), r: v }); } }, h('label', { class: 'field' }, h('span', {}, start ? 'No Chess.com? Type your rapid rating' : 'Rapid rating today'), h('input', { id: 'rnow', type: 'number', inputmode: 'numeric', min: 100, max: 3200, placeholder: last ? String(last.r) : '480' })), h('button', { type: 'submit', class: 'main' }, 'Save')), h('p', { class: 'small', id: 'rmsg', role: 'status' }, '')),
       S.reps ? h('section', {}, h('h2', {}, 'The four questions ', info('scores')), h('div', { class: 'bars' }, TYPES.map(k => { const a = S.hist[k].slice(-20), v = a.length ? Math.round(100 * a.reduce((x, y) => x + y, 0) / a.length) : 0; return h('div', { class: 'hbar' }, h('span', {}, Q[k][0]), h('i', { style: `--w:${v}%` }), h('b', {}, a.length ? v + '%' : 'new')); })), h('p', { class: 'small' }, `First-try score over your last 20 of each. ${count(S.reps, 'position')} so far.`)) : null,
       h('section', { class: 'set' }, h('h2', {}, 'Settings'), h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'guard', checked: P.guard, onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', value: P.goal, onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', value: P.by, onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
         h('div', { class: 'backup' }, h('h3', {}, 'Backup'), h('p', { class: 'small' }, 'Move your progress to another browser, or keep a copy. Restoring replaces what this device has.'),

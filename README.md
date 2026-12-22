@@ -9,8 +9,8 @@ Chess training for climbing in Chess.com rapid. The first goal is 800, and the a
 - **Train**: five positions at a time, built around four questions: Safe? Free? Force? Plan? After each answer you can step through what happens next, move by move. Every move gets a short note and a material count.
 - **Plans**: what to do after development in the London, King's Indian and Pirc.
 - **Play**: an untimed practice bot, from 500 to 1600, that saves every move.
-- **Review**: paste your own games (PGN) to find the moves that decided them. Those positions come back as exercises.
-- **Climb**: your rating, your goal, and how often the clock decides your games.
+- **Review**: load your recent Chess.com games by username, or paste a PGN, to find the moves that decided them. Those positions come back as exercises.
+- **Climb**: enter your Chess.com username to fill in your rapid rating, rating chart and last 10 games. Also your goal, and how often the clock decides your games.
 
 Once it has loaded, the app works offline, and you can add it to your home screen. Progress is saved in your browser. To move it to another device, use **Climb → Backup**.
 

@@ -2,7 +2,7 @@
 // so it follows you between phone and computer. Progress is stored as base + unsent events, so two devices can add to it.
 const LS = 'climb800', MIN = 6e4, DAY = 864e5, GAP = [1, 3, 7, 21];
 export const TYPES = ['safe', 'free', 'force', 'plan'];
-const fresh = () => ({ v: 1, rev: 0, at: 0, lv: { safe: 560, free: 560, force: 640, plan: 600 }, hist: { safe: [], free: [], force: [], plan: [] }, seen: [], srs: {}, sets: 0, reps: 0, models: {}, prefs: { user: '6ryant', guard: true, bot: 500, set: 'london', goal: 800, by: '2027-03-31' } });
+const fresh = () => ({ v: 1, rev: 0, at: 0, lv: { safe: 560, free: 560, force: 640, plan: 600 }, hist: { safe: [], free: [], force: [], plan: [] }, seen: [], srs: {}, sets: 0, reps: 0, models: {}, prefs: { user: '', guard: true, bot: 500, set: 'london', goal: 800, by: '2027-03-31' } });
 const copy = x => JSON.parse(JSON.stringify(x));
 
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

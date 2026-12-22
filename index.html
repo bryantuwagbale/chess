@@ -272,6 +272,15 @@ button.info .ic{width:24px;height:24px}
 .board>svg .alt path{fill:#f1f3ff}
 .board>svg .bad :is(polyline,path){stroke:#ff7a68}
 .board>svg .bad path{fill:#ff7a68}
+/* Climb: the Chess.com player card */
+.ccme{display:grid;gap:12px;max-width:640px}
+.ccme .me{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:var(--raise)}
+.ccme .av{width:52px;height:52px;flex:none;border-radius:50%;object-fit:cover;background:var(--deep);display:grid;place-items:center;font-size:22px;font-weight:700;color:var(--go)}
+.ccme .who{flex:1;min-width:0;display:grid;gap:2px}
+.ccme .who b{font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccme .who span{color:var(--soft)}
+.ccme .me .plain{flex:none}
+.ccme>.plain{justify-self:start}
 /* Plans: one opening at a time */
 #plans .you{color:var(--soft)}
 #plans .you b{color:var(--ink)}
