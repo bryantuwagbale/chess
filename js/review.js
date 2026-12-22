@@ -99,13 +99,13 @@ export const review = {
   },
   ccRow(g, u, done) {
     const w = (g.white.username || '').toLowerCase() === u, me = w ? g.white : g.black, them = w ? g.black : g.white, r = me.result;
-    const res = r === 'win' ? 'Won' : DRAWN.includes(r) ? 'Drew' : r === 'timeout' ? 'Lost on time' : r === 'abandoned' ? 'Left' : 'Lost';
+    const res = r === 'win' ? 'Won' : DRAWN.includes(r) ? 'Drew' : r === 'timeout' ? 'Lost on time' : r === 'abandoned' ? 'Abandoned' : 'Lost';
     let id = ''; try { const G = parsePGN(g.pgn)[0]; const f = G && facts(G, u); id = f ? f.id : ''; } catch { }
     const rec = done.get(id), when = new Date(g.end_time * 1000), ago = Math.floor((Date.now() - when) / 864e5);
     const day = ago < 1 && when.getDate() === new Date().getDate() ? 'Today' : ago < 2 ? 'Yesterday' : when.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     return h('button', { type: 'button', class: 'row', onclick: () => {
       if (rec) { if ((rec.tp || []).length) this.open({ id, ...rec }); else $('#rstate').replaceChildren(h('p', { class: 'small' }, 'Already reviewed. Nothing big went wrong in that one.')); return; }
-      this.draft = g.pgn; this.go();
+      $('#rstate').replaceChildren(h('p', { class: 'small' }, 'Reading your game.')); this.draft = g.pgn; this.go();
     } }, h('span', {}, `${res} against ${them.username}${them.rating ? ` (${them.rating})` : ''}`), h('small', {}, rec ? ((rec.tp || []).length ? `${rec.tp.length} to fix` : 'Clean') : `${cap(g.time_class)}, ${day}`));
   },
   open(r) { $('#review').hidden = true; this.fix = { r, i: 0, res: [] }; this.runFix(); scrollTo(0, 0); },
