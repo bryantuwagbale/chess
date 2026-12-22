@@ -6,9 +6,12 @@ import { store, today } from './store.js';
 import { stage, h, cap, num, $ } from './stage.js';
 import { Rep } from './train.js';
 import { settle } from './line.js';
+import { icon } from './icons.js';
 
 const HOURLY = [['Short lessons', 5.21], ['Reviewing your games', 4.41], ['Playing', .86], ['Puzzles', .73]]; // Southwick et al. 2026, Psychological Science, 44,213 Chess.com players
 const TYPE = { mate: 'safe', missmate: 'force', square: 'safe', threat: 'safe', guard: 'safe', free: 'free', fork: 'safe', combo: 'safe', missed: 'force', drift: 'plan' };
+const RES_ICON = { w: 'trophy', l: 'cancel', t: 'timer_off', a: 'logout', d: 'handshake' }; // Material Symbols per result
+const status = rec => (rec.tp || []).length ? [icon('build'), `${rec.tp.length} to fix`] : [icon('task_alt'), 'Clean'];
 const DRAWN = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
 const clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${Math.round(s)} seconds`;
@@ -66,7 +69,7 @@ export const review = {
       net ? h('details', { class: 'paste' }, h('summary', {}, 'Paste a game instead'), ...pasteBits) : h('section', { class: 'paste' }, ...pasteBits),
       R.length ? h('section', {}, h('h2', {}, rated.length ? `${rated.length} ${rated.length === 1 ? 'game' : 'games'} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
         top.length ? h('div', { class: 'bars', role: 'img', 'aria-label': 'What went wrong, by count' }, top.map(([k, n]) => h('div', { class: 'hbar' }, h('span', {}, CAUSES[k][0]), h('i', { style: `--w:${Math.round(100 * n / top[0][1])}%` }), h('b', {}, String(n))))) : null, top.length ? h('p', { class: 'small' }, `Most common: ${CAUSES[top[0][0]][0].toLowerCase()}. ${CAUSES[top[0][0]][1]}`) : null,
-        h('div', { class: 'games' }, R.slice(0, 40).map(r => h('button', { type: 'button', class: 'row', disabled: !(r.tp || []).length, onclick: () => this.open(r) }, h('span', {}, `${{ w: 'Won', l: 'Lost', t: 'Timed out', d: 'Drew', '?': 'Played' }[r.res]}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, (r.tp || []).length ? `${r.tp.length} to fix` : 'Nothing big')))))
+        h('div', { class: 'games' }, R.slice(0, 40).map(r => h('button', { type: 'button', class: 'row', 'data-res': r.res, disabled: !(r.tp || []).length, onclick: () => this.open(r) }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', {}, `${{ w: 'Won', l: 'Lost', t: 'Lost on time', d: 'Drew', '?': 'Played' }[r.res]}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, status(r))))))
         : h('section', {}, h('h2', {}, 'Why this tab matters most'), h('p', {}, 'Rating points gained per hour, across 44,213 Chess.com players over six months:'), h('div', { class: 'bars' }, HOURLY.map(([k, v]) => h('div', { class: 'hbar' }, h('span', {}, k), h('i', { style: `--w:${Math.round(100 * v / 5.21)}%` }), h('b', {}, v.toFixed(1))))), h('p', { class: 'small' }, 'Southwick and others, Psychological Science, 2026. Rapid ratings. It tracked habits, so it shows a link, not proof of cause.')));
     if (net) { this.ccDraw(); if (S.prefs.user) this.ccLoad(S.prefs.user); }
   },
@@ -99,14 +102,14 @@ export const review = {
   },
   ccRow(g, u, done) {
     const w = (g.white.username || '').toLowerCase() === u, me = w ? g.white : g.black, them = w ? g.black : g.white, r = me.result;
-    const res = r === 'win' ? 'Won' : DRAWN.includes(r) ? 'Drew' : r === 'timeout' ? 'Lost on time' : r === 'abandoned' ? 'Abandoned' : 'Lost';
+    const kind = r === 'win' ? 'w' : DRAWN.includes(r) ? 'd' : r === 'timeout' ? 't' : r === 'abandoned' ? 'a' : 'l', res = { w: 'Won', d: 'Drew', t: 'Lost on time', a: 'Abandoned', l: 'Lost' }[kind];
     let id = ''; try { const G = parsePGN(g.pgn)[0]; const f = G && facts(G, u); id = f ? f.id : ''; } catch { }
     const rec = done.get(id), when = new Date(g.end_time * 1000), ago = Math.floor((Date.now() - when) / 864e5);
     const day = ago < 1 && when.getDate() === new Date().getDate() ? 'Today' : ago < 2 ? 'Yesterday' : when.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return h('button', { type: 'button', class: 'row', onclick: () => {
+    return h('button', { type: 'button', class: 'row', 'data-res': kind, onclick: () => {
       if (rec) { if ((rec.tp || []).length) this.open({ id, ...rec }); else $('#rstate').replaceChildren(h('p', { class: 'small' }, 'Already reviewed. Nothing big went wrong in that one.')); return; }
       $('#rstate').replaceChildren(h('p', { class: 'small' }, 'Reading your game.')); this.draft = g.pgn; this.go();
-    } }, h('span', {}, `${res} against ${them.username}${them.rating ? ` (${them.rating})` : ''}`), h('small', {}, rec ? ((rec.tp || []).length ? `${rec.tp.length} to fix` : 'Clean') : `${cap(g.time_class)}, ${day}`));
+    } }, icon(RES_ICON[kind], 'lead'), h('span', {}, `${res} against ${them.username}${them.rating ? ` (${them.rating})` : ''}`), h('small', {}, rec ? status(rec) : `${cap(g.time_class)}, ${day}`));
   },
   open(r) { $('#review').hidden = true; this.fix = { r, i: 0, res: [] }; this.runFix(); scrollTo(0, 0); },
   runFix() {

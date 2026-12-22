@@ -25,4 +25,5 @@ There's no build step. Serve the folder, then open http://localhost:8000:
 - Positions and puzzles: the [Lichess open database](https://database.lichess.org/), CC0.
 - Chess pieces: Colin M.L. Burnett, CC BY-SA 3.0.
 - Font: Archivo, SIL Open Font License, loaded from Google Fonts.
+- Icons: [Material Symbols](https://github.com/google/material-design-icons) by Google, Apache License 2.0 (paths in `js/icons.js`).
 - Rating points per hour in Review: Southwick et al., *Psychological Science*, 2026.
