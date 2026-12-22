@@ -112,7 +112,7 @@ export class Rep {
       const alts = [...this.ok.keys()].filter(x => x !== r.best).map(x => c.find(x)).filter(x => x && (planOf(c, x) || {}).tier === 1).slice(0, 2);
       return this.tell({ pos: before, line: [u], title, tone, ctx, buttons: next, lit: ['plan'], edit: S => {
         const [s0, s1] = S.steps; s0.arrows = [[mFrom(bm), mTo(bm), 'plan'], ...alts.map(x => [mFrom(x), mTo(x), 'alt'])];
-        s0.text = `${s0.text} Best plans here: ${list([bm, ...alts].map(x => say(c, x)))}.`;
+        s0.text = `${s0.text} The blue arrow is the best plan: ${say(c, bm)}.${alts.length ? ` The white ${alts.length > 1 ? 'arrows are' : 'arrow is'} nearly as good: ${list(alts.map(x => say(c, x)))}.` : ''}`;
         s1.text = [job && job.why, !same ? (r.rt ? `In the real game a ${num(r.rt)} played ${say(c, bm)}. ${bj.why}` : `Strongest was ${say(c, bm)}. ${bj.why}`) : r.rt ? `Same move a ${num(r.rt)} chose here.` : '', r.src ? this.past() : ''].filter(Boolean).join(' ');
       } });
     }

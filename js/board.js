@@ -47,11 +47,17 @@ export class BoardView {
     for (const [s, c] of this.cells) { c.classList.toggle('last', this.lastSq.includes(s)); c.classList.toggle('sel', s === this.sel); c.classList.toggle('dot', t.has(s)); c.classList.toggle('hit', k.has(s)); }
   }
   marks(a) { for (const [s, c] of this.cells) { const m = a.find(x => x[0] === s); c.dataset.m = m ? m[1] : ''; } } // [square,'warn'|'look'|'good']
-  arrows(a) { // [from,to,'plan'|'bad'|'best']
+  arrows(a) { // [from,to,'plan'|'best'|'alt'|'bad']: flat, rounded, like the app's icons. Knight moves bend like an L.
+    const r = v => +v.toFixed(2);
     this.svg.innerHTML = a.map(([f, t, k]) => {
-      const [x1, y1] = this.xy(f).map(v => v * 10 + 5), [x2, y2] = this.xy(t).map(v => v * 10 + 5), d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d, ex = x2 - ux * 2.2, ey = y2 - uy * 2.2, bx = ex - ux * 3.4, by = ey - uy * 3.4;
-      const ln = c => `<line ${c} x1="${x1 + ux * 1.2}" y1="${y1 + uy * 1.2}" x2="${bx}" y2="${by}"/>`;
-      return `<g class="${k}">${ln('class="o"')}${ln('')}<path d="M${ex} ${ey}L${bx - uy * 2.3} ${by + ux * 2.3}L${bx + uy * 2.3} ${by - ux * 2.3}Z"/></g>`;
+      const p0 = this.xy(f).map(v => v * 10 + 5), p2 = this.xy(t).map(v => v * 10 + 5), dx = p2[0] - p0[0], dy = p2[1] - p0[1];
+      const pts = Math.abs(dx * dy) === 200 ? [p0, Math.abs(dx) > Math.abs(dy) ? [p2[0], p0[1]] : [p0[0], p2[1]], p2] : [p0, p2];
+      const [px, py] = pts[pts.length - 2], d = Math.hypot(p2[0] - px, p2[1] - py), ux = (p2[0] - px) / d, uy = (p2[1] - py) / d;
+      const thin = k === 'alt', hl = thin ? 3.4 : 4, hw = thin ? 2 : 2.4; // head length and half width
+      const tx = p2[0] + ux * 1.6, ty = p2[1] + uy * 1.6, bx = tx - ux * hl, by = ty - uy * hl;
+      const [ax, ay] = pts[0], [nx, ny] = pts[1], d0 = Math.hypot(nx - ax, ny - ay);
+      const line = [[ax + (nx - ax) / d0, ay + (ny - ay) / d0], ...pts.slice(1, -1), [bx + ux, by + uy]];
+      return `<g class="${k}"><polyline points="${line.map(q => q.map(r).join(',')).join(' ')}"/><path d="M${r(tx)} ${r(ty)}L${r(bx - uy * hw)} ${r(by + ux * hw)}L${r(bx + uy * hw)} ${r(by - ux * hw)}Z"/></g>`;
     }).join('');
   }
   allow(c) { this.who = c; this.sel = -1; this.paint(); this.root.classList.toggle('live', c >= 0); }

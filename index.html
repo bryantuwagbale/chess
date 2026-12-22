@@ -95,10 +95,10 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .man{position:absolute;left:0;top:0;width:12.5%;height:12.5%;background-size:contain;background-repeat:no-repeat;transition:transform .2s ease-out}
 .man.bp,.man.bn,.man.bb,.man.br,.man.bq,.man.bk{filter:drop-shadow(0 0 .7px #e9edf5e6) drop-shadow(0 0 1.6px #e9edf54d)}.man.lift{transition:none;z-index:3;filter:drop-shadow(0 6px 6px #0006);width:16%;height:16%;margin:-1.75%}
 .board>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.board line{stroke-width:2;stroke-linecap:round}
-.board g .o{stroke:#12151c;stroke-width:3.3;opacity:.85}.board g path{stroke:#12151c;stroke-width:.7;stroke-linejoin:round}.plan line,.best line{stroke:#aab2ff}.plan path,.best path{fill:#aab2ff}.plan{opacity:.88}
-.alt .o{stroke:#12151c;stroke-width:2.6}.alt line{stroke:#fff;stroke-width:1.2}.alt path{fill:#fff;stroke:#12151c;stroke-width:.7;stroke-linejoin:round}
-.bad line{stroke:#ff7a68}.bad path{fill:#ff7a68}.bad{opacity:.95}
+
+.plan{opacity:.88}
+
+.bad{opacity:.95}
 .promo{position:absolute;inset:auto 0 0;margin:auto;top:0;height:25%;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:var(--deep);z-index:4}
 .promo .wq{background-image:var(--wq)!important}.promo .wn{background-image:var(--wn)!important}.promo .wr{background-image:var(--wr)!important}.promo .wb{background-image:var(--wb)!important}.promo .bq{background-image:var(--bq)!important}.promo .bn{background-image:var(--bn)!important}.promo .br{background-image:var(--br)!important}.promo .bb{background-image:var(--bb)!important}.promo button{background-color:var(--sqL)!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;min-height:0!important;padding:0!important}
 #loop{display:grid;grid-template-columns:repeat(4,1fr) 28px;gap:6px;padding:0 12px}
@@ -259,6 +259,19 @@ button.info .ic{width:24px;height:24px}
 #sheet .qlist b{color:var(--cink)}
 #sheet .lead{color:var(--cink);font-weight:600;font-size:18px}
 #sheet .tips{display:grid;gap:8px;margin-top:12px;padding-left:22px;list-style:disc;color:var(--csoft);line-height:1.45}
+/* Board arrows: flat and rounded like the icons. Blue is the best move, white the other good ones, red a mistake. */
+.board>svg{filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.45))}
+.board>svg g{opacity:.9}
+.board>svg polyline{fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.board>svg path{stroke-width:1;stroke-linejoin:round}
+.board>svg .alt{opacity:.86}
+.board>svg .alt polyline{stroke-width:1.6}
+.board>svg :is(.plan,.best) :is(polyline,path){stroke:#aab2ff}
+.board>svg :is(.plan,.best) path{fill:#aab2ff}
+.board>svg .alt :is(polyline,path){stroke:#f1f3ff}
+.board>svg .alt path{fill:#f1f3ff}
+.board>svg .bad :is(polyline,path){stroke:#ff7a68}
+.board>svg .bad path{fill:#ff7a68}
 /* Plans: one opening at a time */
 #plans .you{color:var(--soft)}
 #plans .you b{color:var(--ink)}
