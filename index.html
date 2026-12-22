@@ -225,6 +225,12 @@ html.app.fit #board{width:min(100%,max(288px,calc(var(--app-h) - 330px - var(--s
 .row[data-res=l],.row[data-res=t],.row[data-res=a]{background:#3f2a2e}
 .row[data-res=l] .lead,.row[data-res=t] .lead,.row[data-res=a] .lead{color:#ff8b7c}
 .row[data-res=d] .lead{color:var(--soft)}
+/* Form fields line up: iOS draws date fields wider, taller and centered unless told otherwise */
+.field input:not([type=checkbox],[type=radio],[type=file]){height:48px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+.filebtn{padding:0 16px;text-align:center}
+.backup .acts>*{flex:1 1 0}
 /* Feel like an app, not a web page */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 html.app{touch-action:manipulation}
