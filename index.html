@@ -67,9 +67,6 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .rail{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:44px}
 #walk{flex:1;position:relative;display:grid;grid-template-columns:repeat(var(--n,6),1fr);height:30px;border-radius:6px;overflow:hidden}
 .cell{position:relative}.cell.d{background:var(--raise)}.cell.l{background:var(--line)}
-.cell[data-r]:not([data-r=""],[data-r=goal])::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--ink)}
-.cell[data-r=ok]::after{background:transparent!important;box-shadow:inset 0 0 0 2.5px var(--ink)}
-.cell[data-r=bad]::after{border-radius:0!important;background:linear-gradient(45deg,transparent 41%,var(--flag) 41% 59%,transparent 59%),linear-gradient(-45deg,transparent 41%,var(--flag) 41% 59%,transparent 59%)!important;width:13px!important;height:13px!important;margin:-6.5px!important}
 .cell[data-r=goal]{background:repeating-linear-gradient(90deg,var(--go) 0 2px,transparent 2px) left/2px 100% no-repeat,var(--raise)}
 .cell[data-r=goal]{display:grid;place-items:center}.cell svg{height:24px;width:24px;fill:var(--go);opacity:.38}.cell:not([data-r=goal]) svg{display:none}
 .walker{position:absolute;inset:0 auto 0 0;width:calc(100%/var(--n,6));display:grid;place-items:center;transition:transform .45s cubic-bezier(.3,1.3,.5,1)}
@@ -122,7 +119,7 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .mat{flex:none;min-width:60px;padding:1px 10px;border-radius:999px;border:1.5px solid var(--cline);text-align:center;font-size:16px;line-height:24px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ctl{display:flex;align-items:center;gap:10px;margin:12px 0 10px}
 #panel .nav{flex:none;width:46px;height:46px;padding:0;border-radius:50%;display:grid;place-items:center;border-color:var(--cline);background:transparent}
-#panel .nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#panel .nav svg{width:26px;height:26px;fill:currentColor}
 #panel .nav.more{background:var(--cink);border-color:var(--cink);color:var(--pbg)}
 .trail{flex:1 1 auto;height:40px;display:block;overflow:visible}
 .tr-base{stroke:var(--cline);stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round}
@@ -231,6 +228,50 @@ input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width
 input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
 .filebtn{padding:0 16px;text-align:center}
 .backup .acts>*{flex:1 1 0}
+/* Material Symbols everywhere (masks for the marks CSS draws) */
+:root{--i-check:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20d%3D%22m378-332%20363-363q9-9%2021.5-9t21.5%209q9%209%209%2021.5t-9%2021.5L399-267q-9%209-21%209t-21-9L175-449q-9-9-8.5-21.5T176-492q9-9%2021.5-9t21.5%209l159%20160Z%22%2F%3E%3C%2Fsvg%3E");--i-close:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20d%3D%22M480-438%20270-228q-9%209-21%209t-21-9q-9-9-9-21t9-21l210-210-210-210q-9-9-9-21t9-21q9-9%2021-9t21%209l210%20210%20210-210q9-9%2021-9t21%209q9%209%209%2021t-9%2021L522-480l210%20210q9%209%209%2021t-9%2021q-9%209-21%209t-21-9L480-438Z%22%2F%3E%3C%2Fsvg%3E");--i-ok:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20d%3D%22m421-389-98-98q-9-9-22-9t-23%2010q-9%209-9%2022t9%2022l122%20123q9%209%2021%209t21-9l239-239q10-10%2010-23t-10-23q-10-9-23.5-8.5T635-603L421-389Zm59%20309q-82%200-155-31.5t-127.5-86Q143-252%20111.5-325T80-480q0-83%2031.5-156t86-127Q252-817%20325-848.5T480-880q83%200%20156%2031.5T763-763q54%2054%2085.5%20127T880-480q0%2082-31.5%20155T763-197.5q-54%2054.5-127%2086T480-80Z%22%2F%3E%3C%2Fsvg%3E");--i-bad:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20d%3D%22m480-438%20129%20129q9%209%2021%209t21-9q9-9%209-21t-9-21L522-480l129-129q9-9%209-21t-9-21q-9-9-21-9t-21%209L480-522%20351-651q-9-9-21-9t-21%209q-9%209-9%2021t9%2021l129%20129-129%20129q-9%209-9%2021t9%2021q9%209%2021%209t21-9l129-129Zm0%20358q-82%200-155-31.5t-127.5-86Q143-252%20111.5-325T80-480q0-83%2031.5-156t86-127Q252-817%20325-848.5T480-880q83%200%20156%2031.5T763-763q54%2054%2085.5%20127T880-480q0%2082-31.5%20155T763-197.5q-54%2054.5-127%2086T480-80Z%22%2F%3E%3C%2Fsvg%3E");--i-more:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20d%3D%22M469-358q-5-2-10-7L261-563q-9-9-8.5-21.5T262-606q9-9%2021.5-9t21.5%209l175%20176%20176-176q9-9%2021-8.5t21%209.5q9%209%209%2021.5t-9%2021.5L501-365q-5%205-10%207t-11%202q-6%200-11-2Z%22%2F%3E%3C%2Fsvg%3E")}
+nav svg{fill:currentColor!important;stroke:none!important;width:26px!important;height:26px!important}
+nav svg .f,nav a[aria-current] svg .o{display:none}
+nav a[aria-current] svg .f{display:inline}
+.ib{display:inline-flex!important;align-items:center;justify-content:center;gap:8px}
+.ib .ic{width:20px;height:20px}
+button.plain.ib{gap:6px}
+button.info{border:0!important;font:inherit!important;color:var(--soft)!important;display:inline-grid;place-items:center}
+button.info .ic{width:24px;height:24px}
+.cell:where([data-r]:not([data-r=""],[data-r=goal]))::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;background:var(--ink);-webkit-mask:var(--i-check) center/contain no-repeat;mask:var(--i-check) center/contain no-repeat}
+.cell[data-r=ok]::after{background:var(--soft)}
+.cell[data-r=bad]::after{background:var(--flag);-webkit-mask-image:var(--i-close);mask-image:var(--i-close)}
+#panel[data-tone=good] h2::before,#panel[data-tone=bad] h2::before{content:"";display:inline-block;width:22px;height:22px;margin-right:7px;vertical-align:-3px;background:#86d9a3;-webkit-mask:var(--i-ok) center/contain no-repeat;mask:var(--i-ok) center/contain no-repeat}
+#panel[data-tone=bad] h2::before{background:#ff8b7c;-webkit-mask-image:var(--i-bad);mask-image:var(--i-bad)}
+.pick::after{width:22px;height:22px;border:0;transform:translateY(-50%);right:9px;background:var(--ink);-webkit-mask:var(--i-more) center/contain no-repeat;mask:var(--i-more) center/contain no-repeat}
+/* The four questions: tappable chips with their icons; a check replaces the icon once handled */
+#loop li[data-q]>button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:100%;min-height:30px;cursor:pointer;border-radius:8px}
+#loop li[data-q]>button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+#loop li[data-q] .ic{width:17px;height:17px;flex:none}
+#loop li .done-ic,#loop li.done .q-ic{display:none}
+#loop li.done .done-ic{display:inline}
+#loop li.done::before{display:none}
+#sheet h2{display:flex;align-items:center;gap:10px}
+#sheet h2 .ic{width:30px;height:30px;fill:var(--go)}
+#sheet .qlist{display:grid;gap:14px;margin:16px 0}
+#sheet .qlist li{display:grid;grid-template-columns:24px 62px 1fr;align-items:center;gap:10px;color:var(--csoft);line-height:1.35}
+#sheet .qlist .ic{width:24px;height:24px;fill:var(--go)}
+#sheet .qlist b{color:var(--cink)}
+#sheet .lead{color:var(--cink);font-weight:600;font-size:18px}
+#sheet .tips{display:grid;gap:8px;margin-top:12px;padding-left:22px;list-style:disc;color:var(--csoft);line-height:1.45}
+/* Plans: one opening at a time */
+#plans .you{color:var(--soft)}
+#plans .you b{color:var(--ink)}
+.aims{display:grid;gap:14px;margin:10px 0 0;padding:0;list-style:none}
+.aims li{display:grid;gap:2px;padding-left:14px;border-left:3px solid var(--go)}
+.aims b{font-size:17px;font-weight:700}
+.aims span{color:var(--soft)}
+#plans .row .lead{color:var(--go)}
+/* Play: what you're playing on the left, End game on the right */
+#tools:has(>.match){flex:1;margin-left:0}
+.match{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+.match .tag{display:inline-flex;align-items:center;gap:8px;color:var(--soft);font-weight:600}
+.match .tag .ic{width:20px;height:20px;fill:var(--go)}
 /* Feel like an app, not a web page */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 html.app{touch-action:manipulation}
@@ -249,11 +290,11 @@ button:not(.sq):active:not(:disabled),nav a:active{transform:scale(.97);filter:b
 <div id="splash" aria-hidden="true"><svg viewBox="126 92 260 326"><defs><clipPath id="splash-r"><rect x="256" y="0" width="512" height="512"/></clipPath></defs><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#aab2ff"/><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#8790ec" clip-path="url(#splash-r)"/></svg></div>
 <header class="top"><span id="brand">Chess Trainer</span><span id="now"></span></header>
 <nav aria-label="Sections">
-  <a href="#train" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M8.5 11.5h7M10 11.5c0 3-1 5-3 7.5h10c-2-2.5-3-4.5-3-7.5M6 21.5h12"/></svg>Train</a>
-  <a href="#plans"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V8h11M13 4l4 4-4 4"/><circle cx="6" cy="20" r="1.5"/></svg>Plans</a>
-  <a href="#play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M12 4v16M4 12h16"/><path d="M4.5 4.5h7v7h-7zM12.5 12.5h7v7h-7z" fill="currentColor" stroke="none"/></svg>Play</a>
-  <a href="#review"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5M8.5 8.5l4 4M12.5 8.5l-4 4"/></svg>Review</a>
-  <a href="#climb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l5-6 4 3 6-9M18 8V3l4 1.8L18 6.5"/></svg>Climb</a>
+  <a href="#train" aria-current="page"><svg viewBox="0 -960 960 960" aria-hidden="true"><path class="o" d="M180-180h560v-173q0-9 4.5-16t12.5-11l24-11q19-8 30.5-27t11.5-40q0-21.43-11.5-39.72Q800-516 781-525l-24-11q-8.13-3.75-12.57-10.88Q740-554 740-563v-177H564q-10.66 0-18.83-7-8.17-7-10.17-18.33L530-791q-5-27-24.67-45.5-19.68-18.5-45.91-18.5Q432-855 412-836.5T387-791l-5 25.67Q380-754 371.83-747q-8.17 7-18.83 7H181v110q55 20 89 66.78t34 105.5q0 59.72-34 107.22T180-287v107Zm11 60q-29 0-50-21t-21-51v-121q0-8 5-13t13-7q45-9 75.5-43.08T244-458q0-48.03-30-82.52Q184-575 139-583q-8-2-13-7t-5-13v-126q0-30 20.5-50.5T192-800h136q6.63-48.88 43.58-81.94Q408.53-915 458.74-915q49.26 0 86.45 33.06Q582.37-848.88 590-800h139q30 0 50.5 20.5T800-729v147q38 18 60.5 49.5T883-458q0 43-22.5 75T800-334v142q0 30-20.5 51T729-120H191Zm311-338Z"/><path class="f" d="M191-120q-29 0-50-21t-21-51v-121q0-8 5-13t13-7q45-9 75.5-43t30.5-82q0-48-30-82.5T139-583q-8-2-13-7t-5-13v-126q0-30 20.5-50.5T192-800h136q7-49 44-82t87-33q49 0 86 33t45 82h139q30 0 50.5 20.5T800-729v147q38 18 60.5 49.5T883-458q0 43-22.5 75T800-334v142q0 30-20.5 51T729-120H191Z"/></svg>Train</a>
+  <a href="#plans"><svg viewBox="0 -960 960 960" aria-hidden="true"><path class="o" d="M205-529 95-591q-6.75-3.71-10.87-10.77Q80-608.83 80-617v-126q0-8.17 4.13-15.23Q88.25-765.29 95-769l110-62q6.68-4 14.84-4t15.16 4l110 62q6.75 3.71 10.88 10.77Q360-751.17 360-743v126q0 8.17-4.12 15.23-4.13 7.06-10.88 10.77l-110 62q-6.68 4-14.84 4T205-529Zm15-60 80-46v-90l-80-46-80 46v90l80 46Zm430 71v-69l120 70q14.25 8.13 22.13 21.8Q800-481.52 800-466v212q0 15.52-7.87 29.2-7.88 13.67-22.13 21.8L590-98q-14.33 8-30.16 8Q544-90 530-98L350-203q-14.25-8.13-22.12-21.8Q320-238.48 320-254v-212q0-15.52 7.88-29.2 7.87-13.67 22.12-21.8l120-70v69l-90 53v210.75L560-150l180-104.25V-465l-90-53Zm-60-142v210q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-400q0-12.75 8.63-21.38Q547.25-880 560-880h265q17.5 0 26.25 16T850-833l-31 46q-5 7.65-5 16.82 0 9.18 5 17.18l31 46q10 15 1.25 31T825-660H590Zm-30 326ZM220-680Z"/><path class="f" d="M205-529 95-591q-6.75-3.71-10.87-10.77Q80-608.83 80-617v-126q0-8.17 4.13-15.23Q88.25-765.29 95-769l110-62q6.68-4 14.84-4t15.16 4l110 62q6.75 3.71 10.88 10.77Q360-751.17 360-743v126q0 8.17-4.12 15.23-4.13 7.06-10.88 10.77l-110 62q-6.68 4-14.84 4T205-529Zm445 79v-137l120 70q14.25 8.13 22.13 21.43Q800-482.26 800-466v212q0 16.26-7.87 29.57-7.88 13.3-22.13 21.43L590-98q-14.33 8-30.16 8Q544-90 530-98L350-203q-14.25-8.13-22.12-21.43Q320-237.74 320-254v-212q0-16.26 7.88-29.57 7.87-13.3 22.12-21.43l120-70v137q0 37.8 26.14 63.9t64 26.1Q598-360 624-386.1t26-63.9Zm-60-210v210q0 12.75-8.68 21.37-8.67 8.63-21.5 8.63-12.82 0-21.32-8.63-8.5-8.62-8.5-21.37v-400q0-12.75 8.63-21.38Q547.25-880 560-880h265q17.5 0 26.25 16T850-833l-31 46q-5 7.65-5 16.82 0 9.18 5 17.18l31 46q10 15 1.25 31T825-660H590Z"/></svg>Plans</a>
+  <a href="#play"><svg viewBox="0 -960 960 960" aria-hidden="true"><path class="o" d="M261-79q-26 0-43-17.63-17-17.62-17-42.37v-100q0-17.49 9-31.56T234-293l216-107v-98l-161 80q-11 5-23.07 8t-24.14 3q-28.79 0-54.57-15.04t-39.84-43.24Q134-490.66 136-519.33 138-548 154-571l133-197-44-65q-11-15-2-31t27-16h171q134 0 227.5 92.42T760-562v423q0 24.75-17.62 42.37Q724.75-79 700-79H261Zm0-60h439v-423q0-107.5-76.12-182.75Q547.75-820 439-820H324l24 35q5 7.65 5 16.82 0 9.18-5 17.18L204-537q-7 10-7.5 21.9-.5 11.9 4.5 23.1 7 14 19 19.5t22 5.5q7 0 21-5l205-102q15-8 29 .75T511-547v147q0 17.49-9 31.56T478-346L261-239v100Zm189-359Z"/><path class="f" d="M261-79q-26 0-43-17.63-17-17.62-17-42.37v-100q0-17.49 9-31.56T234-293l216-107v-98l-161 80q-11 5-23.07 8t-24.14 3q-28.79 0-54.57-15.04t-39.84-43.24Q134-490.66 136-519.33 138-548 154-571l133-197-44-65q-11-15-2-31t27-16h171q134 0 227.5 92.42T760-562v423q0 24.75-17.62 42.37Q724.75-79 700-79H261Z"/></svg>Play</a>
+  <a href="#review"><svg viewBox="0 -960 960 960" aria-hidden="true"><path class="o" d="M430-260q-57 0-108.5-19.5T229-334q-10-8-11-21t8-23q8-9 21-8.5t23 8.5q32 27 73.5 42.5T430-320q104 0 177-73.5T680-570q0-104-73-177t-177-73q-92 0-161 58.5T184-615q-2 14-11 24.5T150-580q-14 0-21-12t-5-27q17-111 103-186t203-75q129 0 219.5 90.5T740-570q0 54-19.5 105.5T669-373l190 190q9 9 9 21t-9 21q-9 9-21 9t-21-9L627-331q-40 32-91.5 51.5T430-260Zm-3-246 37-115q3-8 9.5-13.5T489-640h24q8 0 14 4t10 11l53 105q13 0 21.5 8.5T620-490q0 13-8.5 21.5T590-460h-18q-8 0-15.5-4.5T545-477l-39-77-44 135q-3 9-10 14t-16 5h-18q-9 0-16.5-5.5T391-420l-57-188-45 128q-3 9-10.5 14.5T261-460H110q-13 0-21.5-8.5T80-490q0-13 8.5-21.5T110-520h130l59-171q3-9 10.5-14t16.5-5h19q10 0 17 6t10 15l55 183Z"/><path class="f" d="M430-260q-57 0-108.5-19.5T229-334q-10-8-11-21t8-23q8-9 21-8.5t23 8.5q32 27 73.5 42.5T430-320q104 0 177-73.5T680-570q0-104-73-177t-177-73q-92 0-161 58.5T184-615q-2 14-11 24.5T150-580q-14 0-21-12t-5-27q17-111 103-186t203-75q129 0 219.5 90.5T740-570q0 54-19.5 105.5T669-373l190 190q9 9 9 21t-9 21q-9 9-21 9t-21-9L627-331q-40 32-91.5 51.5T430-260Zm-3-246 37-115q3-8 9.5-13.5T489-640h24q8 0 14 4t10 11l53 105q13 0 21.5 8.5T620-490q0 13-8.5 21.5T590-460h-18q-8 0-15.5-4.5T545-477l-39-77-44 135q-3 9-10 14t-16 5h-18q-9 0-16.5-5.5T391-420l-57-188-45 128q-3 9-10.5 14.5T261-460H110q-13 0-21.5-8.5T80-490q0-13 8.5-21.5T110-520h130l59-171q3-9 10.5-14t16.5-5h19q10 0 17 6t10 15l55 183Z"/></svg>Review</a>
+  <a href="#climb"><svg viewBox="0 -960 960 960" aria-hidden="true"><path class="o" d="M102-252q-9-9-9-21.5t9-21.5l228-227q16.93-17 41.97-17Q397-539 414-522l125 125 241-241h-97q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h167q12.75 0 21.38 8.62Q880-680.75 880-668v167q0 12-8.27 21t-20.5 9Q839-471 830-480t-9-21v-93L580-354q-16.93 17-41.97 17Q513-337 496-354L371-478 145-252q-9 9-21.5 9t-21.5-9Z"/><path class="f" d="M102-252q-9-9-9-21.5t9-21.5l228-227q16.93-17 41.97-17Q397-539 414-522l125 125 241-241h-97q-12.75 0-21.37-8.68-8.63-8.67-8.63-21.5 0-12.82 8.63-21.32 8.62-8.5 21.37-8.5h167q12.75 0 21.38 8.62Q880-680.75 880-668v167q0 12-8.27 21t-20.5 9Q839-471 830-480t-9-21v-93L580-354q-16.93 17-41.97 17Q513-337 496-354L371-478 145-252q-9 9-21.5 9t-21.5-9Z"/></svg>Climb</a>
 </nav>
 <main>
   <section id="stage" aria-label="Board">

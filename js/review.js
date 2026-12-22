@@ -3,7 +3,7 @@ import { Board, BLACK, START, parsePGN, mFrom, mTo, uci, say } from './core.js';
 import { causeOf, winPct, lossText, CAUSES } from './coach.js';
 import { think } from './think.js';
 import { store, today } from './store.js';
-import { stage, h, cap, num, $ } from './stage.js';
+import { stage, h, cap, num, $, toolBtn, count } from './stage.js';
 import { Rep } from './train.js';
 import { settle } from './line.js';
 import { icon } from './icons.js';
@@ -65,7 +65,7 @@ export const review = {
     const pasteBits = [h('label', { class: 'field' }, h('span', {}, 'Game text (PGN). One game or many.'), ta), h('div', { class: 'two' }, net ? null : h('label', { class: 'field' }, h('span', {}, 'Your username'), user), h('label', { class: 'filebtn' }, h('span', {}, 'Open a .pgn file'), file)), net ? null : rstate, h('button', { type: 'button', class: 'main wide', id: 'rgo', onclick: () => this.go() }, 'Find my mistakes'),
       h('details', {}, h('summary', {}, 'How to copy a game'), h('p', {}, net ? 'In the Chess.com app, open a finished game, tap Share, then copy the PGN.' : 'In the Chess.com app, open a finished game, tap Share, then copy the PGN. On a computer, your game archive can download many at once. This page cannot reach Chess.com by itself.'))];
     box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Where did it turn?'), h('p', {}, `${net ? 'Pick' : 'Paste'} a game you played. You get the two or three moves that decided it, as positions to solve.`)),
-      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', onclick: () => this.ccLoad(user.value, true) }, S.prefs.user ? 'Refresh' : 'Load my games')), rstate, h('div', { id: 'cclist' })) : null,
+      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', class: 'ib', onclick: () => this.ccLoad(user.value, true) }, icon(S.prefs.user ? 'refresh' : 'download'), S.prefs.user ? 'Refresh' : 'Load my games')), rstate, h('div', { id: 'cclist' })) : null,
       net ? h('details', { class: 'paste' }, h('summary', {}, 'Paste a game instead'), ...pasteBits) : h('section', { class: 'paste' }, ...pasteBits),
       R.length ? h('section', {}, h('h2', {}, rated.length ? `${rated.length} ${rated.length === 1 ? 'game' : 'games'} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
         top.length ? h('div', { class: 'bars', role: 'img', 'aria-label': 'What went wrong, by count' }, top.map(([k, n]) => h('div', { class: 'hbar' }, h('span', {}, CAUSES[k][0]), h('i', { style: `--w:${Math.round(100 * n / top[0][1])}%` }), h('b', {}, String(n))))) : null, top.length ? h('p', { class: 'small' }, `Most common: ${CAUSES[top[0][0]][0].toLowerCase()}. ${CAUSES[top[0][0]][1]}`) : null,
@@ -113,7 +113,7 @@ export const review = {
   },
   open(r) { $('#review').hidden = true; this.fix = { r, i: 0, res: [] }; this.runFix(); scrollTo(0, 0); },
   runFix() {
-    const f = this.fix, t = f.r.tp[f.i]; stage.own(this); stage.tools([h('button', { type: 'button', class: 'plain', onclick: () => { f.rep && f.rep.leave(); this.home(); } }, 'All games')]); stage.walk(f.res, f.r.tp.length);
+    const f = this.fix, t = f.r.tp[f.i]; stage.own(this); stage.tools([toolBtn('All games', 'arrow_back', () => { f.rep && f.rep.leave(); this.home(); })]); stage.walk(f.res, f.r.tp.length);
     if (!t) { stage.loop(null); stage.board.allow(-1); stage.ask('Game reviewed.'); const c = f.r.tp.map(x => x.cause)[0]; stage.panel({ tone: 'good', title: `${f.res.filter(x => x === 1).length} of ${f.r.tp.length} fixed first try.`, text: [c ? CAUSES[c][1] : '', 'These positions now come back in your daily mix.'], buttons: [{ t: 'Back to games', main: true, act: () => this.home() }] }); return; }
     f.rep = new Rep(t.rep, { title: `Move ${t.n}.`, tail: `You played ${t.played}. Find better.`, skip: false, done: v => { f.res.push(v ?? 0); f.i++; this.runFix(); } }); f.rep.start();
   },
@@ -130,7 +130,7 @@ export const review = {
       const a = await analyse(g.start, g.moves.map(m => m.uci), f.me, { src: { vs: f.vs, d: f.d }, stop: () => my !== this.token, onStep: p => { const el = $('#rstate'); if (el) el.replaceChildren(h('p', { class: 'small' }, fresh.length > 1 ? `Reading game ${done + 1} of ${fresh.length}.` : 'Reading your game.'), h('span', { class: 'bar', style: `--p:${Math.round(100 * (done + p) / fresh.length)}%` })); } });
       if (!a) return; const rec = { t: Date.now() + done, d: f.d, vs: f.vs, me: f.me ? 'b' : 'w', res: f.res, left: f.left ?? null, open: f.open, moves: g.moves.length, first: a.first, tp: a.tp, bad: g.bad ? 1 : 0 }; store.put('reviews', f.id, rec); for (const t of a.tp) store.act({ k: 'mine', rep: t.rep }); last = { id: f.id, ...rec }; done++;
     }
-    this.draft = ''; if (!$('#review').hidden) { if (done === 1 && last.tp.length) return this.open(last); this.home(done === 1 ? (last.res === 't' ? `No big mistakes in that one. It ended on the clock${last.left ? ` with ${clock(last.left)} left` : ''}.` : 'No big mistakes in that one.') : `${done} games read.`); }
+    this.draft = ''; if (!$('#review').hidden) { if (done === 1 && last.tp.length) return this.open(last); this.home(done === 1 ? (last.res === 't' ? `No big mistakes in that one. It ended on the clock${last.left ? ` with ${clock(last.left)} left` : ''}.` : 'No big mistakes in that one.') : `${count(done, 'game')} read.`); }
   },
   async fromBot(g) { // a finished practice game
     const my = ++this.token; stage.own(this); this.fix = null; stage.walk(null); stage.ask('Reading the game.'); stage.panel({ text: 'Looking for the moves that decided it.' }); stage.bar(0, 1);

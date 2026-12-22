@@ -6,12 +6,12 @@ import { think } from './think.js';
 import { botMove, LEVELS, depthFor } from './bot.js';
 import { store, today } from './store.js';
 import { OPEN, SETUP } from './plans.js';
-import { stage, info, h, pause, cap, $ } from './stage.js';
+import { stage, info, h, pause, cap, $, toolBtn, seg } from './stage.js';
+import { icon } from './icons.js';
 
 const SETS = { london: ['London', 'White'], d4: ["King's Indian", 'Black, vs d4'], e4: ['Pirc', 'Black, vs e4'], queen: ['Queen mate', 'Finish a won game'], rook: ['Rook mate', 'Finish a won game'] };
 const ENDS = { queen: '8/8/8/3k4/8/8/8/3QK3 w - - 0 1', rook: '8/8/8/3k4/8/8/8/R3K3 w - - 0 1' };
 let book = null; const loadBook = () => book ? Promise.resolve(book) : fetch('data/book.json').then(r => r.json()).then(j => (book = j)).catch(() => (book = {}));
-const seg = (id, label, o, val, on) => h('fieldset', { class: 'seg', id }, h('legend', {}, label), o.map(([v, t, s]) => h('label', {}, h('input', { type: 'radio', name: id, value: v, checked: String(v) === String(val), onchange: () => on(v) }), h('span', {}, t, s && h('small', {}, s)))));
 
 export const play = {
   live: false, lines: null, review: null,
@@ -36,7 +36,7 @@ export const play = {
   board(g) { const b = new Board(g.start); for (const u of g.mv) b.play(u); return b; },
   async resume() {
     $('#play').hidden = true; stage.own(this); this.live = true; stage.loop(null); stage.walk(null); this.g = JSON.parse(JSON.stringify(store.doc('app', 'game'))); loadBook(); const g = this.g;
-    stage.tools([h('span', { class: 'tag' }, ENDS[g.set] ? SETS[g.set][0] : `${SETS[g.set][0]} against ${g.lv}`), h('button', { type: 'button', class: 'plain', onclick: () => this.stop() }, 'End game')]);
+    stage.tools([h('div', { class: 'match' }, h('span', { class: 'tag' }, icon('chess_knight'), ENDS[g.set] ? SETS[g.set][0] : `${SETS[g.set][0]} against the ${g.lv} bot`), toolBtn('End game', 'flag', () => this.stop()))]);
     this.b = this.board(g); this.paint(); this.b.turn === g.me ? this.mine(g.mv.length ? null : 'Your move. Take as long as you like.') : this.reply();
   },
   paint() { const g = this.g, n = g.mv.length; let last = []; if (n) { const b = new Board(g.start); for (let i = 0; i < n - 1; i++) b.play(g.mv[i]); const m = b.find(g.mv[n - 1]); last = [mFrom(m), mTo(m)]; this.line = told(b, m); } else this.line = ''; stage.board.show(this.b, { flip: g.me === BLACK, last }); },

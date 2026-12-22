@@ -1,7 +1,8 @@
 // A line of play on the board, one move at a time: the move in words above the board, why it matters below,
 // and a small material trail that doubles as the step control.
 import { Board } from './core.js';
-import { stage, h, $, info } from './stage.js';
+import { stage, h, $, info, actBtn } from './stage.js';
+import { icon } from './icons.js';
 
 const chev = back => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${back ? 'M14.5 5.5 8 12l6.5 6.5' : 'M9.5 5.5 16 12l-6.5 6.5'}"/></svg>`;
 export const signed = n => n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : 'Even';
@@ -27,13 +28,13 @@ export class Story {
     const o = this.o, p = $('#panel');
     const back = h('button', { type: 'button', class: 'nav', 'aria-label': 'Back one move', onclick: () => this.go(this.i - 1) });
     const fwd = h('button', { type: 'button', class: 'nav', 'aria-label': 'Forward one move', onclick: () => this.go(this.i + 1) });
-    back.innerHTML = chev(true); fwd.innerHTML = chev(false);
+    back.append(icon('chevron_left')); fwd.append(icon('chevron_right'));
     const trail = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); trail.setAttribute('class', 'trail'); trail.setAttribute('preserveAspectRatio', 'xMinYMid meet'); trail.setAttribute('aria-hidden', 'true');
     trail.addEventListener('click', e => { const t = e.target.closest('[data-i]'); if (t) this.go(+t.dataset.i); });
     this.el = { back, fwd, trail, title: h('h2', {}, o.title), mat: h('span', { class: 'mat', role: 'img' }), detail: h('p', { class: 'detail' }), count: h('span', { class: 'vh' }) };
     p.dataset.tone = o.tone || ''; p.dataset.card = 1; p.classList.add('story');
     p.replaceChildren(h('div', { class: 'sh' }, this.el.title, h('span', { class: 'shr' }, this.el.mat, info('mat'))), h('div', { class: 'ctl' }, back, trail, fwd, this.el.count), this.el.detail,
-      o.small && h('p', { class: 'small' }, o.small), o.buttons && o.buttons.length && h('div', { class: 'acts' }, o.buttons.map(b => h('button', { type: 'button', class: b.main ? 'main' : '', onclick: b.act }, b.t))));
+      o.small && h('p', { class: 'small' }, o.small), o.buttons && o.buttons.length && h('div', { class: 'acts' }, o.buttons.map(actBtn)));
   }
   go(i, force) {
     const S = this.o.steps, n = S.length - 1; i = Math.max(0, Math.min(n, i));

@@ -3,7 +3,8 @@ import { Board, BLACK, mFrom, mTo, mCap, sqOf, uci, say } from './core.js';
 import { planOf, lossText, told } from './coach.js';
 import { think } from './think.js';
 import { store } from './store.js';
-import { stage, h, pause, cap, num, $ } from './stage.js';
+import { stage, h, pause, cap, num, $, toolBtn, seg, count } from './stage.js';
+import { icon } from './icons.js';
 import { miniBoard } from './board.js';
 
 const a = (s, k = 'plan') => [sqOf(s.slice(0, 2)), sqOf(s.slice(2)), k];
@@ -16,16 +17,16 @@ export const SETUP = {
 };
 export const OPEN = {
   london: {
-    name: 'London', you: 'You are White', setup: 'Pawns to d4, e3 and c3. Bishops to f4 and d3. Knights to f3 and d2. Castle.', fen: 'r2q1rk1/pb1nbppp/1p2pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2Q1RK1 w - - 0 10', arrows: [a('f3e5'), a('f1e1', 'alt')],
-    plans: [['Knight to e5', 'Your d4 pawn holds it there. Then bring the queen to f3 or h5 and look at h7.'], ['Rook to e1, then push e4', 'In that order. Push too early and the pawn just drops. With the rook behind it, the middle opens for all your pieces.'], ['Rook to the open file', 'If pawns trade and a file opens, put a rook there before they do.']]
+    name: 'London', short: 'White', you: 'You are White', setup: 'Pawns to d4, e3 and c3. Bishops to f4 and d3. Knights to f3 and d2. Castle.', fen: 'r2q1rk1/pb1nbppp/1p2pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2Q1RK1 w - - 0 10', arrows: [a('f3e5'), a('f1e1', 'alt')],
+    plans: [['Knight to e5', 'Your d4 pawn holds it. Then aim your queen at h7.'], ['Rook to e1, then push e4', 'Rook first. Push e4 without it and the pawn drops.'], ['Rook to the open file', 'When pawns trade and a file opens, get there first.']]
   },
   d4: {
-    name: "King's Indian", you: 'You are Black, they opened d4', setup: 'Knight to f6, pawn to g6, bishop to g7, pawn to d6. Castle. Knight to d7.', fen: 'r1bq1rk1/pppnppbp/3p1np1/8/2PPP3/2N2N2/PP2BPPP/R1BQ1RK1 b - - 5 7', arrows: [a('e7e5'), a('f7f5', 'alt')],
-    plans: [['Push e5', 'It hits d4, the pawn your g7 bishop is already aimed at.'], ['They push d5 past you?', 'The middle is locked. Move the f6-knight out of the way and push f5 at their king.'], ['They trade on e5?', 'Take back and put a rook on the file that just opened.']]
+    name: "King's Indian", short: 'Black, vs d4', you: 'You are Black, they opened d4', setup: 'Knight to f6, pawn to g6, bishop to g7, pawn to d6. Castle. Knight to d7.', fen: 'r1bq1rk1/pppnppbp/3p1np1/8/2PPP3/2N2N2/PP2BPPP/R1BQ1RK1 b - - 5 7', arrows: [a('e7e5'), a('f7f5', 'alt')],
+    plans: [['Push e5', 'It hits d4, where your g7 bishop already aims.'], ['They push d5 past you?', 'The middle locks. Move the f6 knight, then push f5.'], ['They trade on e5?', 'Take back, then put a rook on the open file.']]
   },
   e4: {
-    name: 'Pirc', you: 'You are Black, they opened e4', setup: "Same shape as your King's Indian, but play d6 first. Then knight to f6, g6, bishop to g7, castle.", fen: 'rnbq1rk1/ppp1ppbp/3p1np1/8/3PP3/2N2N2/PPP1BPPP/R1BQ1RK1 b - - 5 6', arrows: [a('c7c5'), a('e7e5', 'alt')],
-    plans: [['Push c5 or e5', 'Both hit d4, where your g7 bishop points. Quiet moves come after that.'], ['Pick on their pieces', 'Pawns to a6 and b5 gain room and chase whatever lands on c4 or c3.'], ['They push e5 at your knight?', 'Trade pawns on e5 first, then move the knight.']]
+    name: 'Pirc', short: 'Black, vs e4', you: 'You are Black, they opened e4', setup: "Same shape as your King's Indian, but play d6 first. Then knight to f6, g6, bishop to g7, castle.", fen: 'rnbq1rk1/ppp1ppbp/3p1np1/8/3PP3/2N2N2/PPP1BPPP/R1BQ1RK1 b - - 5 6', arrows: [a('c7c5'), a('e7e5', 'alt')],
+    plans: [['Push c5 or e5', 'Both hit d4, where your g7 bishop points.'], ['Pick on their pieces', 'Pawns to a6 and b5 chase pieces off c4 and c3.'], ['They push e5 at your knight?', 'Trade pawns on e5 first, then move the knight.']]
   }
 };
 let games = null; const load = () => games ? Promise.resolve(games) : fetch('data/games.json').then(r => { if (!r.ok) throw new Error('games'); return r.json(); }).then(j => (games = j));
@@ -33,7 +34,7 @@ let games = null; const load = () => games ? Promise.resolve(games) : fetch('dat
 class Along { // play along with the winner of a real game
   constructor(g, back) { this.g = g; this.back = back; this.mv = g.mv.split(' '); this.hero = g.set === 'london' ? 0 : BLACK; this.live = true; const f = this.mv.findIndex((_, i) => (i % 2 ? BLACK : 0) === this.hero && (i >> 1) + 1 >= g.from); this.firstPly = f; const at = store.S.models[g.id] || 0; this.i = at > f && at < this.mv.length - 1 ? at : f; this.clean = 0; }
   leave() { this.live = false; }
-  enter() { stage.own(this); stage.tools([h('button', { type: 'button', class: 'plain', onclick: () => { this.leave(); this.back(); } }, 'All plans')]); this.turn(true); }
+  enter() { stage.own(this); stage.tools([toolBtn('All plans', 'arrow_back', () => { this.leave(); this.back(); })]); this.turn(true); }
   async turn(fresh) {
     const b = new Board(); for (let k = 0; k < this.i - 1; k++) b.play(this.mv[k]); const reply = b.find(this.mv[this.i - 1]); stage.loop(null, false); stage.bar(this.i - this.firstPly, this.mv.length - this.firstPly);
     const line = told(b, reply); stage.board.show(b, { flip: this.hero === BLACK }); stage.board.allow(-1); await pause(fresh ? 350 : 500); if (!this.live) return; b.make(reply); this.b = b; this.busy = false; this.tries = 0;
@@ -53,7 +54,7 @@ class Along { // play along with the winner of a real game
     const last = this.i + 2 > this.mv.length - 1; store.act({ k: 'model', id: this.g.id, ply: last ? this.mv.length : this.i + 2 }); this.i += 2;
     stage.panel({ tone: how ? 'good' : '', title: how === 'same' ? (j && j.tier === 1 ? `Same move. ${j.name}.` : 'Same move.') : how === 'fine' ? 'Also good.' : j ? j.name + '.' : 'The game move.', text: [extra, note || (plain === 'Checkmate.' ? '' : same ? 'Same idea again. Keep pushing it.' : j ? j.why : plain)], buttons: last ? [{ t: 'Finish', main: true, act: () => this.end(over) }] : [{ t: 'Next', main: true, act: () => this.turn() }] });
   }
-  end(over) { stage.bar(1, 1); stage.ask(over === 'checkmate' ? 'Checkmate.' : 'They resigned.'); stage.panel({ tone: 'good', title: this.g.title + '.', text: `That is one plan from start to finish, ${Math.ceil((this.mv.length - this.firstPly) / 2)} moves after development.`, buttons: [{ t: 'Back to plans', main: true, act: () => { this.leave(); this.back(); } }] }); }
+  end(over) { stage.bar(1, 1); stage.ask(over === 'checkmate' ? 'Checkmate.' : 'They resigned.'); stage.panel({ tone: 'good', title: this.g.title + '.', text: `That is one plan from start to finish, ${count(Math.ceil((this.mv.length - this.firstPly) / 2), 'move')} after development.`, buttons: [{ t: 'Back to plans', main: true, act: () => { this.leave(); this.back(); } }] }); }
 }
 
 export const plans = {
@@ -62,14 +63,17 @@ export const plans = {
   leave() { if (this.cur) { this.cur.leave(); this.cur.paused = true; } $('#plans').hidden = true; },
   async home() {
     this.cur = null; stage.own(null); const box = $('#plans'); box.hidden = false;
-    if (!box.dataset.ok) {
-      box.dataset.ok = 1; box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'You are developed. Now what?'), h('p', {}, 'Pick one plan and play toward it. Three ideas for each opening you use, then real games that show them winning.')),
-        ...Object.entries(OPEN).map(([k, o]) => h('article', { class: 'open', id: 'o-' + k }, h('div', { class: 'pic' }, miniBoard(o.fen, o.arrows, k !== 'london')), h('div', { class: 'say' }, h('h2', {}, o.name), h('p', { class: 'you' }, o.you + '. ' + o.setup), h('ol', { class: 'ideas' }, o.plans.map(([t, w]) => h('li', {}, h('b', {}, t), h('span', {}, w)))), h('div', { class: 'games', 'data-set': k })))));
-    }
+    const pick = OPEN[store.S.prefs.open] ? store.S.prefs.open : 'london', o = OPEN[pick];
+    box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'You are developed. Now what?'), h('p', {}, 'Pick your opening. Learn its three aims, then play a real game along.')),
+      seg('opening', 'Your opening', Object.entries(OPEN).map(([k, x]) => [k, x.name, x.short]), pick, k => { store.pref('open', k); this.home(); }),
+      h('article', { class: 'open', id: 'o-' + pick }, h('div', { class: 'pic' }, miniBoard(o.fen, o.arrows, pick !== 'london')),
+        h('div', { class: 'say' }, h('p', { class: 'you' }, h('b', {}, 'Setup. '), o.setup), h('h2', {}, 'Three aims'),
+          h('ul', { class: 'aims' }, o.plans.map(([t, w]) => h('li', {}, h('b', {}, t), h('span', {}, w)))),
+          h('div', { class: 'games', 'data-set': pick }))));
     try { await load(); } catch { box.querySelectorAll('.games').forEach(g => g.replaceChildren(h('p', {}, 'The games did not load. Check your connection and open this tab again.'))); return; }
-    box.querySelectorAll('.games').forEach(el => el.replaceChildren(h('h3', {}, 'Play along'), ...games.filter(g => g.set === el.dataset.set).map(g => {
+    box.querySelectorAll('.games').forEach(el => el.replaceChildren(h('h2', {}, 'Play along'), h('p', { class: 'small' }, 'Real games won with these aims. You play the winner.'), ...games.filter(g => g.set === el.dataset.set).map(g => {
       const n = g.mv.split(' ').length, at = store.S.models[g.id] || 0, done = at >= n; const first = (g.from - 1) * 2 + (g.set === 'london' ? 0 : 1), left = Math.ceil((n - Math.max(first, done ? first : at)) / 2);
-      return h('button', { type: 'button', class: 'row', onclick: () => { $('#plans').hidden = true; if (done) store.act({ k: 'model', id: g.id, ply: 0 }); this.cur = new Along(g, () => this.home()); this.cur.enter(); scrollTo(0, 0); } }, h('span', {}, g.title), h('small', {}, done ? 'Done' : at ? `${left} moves left` : `about ${Math.max(2, Math.round(left * .25))} min`));
+      return h('button', { type: 'button', class: 'row', onclick: () => { $('#plans').hidden = true; if (done) store.act({ k: 'model', id: g.id, ply: 0 }); this.cur = new Along(g, () => this.home()); this.cur.enter(); scrollTo(0, 0); } }, icon(done ? 'task_alt' : 'play_circle', 'lead'), h('span', {}, g.title), h('small', {}, done ? 'Done' : at ? `${count(left, 'move')} left` : `about ${Math.max(2, Math.round(left * .25))} min`));
     })));
   },
   onMove() { }
