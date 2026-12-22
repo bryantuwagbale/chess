@@ -14,6 +14,17 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chess Trainer">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1260x2736.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1179x2556.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1284x2778.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1170x2532.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1125x2436.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1242x2688.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/828x1792.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="pieces.css">
@@ -200,12 +211,26 @@ html.app,html.app body{overscroll-behavior:none}
 html.app.fit body{min-height:var(--app-h)}
 html.app.fit nav{top:var(--app-h);bottom:auto;transform:translateY(-100%)}
 html.app.fit #board{width:min(100%,max(288px,calc(var(--app-h) - 330px - var(--sab) - var(--sat) - var(--lift))))}
+/* Opening screen: the launch image's pawn at the same size and place, gone once the first screen has drawn */
+#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#000;transition:opacity .3s ease-out,visibility 0s .3s}
+#splash svg{width:96px;height:120px}
+#splash.out{opacity:0;visibility:hidden}
+/* Feel like an app, not a web page */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html.app{touch-action:manipulation}
+html.app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.app input,html.app textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+button:not(.sq),nav a{transition:transform .08s ease-out,filter .08s ease-out}
+button:not(.sq):active:not(:disabled),nav a:active{transform:scale(.97);filter:brightness(1.12)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+@media(prefers-reduced-motion:reduce){#splash,button:not(.sq),nav a{transition:none}button:not(.sq):active:not(:disabled),nav a:active{transform:none}}
 @media(min-width:860px){#sheet{margin:auto;border-radius:22px;padding:26px}}
 #panel .small+.acts{margin-top:10px}
 @media(max-height:740px) and (max-width:859px){#panel.story .detail{min-height:2.9em}.ctl{margin:8px 0 6px}}
 </style>
 </head>
 <body data-tab="train">
+<div id="splash" aria-hidden="true"><svg viewBox="126 92 260 326"><defs><clipPath id="splash-r"><rect x="256" y="0" width="512" height="512"/></clipPath></defs><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#aab2ff"/><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#8790ec" clip-path="url(#splash-r)"/></svg></div>
 <header class="top"><span id="brand">Chess Trainer</span><span id="now"></span></header>
 <nav aria-label="Sections">
   <a href="#train" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M8.5 11.5h7M10 11.5c0 3-1 5-3 7.5h10c-2-2.5-3-4.5-3-7.5M6 21.5h12"/></svg>Train</a>

@@ -9,6 +9,7 @@ import { settle } from './line.js';
 
 const HOURLY = [['Short lessons', 5.21], ['Reviewing your games', 4.41], ['Playing', .86], ['Puzzles', .73]]; // Southwick et al. 2026, Psychological Science, 44,213 Chess.com players
 const TYPE = { mate: 'safe', missmate: 'force', square: 'safe', threat: 'safe', guard: 'safe', free: 'free', fork: 'safe', combo: 'safe', missed: 'force', drift: 'plan' };
+const DRAWN = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
 const clock = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${Math.round(s)} seconds`;
 
@@ -53,16 +54,59 @@ export const review = {
   home(note = '') {
     this.fix = null; stage.own(null); const box = $('#review'), S = store.S, R = store.list('reviews').sort((a, b) => (b.t || 0) - (a.t || 0)); box.hidden = false;
     const ta = h('textarea', { id: 'pgn', rows: 4, spellcheck: 'false', autocapitalize: 'off', placeholder: 'Paste it here', oninput: e => { this.draft = e.target.value; } }); ta.value = this.draft;
-    const user = h('input', { id: 'user', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', value: S.prefs.user, onchange: e => store.pref('user', e.target.value.trim()) });
+    const net = !window.claude && window.top === window; // on its own site the app can reach Chess.com; inside Claude it cannot
+    const user = h('input', { id: 'user', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', value: S.prefs.user, onchange: e => { store.pref('user', e.target.value.trim()); if (net) this.ccLoad(e.target.value, true); } });
     const file = h('input', { id: 'pgnfile', type: 'file', accept: '.pgn,.txt,text/plain', onchange: async e => { const f = e.target.files[0]; if (!f) return; ta.value = this.draft = await f.text(); this.go(); } });
     const tally = {}; let tps = 0; for (const r of R) for (const t of r.tp || []) { tally[t.cause] = (tally[t.cause] || 0) + 1; tps++; } const top = Object.entries(tally).sort((a, b) => b[1] - a[1]), timed = R.filter(r => r.res === 't'), rated = R.filter(r => !r.bot), away = timed.filter(r => r.left >= 60);
-    box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Where did it turn?'), h('p', {}, 'Paste a game you played. You get the two or three moves that decided it, as positions to solve.')),
-      h('section', { class: 'paste' }, h('label', { class: 'field' }, h('span', {}, 'Game text (PGN). One game or many.'), ta), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Your username'), user), h('label', { class: 'filebtn' }, h('span', {}, 'Open a .pgn file'), file)), h('div', { id: 'rstate', role: 'status' }, note && h('p', { class: 'small' }, note)), h('button', { type: 'button', class: 'main wide', id: 'rgo', onclick: () => this.go() }, 'Find my mistakes'),
-        h('details', {}, h('summary', {}, 'How to copy a game'), h('p', {}, 'In the Chess.com app, open a finished game, tap Share, then copy the PGN. On a computer, your game archive can download many at once. This page cannot reach Chess.com by itself.'))),
+    const rstate = h('div', { id: 'rstate', role: 'status' }, note && h('p', { class: 'small' }, note));
+    const pasteBits = [h('label', { class: 'field' }, h('span', {}, 'Game text (PGN). One game or many.'), ta), h('div', { class: 'two' }, net ? null : h('label', { class: 'field' }, h('span', {}, 'Your username'), user), h('label', { class: 'filebtn' }, h('span', {}, 'Open a .pgn file'), file)), net ? null : rstate, h('button', { type: 'button', class: 'main wide', id: 'rgo', onclick: () => this.go() }, 'Find my mistakes'),
+      h('details', {}, h('summary', {}, 'How to copy a game'), h('p', {}, net ? 'In the Chess.com app, open a finished game, tap Share, then copy the PGN.' : 'In the Chess.com app, open a finished game, tap Share, then copy the PGN. On a computer, your game archive can download many at once. This page cannot reach Chess.com by itself.'))];
+    box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Where did it turn?'), h('p', {}, `${net ? 'Pick' : 'Paste'} a game you played. You get the two or three moves that decided it, as positions to solve.`)),
+      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', onclick: () => this.ccLoad(user.value, true) }, S.prefs.user ? 'Refresh' : 'Load my games')), rstate, h('div', { id: 'cclist' })) : null,
+      net ? h('details', { class: 'paste' }, h('summary', {}, 'Paste a game instead'), ...pasteBits) : h('section', { class: 'paste' }, ...pasteBits),
       R.length ? h('section', {}, h('h2', {}, rated.length ? `${rated.length} ${rated.length === 1 ? 'game' : 'games'} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
         top.length ? h('div', { class: 'bars', role: 'img', 'aria-label': 'What went wrong, by count' }, top.map(([k, n]) => h('div', { class: 'hbar' }, h('span', {}, CAUSES[k][0]), h('i', { style: `--w:${Math.round(100 * n / top[0][1])}%` }), h('b', {}, String(n))))) : null, top.length ? h('p', { class: 'small' }, `Most common: ${CAUSES[top[0][0]][0].toLowerCase()}. ${CAUSES[top[0][0]][1]}`) : null,
         h('div', { class: 'games' }, R.slice(0, 40).map(r => h('button', { type: 'button', class: 'row', disabled: !(r.tp || []).length, onclick: () => this.open(r) }, h('span', {}, `${{ w: 'Won', l: 'Lost', t: 'Timed out', d: 'Drew', '?': 'Played' }[r.res]}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, (r.tp || []).length ? `${r.tp.length} to fix` : 'Nothing big')))))
         : h('section', {}, h('h2', {}, 'Why this tab matters most'), h('p', {}, 'Rating points gained per hour, across 44,213 Chess.com players over six months:'), h('div', { class: 'bars' }, HOURLY.map(([k, v]) => h('div', { class: 'hbar' }, h('span', {}, k), h('i', { style: `--w:${Math.round(100 * v / 5.21)}%` }), h('b', {}, v.toFixed(1))))), h('p', { class: 'small' }, 'Southwick and others, Psychological Science, 2026. Rapid ratings. It tracked habits, so it shows a link, not proof of cause.')));
+    if (net) { this.ccDraw(); if (S.prefs.user) this.ccLoad(S.prefs.user); }
+  },
+
+  // Your recent Chess.com games, straight from Chess.com's public data (no sign-in). One tap reviews a game.
+  cc: null,
+  async ccLoad(name, force = false) {
+    const u = (name || '').trim().toLowerCase(); if (!u) return;
+    if (u !== (store.S.prefs.user || '').trim().toLowerCase()) store.pref('user', name.trim());
+    if (!force && this.cc && this.cc.u === u && this.cc.state === 'ok' && Date.now() - this.cc.at < 120000) return this.ccDraw();
+    const c = this.cc = { u, at: Date.now(), state: 'loading', games: [] }; this.ccDraw();
+    try {
+      const a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
+      if (a.status === 404) throw new Error('nouser'); if (!a.ok) throw new Error('offline');
+      let games = [];
+      for (const m of ((await a.json()).archives || []).slice(-2).reverse()) { const r = await fetch(m); if (!r.ok) break; games = games.concat((await r.json()).games || []); if (games.length >= 12) break; }
+      c.games = games.filter(g => g.rules === 'chess' && g.pgn).sort((x, y) => y.end_time - x.end_time).slice(0, 12); c.state = 'ok';
+    } catch (e) { c.state = e.message === 'nouser' ? 'nouser' : 'offline'; }
+    if (this.cc === c) this.ccDraw();
+  },
+  ccDraw() {
+    const el = $('#cclist'), c = this.cc; if (!el) return; const msg = t => el.replaceChildren(h('p', { class: 'small' }, t));
+    if (!c) return msg('Type your username to see your recent games.');
+    if (c.state === 'loading') return msg('Loading your games.');
+    if (c.state === 'nouser') return msg(`No Chess.com player is called "${c.u}". Check the spelling.`);
+    if (c.state === 'offline') return msg('Chess.com did not answer. Check your connection, or paste a game below.');
+    if (!c.games.length) return msg('No games in the last two months.');
+    const done = new Map(store.list('reviews').map(r => [r.id, r]));
+    el.replaceChildren(h('div', { class: 'games' }, c.games.map(g => this.ccRow(g, c.u, done))));
+  },
+  ccRow(g, u, done) {
+    const w = (g.white.username || '').toLowerCase() === u, me = w ? g.white : g.black, them = w ? g.black : g.white, r = me.result;
+    const res = r === 'win' ? 'Won' : DRAWN.includes(r) ? 'Drew' : r === 'timeout' ? 'Lost on time' : r === 'abandoned' ? 'Left' : 'Lost';
+    let id = ''; try { const G = parsePGN(g.pgn)[0]; const f = G && facts(G, u); id = f ? f.id : ''; } catch { }
+    const rec = done.get(id), when = new Date(g.end_time * 1000), ago = Math.floor((Date.now() - when) / 864e5);
+    const day = ago < 1 && when.getDate() === new Date().getDate() ? 'Today' : ago < 2 ? 'Yesterday' : when.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return h('button', { type: 'button', class: 'row', onclick: () => {
+      if (rec) { if ((rec.tp || []).length) this.open({ id, ...rec }); else $('#rstate').replaceChildren(h('p', { class: 'small' }, 'Already reviewed. Nothing big went wrong in that one.')); return; }
+      this.draft = g.pgn; this.go();
+    } }, h('span', {}, `${res} against ${them.username}${them.rating ? ` (${them.rating})` : ''}`), h('small', {}, rec ? ((rec.tp || []).length ? `${rec.tp.length} to fix` : 'Clean') : `${cap(g.time_class)}, ${day}`));
   },
   open(r) { $('#review').hidden = true; this.fix = { r, i: 0, res: [] }; this.runFix(); scrollTo(0, 0); },
   runFix() {

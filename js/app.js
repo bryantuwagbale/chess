@@ -9,6 +9,16 @@ import { climb } from './climb.js';
 
 // Opened from the Home Screen: the CSS then clears the status bar's blur and fills the screen.
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) document.documentElement.classList.add('app');
+const APP = document.documentElement.classList.contains('app');
+// Home Screen app: no pinch or double-tap zoom, like a native app. In Safari the page stays zoomable.
+if (APP) {
+  document.querySelector('meta[name=viewport]').setAttribute('content', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
+  const stop = e => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, stop, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+}
+// Tabs cross-fade in the Home Screen app
+const swap = f => APP && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches ? document.startViewTransition(f) : f();
 const TABS = { train, plans, play, review, climb }; let cur = null;
 play.review = g => { location.hash = 'review'; go('review', () => review.fromBot(g)); };
 function go(name, then) {
@@ -16,7 +26,7 @@ function go(name, then) {
   document.body.dataset.tab = name; const same = cur === t; cur = t; if (then) return then(); if (!same) { scrollTo(0, 0); t.enter(); }
 }
 const here = () => location.hash.slice(1) || 'train';
-addEventListener('hashchange', () => { if (TABS[here()] !== cur) go(here()); });
+addEventListener('hashchange', () => { if (TABS[here()] !== cur) swap(() => { go(here()); }); });
 for (const a of document.querySelectorAll('nav a')) a.addEventListener('click', () => { if (TABS[a.hash.slice(1)] === cur && cur !== train) { cur.leave(); if (cur === review) review.fix = null; if (cur === plans) plans.cur = null; cur.enter(); } });
 
 const rating = () => { const r = store.list('ratings').sort((a, b) => (a.d + (a.t || 0)) < (b.d + (b.t || 0)) ? -1 : 1).pop(); $('#now').textContent = r ? `${r.r} now` : ''; const name = 'Chess Trainer'; if ($('#brand').textContent !== name) { $('#brand').textContent = name; document.title = name; } };
@@ -45,3 +55,13 @@ if (window.top === window && !window.claude) {
 }
 window.claude?.hot?.snapshot?.(() => ({ tab: here(), draft: review.draft }));
 window.claude?.hot?.ready?.(d => { if (d && d.draft && !review.draft) { review.draft = d.draft; if ($('#pgn')) $('#pgn').value = d.draft; } });
+// Opening screen: matches the iOS launch image, then fades once the first screen has drawn.
+const splash = document.getElementById('splash');
+if (splash) {
+  if (window.claude || window.top !== window) splash.remove();
+  else {
+    const t0 = performance.now(), drawn = () => document.querySelector('#stage:not([hidden]) #board .man') || document.querySelector('main > section:not([hidden]):not(#stage) h1');
+    const tick = () => { const ms = performance.now() - t0; if ((drawn() && ms > 300) || ms > 4000) { splash.classList.add('out'); setTimeout(() => splash.remove(), 400); } else requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+}
