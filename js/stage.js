@@ -16,10 +16,11 @@ export const swap = f => { stage.board.fresh = true; return document.documentEle
 // A card arriving: fades in and rises a few pixels.
 export const rise = el => fadeIn(el, { dur: 260, rise: 8 });
 // A status line with a progress bar under it, updated in place so the bar glides instead of jumping.
-export function progress(box, text, frac) {
+// on = false fades the bar out but keeps its space, so nothing below it moves.
+export function progress(box, text, frac, on = true) {
   let p = box.querySelector(':scope > p.small'), b = box.querySelector(':scope > .bar');
   if (!p || !b || box.children.length !== 2) box.replaceChildren(p = h('p', { class: 'small' }), b = h('span', { class: 'bar' }));
-  if (p.textContent !== text) p.textContent = text; b.style.setProperty('--p', `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`);
+  if (p.textContent !== text) p.textContent = text; b.style.setProperty('--p', `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(2)}%`); b.classList.toggle('off', !on);
 }
 export const pause = ms => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 150) : ms));
 export const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;

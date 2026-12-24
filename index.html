@@ -75,6 +75,13 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .walker svg{height:27px;width:27px;fill:var(--go)}
 .bar{display:block;height:8px;border-radius:4px;background:var(--raise);overflow:hidden;width:100%;grid-column:1/-1;align-self:center}
 .bar::before{content:"";display:block;height:100%;width:100%;background:var(--go);border-radius:4px;transform:translateX(calc(var(--p,0%) - 100%));transition:transform .45s var(--e-out)}
+.bar{transition:opacity .3s var(--e-out)}
+.bar.off{opacity:0;transition-delay:.5s} /* fades once the fill reaches the end; its space stays */
+#rstate{display:grid;gap:6px}
+/* Review rows: result and opponent on top, the verdict under it, so a row's height never changes as reviews land */
+.row.two-line{min-height:62px}
+.row .tt{display:grid;gap:1px;justify-items:start}
+.row .tt small{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #tools{display:flex;align-items:center;gap:4px;margin-left:auto}
 .tag{font-size:14px;color:var(--soft);font-weight:550}
 .pick{position:relative}.pick::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}.pick select{appearance:none;background:var(--raise);border:0;border-radius:10px;min-height:44px;padding:0 32px 0 14px;font-size:16px;font-weight:600}

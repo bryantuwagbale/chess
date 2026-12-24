@@ -24,7 +24,7 @@ const month = async (url, u) => { const q = await fetch(url); if (!q.ok) throw n
 const merge = (a, b) => { const seen = new Set(a.map(e => e.id)); return a.concat(b.filter(e => !seen.has(e.id))).sort((x, y) => y.end - x.end).slice(0, MAX); };
 
 export const sync = {
-  st: { list: '', cur: '', p: 0, left: 0, err: '', older: '' }, // list: '' | loading | ok | nouser | offline; older: '' | loading | err | end
+  st: { list: '', cur: '', p: 0, left: 0, err: '', older: '', run: false }, // list: '' | loading | ok | nouser | offline; older: '' | loading | err | end; run: the queue is working (also between games)
   on(f) { subs.add(f); return () => subs.delete(f); },
   tell(what = 'all') { for (const f of subs) { try { f(what); } catch { } } },
   // { u, at, games, arch (every month Chess.com has), oldest (the oldest month loaded) }
@@ -84,10 +84,10 @@ export const sync = {
   start(force) { if (!NET() || !ccName(store.S.prefs.user)) return; this.load(force).then(() => this.run()); },
   // Review this game next, stopping whatever is running (it starts over later).
   now(id) { first = id; if (this.st.cur === id) return; if (running) { token++; running = false; } this.run(); },
-  stop() { token++; running = false; this.st.cur = ''; this.st.older = ''; this.tell(); },
+  stop() { token++; running = false; this.st.cur = ''; this.st.older = ''; this.st.run = false; this.tell(); },
 
   async run() {
-    if (running || !NET()) return; running = true; const my = ++token;
+    if (running || !NET()) return; running = true; this.st.run = true; const my = ++token;
     try {
       for (; ;) {
         const u = ccName(store.S.prefs.user), list = this.pending(); this.st.left = list.length;
@@ -102,6 +102,6 @@ export const sync = {
         if (a) { if (first === e.id) first = ''; saveReview(G, f, a); avg = Math.round(.7 * avg + .3 * (Date.now() - t0) / 1000); try { localStorage.setItem(KEY + '-secs', String(avg)); } catch { } }
         this.tell(); await new Promise(r => setTimeout(r, 250)); // a short breath between games
       }
-    } finally { if (my === token) { running = false; this.st.cur = ''; this.st.left = this.pending().length; this.tell(); } }
+    } finally { if (my === token) { running = false; this.st.run = false; this.st.cur = ''; this.st.left = this.pending().length; this.tell(); } }
   }
 };

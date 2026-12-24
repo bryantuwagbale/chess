@@ -56,7 +56,7 @@ export const review = {
     box.replaceChildren(R.length ? h('section', {}, h('h2', {}, rated.length ? `${count(rated.length, 'game')} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
       top.length ? h('div', { class: 'bars', role: 'img', 'aria-label': 'What went wrong, by count' }, top.map(([k, n]) => h('div', { class: 'hbar' }, h('span', {}, CAUSES[k][0]), h('i', { style: `--w:${Math.round(100 * n / top[0][1])}%` }), h('b', {}, String(n))))) : null,
       top.length ? h('p', { class: 'small' }, `Most common: ${CAUSES[top[0][0]][0].toLowerCase()}. ${CAUSES[top[0][0]][1]}`) : null,
-      other.length ? h('div', { class: 'games' }, other.slice(0, 40).map(r => h('button', { type: 'button', class: 'row', 'data-res': r.res, disabled: !r.fv && !(r.tp || []).length, onclick: () => { this.y = scrollY; swap(() => r.fv ? this.view(r) : this.open(r)); } }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', {}, `${RES[r.res] || 'Played'}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, ...verdict(r))))) : null)
+      other.length ? h('div', { class: 'games' }, other.slice(0, 40).map(r => h('button', { type: 'button', class: 'row two-line', 'data-res': r.res, disabled: !r.fv && !(r.tp || []).length, onclick: () => { this.y = scrollY; swap(() => r.fv ? this.view(r) : this.open(r)); } }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', { class: 'tt' }, h('span', {}, `${RES[r.res] || 'Played'}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, ...verdict(r)))))) : null)
       : h('section', {}, h('h2', {}, 'Why this tab matters most'), h('p', {}, 'Rating points gained per hour, across 44,213 Chess.com players over six months:'), h('div', { class: 'bars' }, HOURLY.map(([k, v]) => h('div', { class: 'hbar' }, h('span', {}, k), h('i', { style: `--w:${Math.round(100 * v / 5.21)}%` }), h('b', {}, v.toFixed(1))))), h('p', { class: 'small' }, 'Southwick and others, Psychological Science, 2026. Rapid ratings. It tracked habits, so it shows a link, not proof of cause.')));
   },
   // The Chess.com list and the status line above it. Redrawn when the list or a review changes.
@@ -94,25 +94,30 @@ export const review = {
     this.paint();
   },
   showAll() { this.shown = Math.max(this.shown, sync.games().length); this.paint(); },
+  // The line above the list and its bar. Every state uses the same two lines, and the bar keeps its space when it fades,
+  // so the list never moves; between two games the queue still counts as reviewing.
   status() {
-    const s = $('#rstate'); if (!s) return; const st = sync.st, G = sync.games(), left = sync.pending().length, p = t => h('p', { class: 'small' }, t);
+    const s = $('#rstate'); if (!s) return; const st = sync.st, G = sync.games(), left = sync.pending().length;
     if (!G.length || st.list === 'nouser') return s.replaceChildren();
-    if (st.err === 'noworker') return s.replaceChildren(p('Reviews cannot run in the background on this device. Tap a game to review it.'));
+    if (st.err === 'noworker') return progress(s, 'Reviews cannot run in the background on this device. Tap a game to review it.', 0, false);
     const note = st.err === 'offline' ? ' Chess.com did not answer, so this is the list saved on your phone.' : '';
-    if (left && (st.cur || this.want)) return progress(s, `Reviewing ${count(left, 'game')}, ${mins(sync.eta())} left.${note}`, (G.length - left + st.p) / G.length);
-    s.replaceChildren(p(left ? `${count(left, 'game')} waiting for review.${note}` : `All ${count(G.length, 'game')} reviewed.${note}`));
+    const text = !left ? `All ${count(G.length, 'game')} reviewed.` : st.run || st.cur || this.want ? `Reviewing ${count(left, 'game')}, ${mins(sync.eta())} left.` : `${count(left, 'game')} waiting for review.`;
+    progress(s, text + note, this.frac(), left > 0);
   },
+  // How much of the list is reviewed, counting the game being read now.
+  frac() { const G = sync.games(), st = sync.st; return G.length ? (G.length - sync.pending().length + (st.cur ? st.p : 0)) / G.length : 0; },
   small(e) {
     const rec = e.rid ? store.doc('reviews', e.rid) : null;
     return rec && rec.fv ? verdict(rec) : sync.st.cur === e.id ? [`Reviewing, ${Math.round(sync.st.p * 100)}%`] : this.want === e.id ? ['Next up'] : [`${cap(e.tc || 'game')}, ${day(e.end)}`];
   },
+  // The result and opponent on top, the verdict under it: a row keeps its height when its review lands.
   row(e) {
-    return h('button', { type: 'button', class: 'row', 'data-res': e.kind, 'data-id': e.id, onclick: () => this.openGame(e) }, icon(RES_ICON[e.kind], 'lead'), h('span', {}, `${RES[e.kind]} against ${e.vs}${e.vr ? ` (${e.vr})` : ''}`), h('small', {}, ...this.small(e)));
+    return h('button', { type: 'button', class: 'row two-line', 'data-res': e.kind, 'data-id': e.id, onclick: () => this.openGame(e) }, icon(RES_ICON[e.kind], 'lead'), h('span', { class: 'tt' }, h('span', {}, `${RES[e.kind]} against ${e.vs}${e.vr ? ` (${e.vr})` : ''}`), h('small', {}, ...this.small(e))));
   },
   // While a game is being read, only its row and the status line change.
   step() {
     const id = sync.st.cur; if (!id) return; const pc = Math.round(sync.st.p * 100), sm = [...document.querySelectorAll('#cclist .row')].find(r => r.dataset.id === id)?.querySelector('small');
-    if (sm) sm.textContent = `Reviewing, ${pc}%`; const G = sync.games(), left = sync.pending().length, bar = $('#rstate .bar'); if (bar && G.length) bar.style.setProperty('--p', `${Math.round(100 * (G.length - left + sync.st.p) / G.length)}%`);
+    if (sm) sm.textContent = `Reviewing, ${pc}%`; const bar = $('#rstate .bar'); if (bar) bar.style.setProperty('--p', `${(this.frac() * 100).toFixed(2)}%`);
   },
   openGame(e) {
     const rec = e.rid && store.doc('reviews', e.rid);
