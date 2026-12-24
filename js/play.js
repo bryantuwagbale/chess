@@ -8,6 +8,7 @@ import { store, today } from './store.js';
 import { OPEN, SETUP } from './plans.js';
 import { stage, info, h, pause, cap, $, toolBtn, seg, swap } from './stage.js';
 import { icon } from './icons.js';
+import { sfx, haptic, celebrate, keepAwake } from './feel.js';
 
 const SETS = { london: ['London', 'White'], d4: ["King's Indian", 'Black, vs d4'], e4: ['Pirc', 'Black, vs e4'], queen: ['Queen mate', 'Finish a won game'], rook: ['Rook mate', 'Finish a won game'] };
 const ENDS = { queen: '8/8/8/3k4/8/8/8/3QK3 w - - 0 1', rook: '8/8/8/3k4/8/8/8/R3K3 w - - 0 1' };
@@ -16,11 +17,11 @@ let book = null; const loadBook = () => book ? Promise.resolve(book) : fetch('da
 export const play = {
   live: false, lines: null, review: null,
   enter() { this.live = true; const g = store.doc('app', 'game'); g && !g.over ? this.resume() : this.home(); },
-  leave() { this.live = false; $('#play').hidden = true; },
+  leave() { this.live = false; $('#play').hidden = true; keepAwake(false); },
   save(g) { store.put('app', 'game', g); },
 
   home(step = '') {
-    stage.own(null); const box = $('#play'), S = store.S; box.hidden = false; let set = SETS[S.prefs.set] ? S.prefs.set : 'london', lv = S.prefs.bot;
+    keepAwake(false); stage.own(null); const box = $('#play'), S = store.S; box.hidden = false; let set = SETS[S.prefs.set] ? S.prefs.set : 'london', lv = S.prefs.bot;
     const main = h('header', { class: 'lead' }, h('h1', {}, 'Got 20 quiet minutes?'), h('p', {}, 'A rated game started at work is how the timeouts happen. If you might get pulled away, play here. It saves every move and never runs out.'),
       h('div', { class: 'doors' }, h('button', { type: 'button', class: step === 'rated' ? 'door on' : 'door', 'aria-pressed': step === 'rated', onclick: () => this.home('rated') }, h('b', {}, 'Yes, play rated'), h('small', {}, 'Chess.com, 10 minutes or longer')), h('button', { type: 'button', class: step === 'rated' ? 'door' : 'door on', 'aria-pressed': step !== 'rated', onclick: () => this.home('') }, h('b', {}, 'No, play here'), h('small', {}, 'No clock. Walk off any time'))));
     const body = step === 'rated' ? this.logForm() : h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.querySelector('legend').append(' ', info('bot')); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => swap(() => this.start(set, lv)) }, 'Start'));
@@ -35,7 +36,7 @@ export const play = {
   async start(set, lv) { const g = { id: Date.now().toString(36), set, lv, start: ENDS[set] || START, me: set === 'd4' || set === 'e4' ? BLACK : 0, mv: [], over: '', raid: Math.random() < ((LEVELS[lv] || {}).raid || 0), kept: 0, d: today() }; if (set === 'd4' || set === 'e4') g.mv.push(set === 'd4' ? 'd2d4' : 'e2e4'); this.save(g); this.resume(); },
   board(g) { const b = new Board(g.start); for (const u of g.mv) b.play(u); return b; },
   async resume() {
-    $('#play').hidden = true; stage.own(this); this.live = true; stage.loop(null); stage.walk(null); this.g = JSON.parse(JSON.stringify(store.doc('app', 'game'))); loadBook(); const g = this.g;
+    $('#play').hidden = true; stage.own(this); this.live = true; stage.loop(null); stage.walk(null); this.g = JSON.parse(JSON.stringify(store.doc('app', 'game'))); loadBook(); const g = this.g; if (!g.over) keepAwake(true); // the screen stays on while you play
     stage.tools([h('div', { class: 'match' }, h('span', { class: 'tag' }, icon('chess_knight'), ENDS[g.set] ? SETS[g.set][0] : `${SETS[g.set][0]} against the ${g.lv} bot`), toolBtn('End game', 'flag', () => this.stop()))]);
     this.b = this.board(g); this.paint(); this.b.turn === g.me ? this.mine(g.mv.length ? null : 'Your move. Take as long as you like.') : this.reply();
   },
@@ -43,13 +44,14 @@ export const play = {
   buttons() { return [{ t: 'What now?', act: () => this.coach() }, { t: 'Take back', off: this.g.mv.length < 2, act: () => this.back() }]; },
   mine(msg) { if (this.ended()) return; stage.loop(null); stage.ask(msg || `${this.line} Your move.`); stage.panel({ text: this.g.mv.length < 2 && OPEN[this.g.set] ? `Build your setup. ${OPEN[this.g.set].setup}` : '', buttons: this.buttons() }); stage.board.allow(this.g.me); this.lines = null; const key = this.g.mv.length; this.ready = think(this.g.start, this.g.mv, { depth: 5, ms: 1600, all: true }).then(r => { if (this.g.mv.length === key) this.lines = r.lines; return r.lines; }).catch(() => null); },
   ended() { const o = this.b.over(); if (!o) return false; const g = this.g, won = o === 'checkmate' && this.b.turn !== g.me; g.over = o; g.won = won; this.save(g); stage.board.allow(-1); stage.ask(cap(o) + '.');
+    keepAwake(false); const at = stage.board.lands() * 1000 + 250; setTimeout(() => { if (!this.live) return; if (won) celebrate('win'); else sfx(o === 'checkmate' ? 'lose' : 'draw'); }, at);
     stage.panel({ tone: won ? 'good' : 'ok', title: won ? 'You won.' : o === 'checkmate' ? 'They got you.' : 'A draw.', text: o === 'stalemate' ? 'Stalemate: the side to move had no legal move and was not in check. Always leave their king a square until it is mate.' : '', buttons: [!ENDS[g.set] && { t: 'Review it', main: true, act: () => this.review && this.review(g) }, { t: ENDS[g.set] ? 'Again' : 'New game', main: !!ENDS[g.set], act: () => ENDS[g.set] ? this.start(g.set, g.lv) : this.home() }, ENDS[g.set] && { t: 'Done', act: () => this.home() }].filter(Boolean) }); return true; },
   async onMove(m) {
     const g = this.g, b = this.b, u = uci(m); stage.board.allow(-1); const said = say(b, m), before = b.fen(); b.make(m); stage.board.show(b, { last: [mFrom(m), mTo(m)] });
     if (store.S.prefs.guard && !ENDS[g.set]) {
       const L = await Promise.race([this.ready, pause(1800).then(() => null)]); if (!this.live || this.g !== g) return; const me = L && L.find(x => x.uci === u), top = L && L[0];
       if (me && top.score - me.score >= 190 && me.score < 420 && top.score > -900) {
-        stage.ask(cap(said) + '?'); stage.panel({ tone: 'bad', title: 'Hold on.', text: 'What can they take or check after this?', buttons: [{ t: 'Take it back', main: true, act: () => { g.kept++; this.b = new Board(before); this.b = this.board(g); this.paint(); this.save(g); stage.ask('Good catch. Look again.'); stage.panel({ buttons: this.buttons() }); stage.board.allow(g.me); } }, { t: 'Play it anyway', act: () => this.commit(u) }] }); return;
+        stage.ask(cap(said) + '?'); sfx('warn', { delay: stage.board.lands() }); haptic('warn'); stage.panel({ tone: 'bad', title: 'Hold on.', text: 'What can they take or check after this?', buttons: [{ t: 'Take it back', main: true, act: () => { g.kept++; this.b = new Board(before); this.b = this.board(g); this.paint(); this.save(g); stage.ask('Good catch. Look again.'); stage.panel({ buttons: this.buttons() }); stage.board.allow(g.me); } }, { t: 'Play it anyway', act: () => this.commit(u) }] }); return;
       }
     }
     this.commit(u);
@@ -58,7 +60,7 @@ export const play = {
   async reply() {
     const g = this.g; stage.board.allow(-1); stage.loop(null); stage.ask('They are thinking.'); stage.panel({}); await loadBook();
     const t0 = performance.now(), deep = !!ENDS[g.set]; let r; try { r = await think(g.start, g.mv, { depth: deep ? 8 : depthFor(g.lv), ms: deep ? 500 : 900 + (depthFor(g.lv) - 3) * 700, all: !deep }); } catch { if (this.live) { stage.ask('The opponent stopped responding.'); stage.panel({ text: 'Your game is saved.', buttons: [{ t: 'Try again', main: true, act: () => this.reply() }] }); } return; }
-    if (!this.live || this.g !== g) return; const u = deep ? r.lines[0].uci : botMove(this.b.clone(), r.lines, g.lv, book, Math.random, g.raid); await pause(Math.max(0, 480 - (performance.now() - t0))); if (!this.live || this.g !== g) return;
+    if (!this.live || this.g !== g) return; const u = deep ? r.lines[0].uci : botMove(this.b.clone(), r.lines, g.lv, book, Math.random, g.raid); await pause(Math.max(0, 480 - (performance.now() - t0), stage.board.lands() * 1000 + 340)); // a beat after your piece lands, so a check or capture reads before they answer if (!this.live || this.g !== g) return;
     this.b.play(u); g.mv.push(u); this.save(g); this.paint(); this.mine();
   },
   back() { const g = this.g; g.mv.splice(-2); this.save(g); this.b = this.board(g); this.paint(); this.mine(); },

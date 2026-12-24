@@ -6,6 +6,7 @@ import { store } from './store.js';
 import { stage, h, pause, cap, num, $, toolBtn, seg, count, swap } from './stage.js';
 import { icon } from './icons.js';
 import { miniBoard } from './board.js';
+import { sfx, haptic, celebrate } from './feel.js';
 
 const a = (s, k = 'plan') => [sqOf(s.slice(0, 2)), sqOf(s.slice(2)), k];
 // The order to build each setup in, with the reason for each move. The coach uses it until you are developed.
@@ -42,19 +43,21 @@ class Along { // play along with the winner of a real game
     stage.panel({ title: fresh ? this.g.title + '.' : '', text: fresh ? `A real game, ${num(this.g.w)} against ${num(this.g.b)}. You play the winner's side.` : '', buttons: [{ t: 'Show the move', act: () => this.tell(null) }] }); stage.board.allow(this.hero);
   }
   async onMove(m) {
-    if (this.busy) return; this.busy = true; const b = this.b, u = uci(m), want = this.mv[this.i], fine = (this.g.ok[this.i] || '').split(' '), before = b.fen(); stage.board.allow(-1); if (u === want) { this.clean++; return this.tell('same'); }
-    if (fine.includes(u)) { const j = planOf(b, m); return this.tell('fine', `${cap(say(b, m))} is sound too.${j ? ' ' + j.why : ''}`); }
-    const said = say(b, m), c = b.clone(); c.make(m); stage.board.show(c, { last: [mFrom(m), mTo(m)] }); stage.ask(cap(said) + '.'); stage.panel({ tone: 'bad', title: 'Not this one.', text: 'Looking at what they do next.' }); let why = '';
+    if (this.busy) return; this.busy = true; const b = this.b, u = uci(m), want = this.mv[this.i], fine = (this.g.ok[this.i] || '').split(' '), before = b.fen(); stage.board.allow(-1); if (u === want) { this.clean++; this.cheer(m, 'good'); return this.tell('same'); }
+    if (fine.includes(u)) { const j = planOf(b, m); this.cheer(m, 'ok'); return this.tell('fine', `${cap(say(b, m))} is sound too.${j ? ' ' + j.why : ''}`); }
+    const said = say(b, m), c = b.clone(); c.make(m); stage.board.show(c, { last: [mFrom(m), mTo(m)] }); this.cheer(m, 'bad'); stage.ask(cap(said) + '.'); stage.panel({ tone: 'bad', title: 'Not this one.', text: 'Looking at what they do next.' }); let why = '';
     try { const r = await think(before, [u], { depth: 6, ms: 450 }); if (!this.live) return; const L = r.lines[0]; if (L) { why = lossText(new Board(before), new Board(before).find(u), L.pv, -L.score); const x = c.find(L.uci); if (x) stage.board.arrows([[mFrom(x), mTo(x), 'bad']]); } } catch { } if (!this.live) return;
     stage.panel({ tone: 'bad', title: 'That lets them off.', text: why, buttons: [{ t: 'Try again', main: true, act: () => { stage.board.show(this.b, {}); stage.board.allow(this.hero); stage.ask(`Move ${this.b.full}: what would you play?`); stage.panel({ buttons: [{ t: 'Show the move', act: () => this.tell(null) }] }); this.busy = false; } }, { t: 'Show the move', act: () => this.tell(null) }] });
   }
+  // Right, fine or wrong, timed to the piece landing.
+  cheer(m, tone) { const at = stage.board.lands() + .04, to = mTo(m); sfx(tone, { delay: at }); haptic(tone === 'bad' ? 'bad' : 'good', at * 1000); stage.board.ring(to, tone === 'bad' ? 'bad' : 'good', at); if (tone === 'bad') stage.board.shake(at); else if (tone === 'good') stage.board.burst(to, 'spark', at); }
   tell(how, extra) {
     this.busy = true; const b = this.b, m = b.find(this.mv[this.i]), j = planOf(b, m), said = say(b, m), note = this.g.notes[b.full], prev = b.find(this.mv[this.i]) && this.i ? this.mv[this.i - 1].slice(2, 4) : '', g0 = mCap(m) ? b.see(m) : 0, same = j && j.k === this.kind; this.kind = j ? j.k : ''; b.make(m); const over = b.over(); stage.board.allow(-1); stage.board.show(b, { last: [mFrom(m), mTo(m)] }); stage.ask(`In the game: ${said}.`);
     const plain = over === 'checkmate' ? 'Checkmate.' : mCap(m) && this.mv[this.i].slice(2, 4) === prev ? 'You take back.' : g0 > 250 ? 'That wins a piece.' : g0 > 60 ? 'That wins a pawn.' : b.inCheck() ? 'A check they have to answer.' : '';
     const last = this.i + 2 > this.mv.length - 1; store.act({ k: 'model', id: this.g.id, ply: last ? this.mv.length : this.i + 2 }); this.i += 2;
     stage.panel({ tone: how ? 'good' : '', title: how === 'same' ? (j && j.tier === 1 ? `Same move. ${j.name}.` : 'Same move.') : how === 'fine' ? 'Also good.' : j ? j.name + '.' : 'The game move.', text: [extra, note || (plain === 'Checkmate.' ? '' : same ? 'Same idea again. Keep pushing it.' : j ? j.why : plain)], buttons: last ? [{ t: 'Finish', main: true, act: () => this.end(over) }] : [{ t: 'Next', main: true, act: () => this.turn() }] });
   }
-  end(over) { stage.bar(1, 1); stage.ask(over === 'checkmate' ? 'Checkmate.' : 'They resigned.'); stage.panel({ tone: 'good', title: this.g.title + '.', text: `That is one plan from start to finish, ${count(Math.ceil((this.mv.length - this.firstPly) / 2), 'move')} after development.`, buttons: [{ t: 'Back to plans', main: true, act: () => { this.leave(); this.back(); } }] }); }
+  end(over) { stage.bar(1, 1); celebrate('done'); stage.ask(over === 'checkmate' ? 'Checkmate.' : 'They resigned.'); stage.panel({ tone: 'good', title: this.g.title + '.', text: `That is one plan from start to finish, ${count(Math.ceil((this.mv.length - this.firstPly) / 2), 'move')} after development.`, buttons: [{ t: 'Back to plans', main: true, act: () => { this.leave(); this.back(); } }] }); }
 }
 
 export const plans = {

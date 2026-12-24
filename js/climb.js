@@ -6,6 +6,8 @@ import { Q } from './train.js';
 import { ccSaved, ccStale, ccLoad, ccName } from './cc.js';
 import { sync } from './sync.js';
 import { tally, myAcc } from './analysis.js';
+import { countUp } from './motion.js';
+import { celebrate, canBuzz } from './feel.js';
 const START_LV = { safe: 560, free: 560, force: 640, plan: 600 }; // where each level starts on a new phone
 // Accuracy and blunders per game over a run of reviewed games.
 const form = G => { const A = G.map(myAcc).filter(x => x != null); return { n: G.length, acc: A.length ? A.reduce((x, y) => x + y, 0) / A.length : null, bl: G.reduce((x, r) => x + (tally(r).X || 0), 0) / Math.max(1, G.length) }; };
@@ -51,8 +53,8 @@ function games() {
   if (now.n < 3) return null;
   const cmp = (a, b, unit) => was.n < 3 || a == null || b == null || Math.abs(a - b) < (unit === '%' ? 1 : .1) ? '' : `${a > b ? 'up' : 'down'} ${unit === '%' ? count(Math.round(Math.abs(a - b)), 'point') : Math.abs(a - b).toFixed(1)} from the 10 before`;
   return h('section', {}, h('h2', {}, 'Your games'), h('div', { class: 'stats' },
-    h('div', { class: 'stat' }, h('span', {}, 'Accuracy'), h('b', {}, now.acc == null ? 'none yet' : Math.round(now.acc) + '%'), h('small', {}, cmp(now.acc, was.acc, '%'))),
-    h('div', { class: 'stat' }, h('span', {}, 'Blunders per game'), h('b', {}, now.bl.toFixed(1)), h('small', {}, cmp(now.bl, was.bl, 'x')))),
+    h('div', { class: 'stat' }, h('span', {}, 'Accuracy'), now.acc == null ? h('b', {}, 'none yet') : h('b', { 'data-count': Math.round(now.acc), 'data-unit': '%' }, Math.round(now.acc) + '%'), h('small', {}, cmp(now.acc, was.acc, '%'))),
+    h('div', { class: 'stat' }, h('span', {}, 'Blunders per game'), h('b', { 'data-count': now.bl.toFixed(1), 'data-dp': 1 }, now.bl.toFixed(1)), h('small', {}, cmp(now.bl, was.bl, 'x')))),
     h('p', { class: 'small' }, `From full reviews of your last ${now.n} games${was.n >= 3 ? `, compared with the ${was.n} before` : ''}. Training is carrying over when accuracy rises and blunders fall.`));
 }
 function ccCard(P, cc, st) {
@@ -69,7 +71,7 @@ function ccCard(P, cc, st) {
 
 export const climb = {
   on: false,
-  enter() { this.on = true; stage.own(null); $('#climb').hidden = false; this.draw(); }, leave() { this.on = false; $('#climb').hidden = true; }, onMove() { },
+  enter() { this.on = true; this.fresh = true; stage.own(null); $('#climb').hidden = false; this.draw(); }, leave() { this.on = false; $('#climb').hidden = true; }, onMove() { },
   draw() {
     const box = $('#climb'), S = store.S, P = S.prefs, net = NET(), me = net ? ccName(P.user) : ''; let st = cs.u === me ? cs.st : '';
     if (me && st !== 'loading' && ccStale(P.user) && !(st && Date.now() - cs.at < 60e3)) { refresh(P.user); st = 'loading'; }
@@ -87,13 +89,26 @@ export const climb = {
       games(),
       S.reps ? h('section', {}, h('h2', {}, 'The four questions ', info('scores')), h('div', { class: 'bars' }, TYPES.map(k => { const a = S.hist[k].slice(-20), v = a.length ? Math.round(100 * a.reduce((x, y) => x + y, 0) / a.length) : 0; return h('div', { class: 'hbar' }, h('span', {}, Q[k][0]), h('i', { style: `--w:${v}%` }), h('b', {}, a.length ? v + '%' : 'new')); })), h('p', { class: 'small' }, `First-try score over your last 20 of each. ${count(S.reps, 'position')} so far.`),
         h('h3', {}, 'Your level ', info('level')), h('div', { class: 'levels' }, TYPES.map(k => { const d = S.lv[k] - START_LV[k]; return h('div', {}, h('span', {}, Q[k][0]), h('b', {}, String(S.lv[k])), h('small', {}, d ? `${d > 0 ? 'up' : 'down'} ${Math.abs(d)} since you started` : 'where you started')); }))) : null,
-      h('section', { class: 'set' }, h('h2', {}, 'Settings'), h('label', { class: 'check' }, h('input', { type: 'checkbox', id: 'guard', checked: P.guard, onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', value: P.goal, onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', value: P.by, onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
+      h('section', { class: 'set' }, h('h2', {}, 'Settings'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'snd', checked: P.sound !== false, onchange: e => store.pref('sound', e.target.checked) }), h('span', {}, 'Sounds', h('small', {}, 'Moves, captures and right answers. Follows the silent switch.'))),
+        canBuzz ? h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'hap', checked: P.haptics !== false, onchange: e => store.pref('haptics', e.target.checked) }), h('span', {}, 'Haptics', h('small', {}, navigator.vibrate ? 'Buzz on moves and answers.' : 'A tap you can feel on the board and main buttons.'))) : null,
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'guard', checked: P.guard, onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', value: P.goal, onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', value: P.by, onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
         h('div', { class: 'backup' }, h('h3', {}, 'Backup'), h('p', { class: 'small' }, 'Move your progress to another browser, or keep a copy. Restoring replaces what this device has.'),
           h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ib', onclick: () => saveBackup() }, icon('download'), 'Save a backup'), h('label', { class: 'filebtn ib' }, icon('upload'), h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
           h('div', { id: 'bmsg', role: 'status' }, note ? h('p', { class: 'small' }, note) : null)),
         h('p', { class: 'small', id: 'where' }, store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'),
         h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. The opponent and the game review run on a small engine written for this page. It is strong enough to catch dropped pieces and short tactics, and weaker than Stockfish on deep ones. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('p', { class: 'small', id: 'ver' }, `Version ${document.querySelector('meta[name=app-version]')?.content || 'dev'}`), h('claude-share', {}))].filter(Boolean));
     const c = box.querySelector('.chart'); if (c) chart(c, R, P.goal, P.by);
+    // Arriving on the tab, the numbers count up; later redraws just show them.
+    if (this.fresh) { this.fresh = false; for (const e of box.querySelectorAll('[data-count]')) { const dp = +(e.dataset.dp || 0), u = e.dataset.unit || ''; countUp(e, +e.dataset.count, { dur: 900, fmt: n => n.toFixed(dp) + u }); } }
+    this.cheer(P);
+  },
+  // A new best rating on Chess.com, or the goal reached: confetti, once each.
+  cheer(P) {
+    const cc = ccSaved(ccName(P.user)), best = cc && cc.best || 0; if (!best) return;
+    const seen = P.seenBest || 0, goal = P.goal && cc.now >= P.goal && P.seenGoal !== P.goal;
+    if ((seen && best > seen) || goal) setTimeout(() => this.on && celebrate('best'), 450);
+    if (best !== seen) store.pref('seenBest', best); if (goal) store.pref('seenGoal', P.goal);
   }
 };
 let note = '';

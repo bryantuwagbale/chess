@@ -1,8 +1,12 @@
 // The board on screen: tap or drag to move, arrows, highlights, keyboard access.
 // Motion: a move slides the piece (longer moves take a little longer), a captured piece fades under the one taking it,
 // and a position that isn't one or two moves away cross-fades instead of sending pieces across the board.
+// Feel: every move knocks as it lands (captures clack, checks ring), the piece settles with a small bump,
+// a capture throws shards, and a king in check glows.
 import { Board, mFrom, mTo, mCap, mPro, NAMES, sqName } from './core.js';
 import { calm, EASE, fadeIn, fadeOut, leaving } from './motion.js';
+import { sfx, haptic, tactile } from './feel.js';
+import { icon } from './icons.js';
 const L = ['', 'p', 'n', 'b', 'r', 'q', 'k'];
 const cls = p => (p & 8 ? 'b' : 'w') + L[p & 7];
 const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; };
@@ -14,9 +18,13 @@ export class BoardView {
   constructor(root, onMove) {
     this.root = root; this.onMove = onMove; this.flip = false; this.who = -1; this.sel = -1; this.map = new Map(); this.b = null; this.lastSq = []; this.epoch = 0; this.fresh = true; this.still = false;
     this.grid = el('div', 'grid'); this.layer = el('div', 'men'); this.svg = document.createElementNS(SVG, 'svg'); this.svg.setAttribute('viewBox', '0 0 80 80'); this.svg.setAttribute('aria-hidden', 'true');
-    this.files = el('div', 'files'); this.files.setAttribute('aria-hidden', 'true'); this.cells = new Map(); this.order(); root.append(this.grid, this.files, this.layer, this.svg);
+    this.files = el('div', 'files'); this.files.setAttribute('aria-hidden', 'true'); this.cells = new Map(); this.order();
+    this.fx = el('div', 'fx'); this.fx.setAttribute('aria-hidden', 'true'); root.append(this.grid, this.files, this.layer, this.svg, this.fx); this.landAt = 0; this.timers = [];
     root.addEventListener('pointerdown', e => this.down(e)); root.addEventListener('pointermove', e => this.drag(e)); root.addEventListener('pointerup', e => this.up(e)); root.addEventListener('pointercancel', () => this.drop());
-    const rest = e => { if (e.target.classList.contains('man') && e.propertyName === 'translate') e.target.classList.remove('moving'); };
+    const rest = e => {
+      const m = e.target; if (!m.classList.contains('man') || e.propertyName !== 'translate') return; m.classList.remove('moving');
+      if (m.bump && e.type === 'transitionend' && !calm()) m.animate({ scale: [1, 1.07, 1] }, { duration: 190, easing: EASE.out }); m.bump = false; // a small settle as it lands
+    };
     this.layer.addEventListener('transitionend', rest); this.layer.addEventListener('transitioncancel', rest);
     this.grid.addEventListener('click', e => { if (e.detail === 0) { const s = +e.target.dataset.s; if (!Number.isNaN(s)) this.tap(s); } }); // keyboard and assistive taps
   }
@@ -44,7 +52,7 @@ export class BoardView {
   // Show a position. last = [from,to] squares to tint.
   show(b, { flip = this.flip, last = [], who = -1 } = {}) {
     this.closePromo(); this.epoch++; this.cancelDrag();
-    const turned = flip !== this.flip, quiet = this.fresh || this.still || calm(); this.fresh = false;
+    const turned = flip !== this.flip, silent = this.fresh || this.still, quiet = silent || calm(); this.fresh = false; this.later();
     if (quiet && !this.hush) { this.hush = true; requestAnimationFrame(() => { this.hush = false; }); } // arrows drawn with a still position appear with it
     if (turned) { this.flip = flip; this.order(); }
     this.b = b; this.who = who; this.sel = -1; this.lastSq = last;
@@ -65,6 +73,7 @@ export class BoardView {
     const gone = spare.filter(e => !used.has(e)), fresh = need.length - got.size;
     // More than a move or two apart (a new puzzle, a jump in a game): cross-fade rather than slide.
     const jump = turned || got.size > 2 || gone.length + fresh > 2;
+    const moves = [...got].filter(([s, [e]]) => e.sq !== s).map(([s, [e, p]]) => ({ e, p, was: e.p, from: e.sq, to: s, ms: quiet ? 0 : e.dropped ? SETTLE : travel(this.dist(e.sq, s)) }));
     this.map = stay;
     // A piece leaving fades out underneath the others (first in the layer paints first).
     const ghost = (e, ms, ease) => { e.classList.add('ghost'); e.classList.remove('moving'); this.layer.prepend(e); fadeOut(e, { dur: ms, ease, then: () => e.remove() }); };
@@ -85,9 +94,52 @@ export class BoardView {
       }
       for (const e of gone) ghost(e, Math.max(longest, 140), EASE.in);
       for (const [s, p] of need) if (!got.has(s)) make(s, p);
+      for (const m of moves) m.e.bump = true;
     }
+    this.landAt = performance.now() + Math.max(0, ...moves.map(m => m.ms));
+    if (!silent) this.sense(b, { jump, moves, gone, back: fresh > 0 });
+    for (const c of this.cells.values()) c.classList.remove('chk');
+    const k = b.inCheck() ? b.kg[b.turn >> 3] : -1; if (k >= 0) this.later(() => this.cells.get(k)?.classList.add('chk'), silent || jump ? 0 : this.lands() * 1000); // the king glows once the checking piece lands
     for (const [s, c] of this.cells) c.setAttribute('aria-label', sqName(s) + (want.has(s) ? ', ' + (want.get(s) & 8 ? 'black ' : 'white ') + NAMES[want.get(s) & 7] : ''));
     this.arrows([]); this.marks([]); this.paint();
+  }
+  // What a change of position sounds and feels like, timed to when the pieces land.
+  sense(b, { jump, moves, gone, back }) {
+    if (jump) return sfx('swap');
+    if (!moves.length && !gone.length && !back) return;
+    const kingMove = moves.find(m => (m.was & 7) === 6), main = kingMove || moves[0], at = this.lands();
+    const castle = moves.length === 2 && kingMove && moves.some(m => (m.was & 7) === 4), promo = moves.some(m => m.was !== m.p), cap = gone.length > 0;
+    const self = main ? (main.p & 8) === (this.flip ? 8 : 0) : true, check = b.inCheck(), mate = check && !b.legal().length;
+    sfx(castle ? 'castle' : promo ? 'promote' : cap ? 'capture' : 'move', { delay: at, self }); if (check) sfx(mate ? 'mate' : 'check', { delay: at });
+    if (self && !back) haptic(cap ? 'capture' : check ? 'check' : 'move', at * 1000);
+    if (cap && main) { const g = gone[0]; this.burst(main.to === g.sq || !g.sq ? main.to : g.sq, g.p & 8 ? 'dark' : 'light', at); }
+  }
+  lands() { return Math.max(0, this.landAt - performance.now()) / 1000; } // seconds until the last piece lands
+  // Effects that wait for a landing are dropped if the position changes first.
+  later(f, ms) { if (!f) { this.timers.forEach(clearTimeout); this.timers = []; return; } if (!ms) return f(); this.timers.push(setTimeout(f, ms)); }
+  // A ring that grows out of a square: green for a right answer, red for a wrong one.
+  ring(s, tone = 'good', delay = 0) {
+    if (calm() || this.still || s < 0) return; const [x, y] = this.xy(s), r = el('i', 'ring ' + tone); r.style.left = `${x * 12.5}%`; r.style.top = `${y * 12.5}%`; this.fx.append(r);
+    r.animate([{ opacity: 0, scale: .45 }, { opacity: 1, scale: .92, offset: .28 }, { opacity: 0, scale: 1.7 }], { duration: 720, delay: delay * 1000, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' }).onfinish = () => r.remove();
+  }
+  // Shards out of a square: a taken piece breaking up (light or dark), or sparks for a right answer.
+  burst(s, kind, delay = 0) {
+    if (calm() || this.still || s < 0) return; const [x, y] = this.xy(s), q = this.root.clientWidth / 8, n = kind === 'spark' ? 14 : 10;
+    for (let i = 0; i < n; i++) {
+      const d = el('i', 'shard ' + kind), a = i / n * 6.283 + Math.random() * .45, r = q * (.45 + Math.random() * .55), dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+      d.style.left = `${x * 12.5 + 6.25}%`; d.style.top = `${y * 12.5 + 6.25}%`; this.fx.append(d);
+      d.animate([{ opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }, { opacity: 0, transform: `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${(dy + q * .25).toFixed(1)}px)) rotate(${(Math.random() * 400 - 200) | 0}deg) scale(.35)` }],
+        { duration: 520 + Math.random() * 260, delay: delay * 1000, easing: 'cubic-bezier(.15,.7,.25,1)', fill: 'both' }).onfinish = () => d.remove();
+    }
+  }
+  // The whole board shakes its head: a wrong move.
+  shake(delay = 0) { if (calm() || this.still) return; this.root.animate([{ translate: '0' }, { translate: '-8px 0' }, { translate: '7px 0' }, { translate: '-5px 0' }, { translate: '3px 0' }, { translate: '0' }], { duration: 380, delay: delay * 1000, easing: 'ease-out' }); }
+  // A pill over the top of the board for a moment: "3 in a row".
+  toast(text, ic, delay = 0) {
+    if (this.still) return; this.fx.querySelector('.toast')?.remove(); const t = el('div', 'toast'); if (ic) t.append(icon(ic)); t.append(text); this.fx.append(t);
+    if (calm()) return setTimeout(() => t.remove(), 1800);
+    t.animate([{ opacity: 0, transform: 'translate(-50%, -10px) scale(.86)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.04)', offset: .12 }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)', offset: .2 }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)', offset: .86 }, { opacity: 0, transform: 'translate(-50%, -6px) scale(.96)' }],
+      { duration: 1900, delay: delay * 1000, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }).onfinish = () => t.remove();
   }
   paint() {
     const t = new Set(), k = new Set(); if (this.sel >= 0) for (const m of this.b.legal(this.sel)) (mCap(m) ? k : t).add(mTo(m));
@@ -118,7 +170,7 @@ export class BoardView {
     g.innerHTML = `<polyline points="${line.map(q => q.map(r).join(',')).join(' ')}"/><path d="M${r(tx)} ${r(ty)}L${r(bx - uy * hw)} ${r(by + ux * hw)}L${r(bx + uy * hw)} ${r(by - ux * hw)}Z"/>`;
     return g;
   }
-  allow(c) { this.who = c; this.sel = -1; this.paint(); this.root.classList.toggle('live', c >= 0); }
+  allow(c) { this.who = c; this.sel = -1; this.paint(); this.root.classList.toggle('live', c >= 0); if (c >= 0 && !this.still) tactile(this.root); }
   mine(s) { const p = this.b && this.b.b[s]; return this.who >= 0 && p && (p & 8) === this.who && this.b.turn === this.who; }
   tap(s) {
     if (this.who < 0) return; if (this.sel >= 0 && s !== this.sel) { const o = this.b.legal(this.sel).filter(m => mTo(m) === s); if (o.length) return this.choose(o); }
@@ -133,7 +185,7 @@ export class BoardView {
     if (o.length === 1) return this.commit(o[0]);
     const from = mFrom(o[0]), man = this.map.get(from); if (man) { this.place(man, mTo(o[0]), man.dropped ? SETTLE : travel(this.dist(from, mTo(o[0]))), man.dropped ? EASE.out : EASE.move); man.dropped = true; } // the pawn waits on the last rank while you pick
     const box = this.promo = el('div', 'promo'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Promote to'); box.from = from;
-    for (const t of [5, 2, 4, 3]) { const m = o.find(x => mPro(x) === t); if (!m) continue; const b = el('button', cls(this.who | t)); b.type = 'button'; b.setAttribute('aria-label', NAMES[t]); b.onclick = () => { this.promo = null; box.remove(); this.commit(m); }; box.append(b); }
+    for (const t of [5, 2, 4, 3]) { const m = o.find(x => mPro(x) === t); if (!m) continue; const b = el('button', cls(this.who | t)); b.type = 'button'; b.setAttribute('aria-label', NAMES[t]); b.onclick = () => { this.promo = null; box.remove(); this.commit(m); }; box.append(tactile(b)); }
     this.root.append(box); fadeIn(box, { dur: 180, rise: 6 }); box.firstChild.focus();
   }
   // Close the promotion picker. cancel: the pawn goes back to its square.
@@ -147,14 +199,14 @@ export class BoardView {
   down(e) {
     if (e.target.closest('.promo')) return; if (this.promo) { this.closePromo(true); this.sel = -1; this.paint(); return; }
     const s = this.at(e); if (s < 0 || this.who < 0) return; this.pd = { s, x: e.clientX, y: e.clientY, was: this.sel === s, touch: e.pointerType !== 'mouse' };
-    if (this.mine(s)) { e.preventDefault(); try { this.root.setPointerCapture(e.pointerId); } catch { } if (this.sel !== s) { this.sel = s; this.paint(); } this.pd.man = this.map.get(s); }
+    if (this.mine(s)) { e.preventDefault(); if (e.pointerType === 'mouse') try { this.root.setPointerCapture(e.pointerId); } catch { } if (this.sel !== s) { this.sel = s; this.paint(); } this.pd.man = this.map.get(s); } // a finger stays with what it touched, so iPhone still counts the tap
   }
   drag(e) {
     const d = this.pd; if (!d || !d.man) return; d.px = e.clientX; d.py = e.clientY;
     if (d.on || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
     const q = this.root.getBoundingClientRect(), c = q.width / 8, [x, y] = this.xy(d.s);
     d.on = true; d.t0 = performance.now(); d.gx = d.x - q.left - x * c; d.gy = d.y - q.top - y * c; // where in the square you grabbed it
-    d.man.classList.remove('moving'); d.man.classList.add('lift'); d.man.style.transitionDuration = ''; d.man.style.transitionTimingFunction = ''; d.man.at = null;
+    d.man.classList.remove('moving'); d.man.classList.add('lift'); d.man.style.transitionDuration = ''; d.man.style.transitionTimingFunction = ''; d.man.at = null; sfx('lift'); haptic('tick');
     const tick = () => { if (this.pd !== d || !d.on) return; this.follow(d); d.raf = requestAnimationFrame(tick); }; tick();
   }
   follow(d) {

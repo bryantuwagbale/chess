@@ -33,6 +33,12 @@ export function fadeOut(el, { dur = 140, ease = EASE.in, then } = {}) {
 }
 export const leaving = el => !!live.get(el)?.out;
 
+// Count a number up to its value (accuracy, points to go): text only, so nothing around it moves.
+export function countUp(el, to, { from = 0, dur = 800, fmt = n => String(Math.round(n)) } = {}) {
+  const done = () => { el.textContent = fmt(to); }; if (calm() || !el.isConnected) return done();
+  const t0 = performance.now(), run = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 4; el.textContent = fmt(from + (to - from) * e); if (k < 1 && el.isConnected) requestAnimationFrame(run); else done(); };
+  el.textContent = fmt(from); requestAnimationFrame(run);
+}
 // Disclosure rows (<details>): open and close by animating height, with the content clipped while it moves.
 function toggle(d) {
   const sum = d.querySelector(':scope > summary'); if (!sum) return;

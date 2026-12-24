@@ -14,6 +14,8 @@ Chess training for climbing in Chess.com rapid. The first goal is 800, and the a
 
 Once it has loaded, the app works offline, and you can add it to your home screen. Motion follows one set of curves (`js/motion.js` and the `--e-*` properties in `index.html`) and turns off with Reduce Motion. Progress is saved in your browser. To move it to another device, use **Climb → Backup**.
 
+Moves, captures, checks and answers have sounds, made in the browser with Web Audio; they follow the iPhone's silent switch. On Android, moves also vibrate. On iPhone, Safari plays its tap feel only when a finger taps a switch control, so the board, the main buttons, the tabs and the question chips each carry an invisible one (`js/feel.js`). Taps buzz there; drags don't. Sounds and Haptics can be turned off in Climb. In Review and in the step-through, swipe across the board to move through the game. The screen stays on during a Play game.
+
 ## Run it locally
 
 There's no build step. Serve the folder, then open http://localhost:8000:

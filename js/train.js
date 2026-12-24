@@ -6,6 +6,12 @@ import { Story } from './story.js';
 import { think } from './think.js';
 import { store } from './store.js';
 import { stage, h, pause, cap, num, $, info, who } from './stage.js';
+import { sfx, haptic, celebrate, floatUp } from './feel.js';
+import { icon } from './icons.js';
+let streak = 0; // positions solved on the first try in a row, this session
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// Days in a row with a finished set, counting today.
+function days() { const P = store.S.prefs.streak || {}, today = ymd(Date.now()), n = P.last === today ? P.n : P.last === ymd(Date.now() - 864e5) ? (P.n || 0) + 1 : 1; if (P.last !== today) store.pref('streak', { last: today, n }); return n; }
 
 export const Q = {
   safe: ['Safe?', 'Their last move attacks something. Find it before you plan anything.'], free: ['Free?', 'Something of theirs has no real guard. Scan every piece.'],
@@ -79,6 +85,8 @@ export class Rep {
     this.score(0); this.reveal();
   }
   score(v) { if (this.first !== null) return; this.first = v; const r = this.rep; store.act({ k: 'rep', id: r.id, t: r.t, r: r.r || 650, ok: v }); }
+  // The level for this kind of question moved: float the change off its chip, +12 in green or -8 in red.
+  react(t, lv0) { const d = Math.round(store.S.lv[t] - lv0); if (d) floatUp(document.querySelector(`#loop li[data-q="${t}"]`), `${d > 0 ? '+' : '−'}${Math.abs(d)}`, d > 0 ? 'good' : 'bad'); }
   async onMove(m) {
     if (this.busy) return; this.busy = true; const b = this.b, u = uci(m), r = this.rep; stage.board.allow(-1);
     const before = b.fen(), ctx = { ...this.now, at: this.played.length }, job = planOf(b, m); let verdict;
@@ -86,11 +94,19 @@ export class Rep {
     else { const loss = this.ok.get(u); verdict = loss === undefined ? 0 : r.t !== 'plan' ? 1 : u === r.best ? 1 : loss > 60 ? .5 : job && job.tier === 1 ? 1 : .5; }
     const said = say(b, m); b.make(m); this.played.push(u); stage.board.show(b, { last: [mFrom(m), mTo(m)] });
     if (verdict && this.seq && this.k < this.seq.length - 1) { // right so far, the line goes on
-      this.k++; stage.ask('Yes. Keep going.'); await pause(480); if (!this.live) return; const x = b.find(this.seq[this.k]); this.now = { last: [mFrom(x), mTo(x)], head: told(b, x) };
+      this.k++; stage.ask('Yes. Keep going.'); { const at = stage.board.lands() + .04; sfx('ok', { delay: at }); stage.board.ring(mTo(m), 'good', at); } await pause(480); if (!this.live) return; const x = b.find(this.seq[this.k]); this.now = { last: [mFrom(x), mTo(x)], head: told(b, x) };
       b.make(x); this.played.push(this.seq[this.k]); this.k++; stage.board.show(b, { last: this.now.last }); this.idle(); return this.turn('Yes. Now finish it.');
     }
-    if (verdict) { this.score(this.hints || this.wrong ? Math.min(verdict, .5) : verdict); return this.good(verdict, before, u, job, ctx); }
-    this.wrong++; this.score(0); return this.missed(before, u, said, ctx);
+    const lv0 = store.S.lv[r.t], at = stage.board.lands() + .04, to = mTo(m);
+    if (verdict) {
+      const clean = verdict === 1 && !this.hints && !this.wrong; this.score(clean ? 1 : Math.min(verdict, .5)); streak = clean ? streak + 1 : 0; this.react(r.t, lv0);
+      sfx(clean ? 'good' : 'ok', { delay: at, streak: streak - 1 }); haptic('good', at * 1000); stage.board.ring(to, 'good', at); if (clean) stage.board.burst(to, 'spark', at);
+      if (streak >= 2) stage.board.toast(`${streak} in a row`, 'local_fire_department', at + .2);
+      return this.good(verdict, before, u, job, ctx);
+    }
+    this.wrong++; this.score(0); streak = 0; this.react(r.t, lv0);
+    sfx('bad', { delay: at }); haptic('bad', at * 1000); stage.board.shake(at); stage.board.ring(to, 'bad', at);
+    return this.missed(before, u, said, ctx);
   }
   again(f, ctx) {
     this.hush(); this.b = new Board(f); if (ctx) { this.played.length = ctx.at; this.now = { last: ctx.last, head: ctx.head }; }
@@ -227,6 +243,7 @@ export const train = {
   summary() {
     const good = this.res.filter(x => x === 1).length, S = store.S; this.tools(); stage.loop(null); stage.ask('Set done.'); stage.board.allow(-1);
     const weak = Object.keys(S.hist).filter(k => S.hist[k].length >= 4).sort((a, b) => mean(S.hist[a].slice(-12)) - mean(S.hist[b].slice(-12)))[0], back = this.res.filter(x => x === 0).length;
-    stage.panel({ tone: good > 2 ? 'good' : 'ok', title: good === 5 ? 'Five of five. Promoted.' : `${good} of 5 on the first try.`, text: [weak ? `Weakest question lately: ${Q[weak][0]} Expect more of those.` : '', back ? `${back === 1 ? 'The one you missed comes' : `The ${back} you missed come`} back in a later set.` : ''], buttons: [{ t: 'Five more', main: true, act: () => { this.res = []; stage.walk(this.res); this.go(); } }] });
+    const run = days(); if (good === 5) celebrate('perfect'); else if (good >= 3) celebrate('done'); else sfx('done');
+    stage.panel({ tone: good > 2 ? 'good' : 'ok', title: good === 5 ? 'Five of five. Promoted.' : `${good} of 5 on the first try.`, text: [run >= 2 ? h('span', { class: 'streak' }, icon('local_fire_department'), `${run} days in a row`) : '', weak ? `Weakest question lately: ${Q[weak][0]} Expect more of those.` : '', back ? `${back === 1 ? 'The one you missed comes' : `The ${back} you missed come`} back in a later set.` : ''], buttons: [{ t: 'Five more', main: true, act: () => { this.res = []; stage.walk(this.res); this.go(); } }] });
   }
 };

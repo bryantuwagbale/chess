@@ -4,7 +4,8 @@ import { Board, BLACK, START, say, mFrom, mTo, uci } from './core.js';
 import { winPct, lossText } from './coach.js';
 import { stage, h, $, cap, toolBtn, actBtn, count, who } from './stage.js';
 import { icon } from './icons.js';
-import { calm } from './motion.js';
+import { calm, countUp } from './motion.js';
+import { tactile } from './feel.js';
 import { KIND, tally, myAcc } from './analysis.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -30,16 +31,16 @@ export class GameView {
     document.removeEventListener('keydown', this.key); document.addEventListener('keydown', this.key);
     stage.loop(null, false); stage.walk(null); stage.board.allow(-1); // the four questions are for solving, not for reading a game
     stage.tools([toolBtn('All games', 'arrow_back', this.back), (this.r.tp || []).length ? toolBtn(`Practice ${this.r.tp.length}`, 'build', this.practice) : null].filter(Boolean));
-    this.build(); this.go(this.i, true);
+    this.build(); this.go(this.i, true); stage.scrub(d => this.go(this.i + d));
   }
-  stop() { document.removeEventListener('keydown', this.key); $('#panel').classList.remove('game'); }
+  stop() { document.removeEventListener('keydown', this.key); $('#panel').classList.remove('game'); stage.scrub(null); }
   onKey(e) {
     if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.i - 1); }
   }
   build() {
     const p = $('#panel'); p.classList.add('story', 'game'); p.dataset.card = 1; p.dataset.tone = '';
-    const nav = back => h('button', { type: 'button', class: 'nav', 'aria-label': back ? 'Back one move' : 'Forward one move', onclick: () => this.go(this.i + (back ? -1 : 1)) }, icon(back ? 'chevron_left' : 'chevron_right'));
+    const nav = back => tactile(h('button', { type: 'button', class: 'nav', 'aria-label': back ? 'Back one move' : 'Forward one move', onclick: () => this.go(this.i + (back ? -1 : 1)) }, icon(back ? 'chevron_left' : 'chevron_right')));
     this.el = { back: nav(true), fwd: nav(false), graph: this.graph(), title: h('h2', {}), chip: h('span', { class: 'mat' }), detail: h('div', { class: 'detail' }), acts: h('div', { class: 'acts' }) };
     p.replaceChildren(h('div', { class: 'sh' }, this.el.title, h('span', { class: 'shr' }, this.el.chip)), h('div', { class: 'ctl' }, this.el.back, this.el.graph, this.el.fwd), this.el.detail, this.el.acts);
   }
@@ -78,7 +79,8 @@ export class GameView {
     if (i === 0) { // the summary
       const acc = myAcc(this.r), them = this.r.acc ? this.r.acc[this.me ? 0 : 1] : null, t = tally(this.r), th = tally(this.r, false), s = this.slip(0);
       stage.ask(`You had ${this.me ? 'Black' : 'White'}${this.r.vs ? ` against ${this.r.bot ? this.r.vs : who(this.r.vs)}` : ''}.`);
-      E.title.replaceChildren(acc == null ? 'Game review' : `${acc}% accuracy`); E.chip.hidden = them == null; E.chip.textContent = them == null ? '' : `Them ${them}%`;
+      if (acc == null) E.title.replaceChildren('Game review'); else { const n = h('span', {}); E.title.replaceChildren(n, '% accuracy'); if (this.counted) n.textContent = acc; else { this.counted = true; countUp(n, acc, { dur: 900 }); } } // counts up the first time
+      E.chip.hidden = them == null; E.chip.textContent = them == null ? '' : `Them ${them}%`;
       E.detail.replaceChildren(h('div', { class: 'tally', role: 'list', 'aria-label': 'Your moves by label' }, [...ORDER].filter(q => t[q]).map(q => h('span', { role: 'listitem', title: KIND[q][0], 'aria-label': `${t[q]} ${KIND[q][0]}` }, badge(q), h('b', {}, String(t[q]))))),
         h('p', { class: 'small' }, th.X || th.M ? `They made ${[th.X && count(th.X, 'blunder'), th.M && count(th.M, 'mistake')].filter(Boolean).join(' and ')}.` : 'They made no big mistakes.'));
       this.reveal();

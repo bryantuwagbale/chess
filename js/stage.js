@@ -2,6 +2,7 @@
 import { BoardView } from './board.js';
 import { icon } from './icons.js';
 import { calm, fadeIn } from './motion.js';
+import { tactile } from './feel.js';
 
 export const $ = s => document.querySelector(s);
 export function h(t, a = {}, ...kids) {
@@ -56,7 +57,7 @@ const titleOf = key => [].concat(INFO[key][0]).pop();
 export const info = key => h('button', { type: 'button', class: 'info', 'data-info': key, 'aria-label': 'About: ' + titleOf(key).toLowerCase() }, icon('info'));
 // Action buttons get a Material icon when their label has one
 const BI = { 'Hint': 'lightbulb', 'Skip': 'skip_next', 'Try again': 'replay', 'Show me': 'visibility', 'Show the move': 'visibility', 'What now?': 'help', 'Take back': 'undo', 'Take it back': 'undo', 'Next position': 'arrow_forward', 'Five more': 'arrow_forward', 'Next': 'arrow_forward', 'Review it': 'troubleshoot', 'End and review': 'troubleshoot', 'Keep playing': 'chess_knight', 'Drop it': 'delete', 'Back to games': 'arrow_back', 'Back to plans': 'arrow_back', 'Done': 'check', 'Finish': 'check', 'Got it': 'check', 'Play it anyway': 'arrow_forward' };
-export const actBtn = b => h('button', { type: 'button', class: [b.main ? 'main' : '', BI[b.t] ? 'ib' : ''].filter(Boolean).join(' '), onclick: b.act, disabled: b.off }, BI[b.t] ? icon(BI[b.t]) : null, b.t);
+export const actBtn = b => { const e = h('button', { type: 'button', class: [b.main ? 'main' : '', BI[b.t] ? 'ib' : ''].filter(Boolean).join(' '), onclick: b.act, disabled: b.off }, BI[b.t] ? icon(BI[b.t]) : null, b.t); return b.main ? tactile(e) : e; }; // the main action taps on iPhone
 // Segmented picker: one radio per option, as [value, label, small text].
 export const seg = (id, label, o, val, on) => h('fieldset', { class: 'seg', id }, h('legend', {}, label), o.map(([v, t, s]) => h('label', {}, h('input', { type: 'radio', name: id, value: v, checked: String(v) === String(val), onchange: () => on(v) }), h('span', {}, t, s && h('small', {}, s)))));
 export const toolBtn = (t, ic, act) => h('button', { type: 'button', class: 'plain ib', onclick: act }, icon(ic), t);
@@ -86,16 +87,29 @@ class Stage {
   init() {
     for (const li of document.querySelectorAll('#loop li[data-q]')) { const [ic, name] = Q[li.dataset.q]; li.replaceChildren(h('button', { type: 'button', 'data-info': 'q-' + li.dataset.q, 'aria-label': `${name} What it means` }, icon(ic, 'q-ic'), icon('check', 'done-ic'), name)); }
     for (const b of document.querySelectorAll('button.info')) if (!b.querySelector('svg')) b.replaceChildren(icon('info'));
+    for (const b of document.querySelectorAll('#loop li[data-q] > button')) tactile(b);
     this.el = $('#stage'); this.owner = null; this.board = new BoardView($('#board'), m => this.owner && this.owner.onMove(m));
+    // Reading a line or a game: drag sideways across the board to step through it, one move per notch, like a dial.
+    const R = this.board.root; let g = null;
+    R.addEventListener('pointerdown', e => { g = this.scrubber && this.board.who < 0 && (e.pointerType !== 'mouse' || e.button === 0) ? { x: e.clientX, y: e.clientY, used: 0, on: false, id: e.pointerId } : null; });
+    R.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id || !this.scrubber) return; const dx = e.clientX - g.x, dy = e.clientY - g.y, step = Math.max(26, R.clientWidth / 10);
+      if (!g.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } if (Math.abs(dx) < 12) return; g.on = true; R.classList.add('scrubbing'); }
+      while (dx - g.used >= step) { g.used += step; this.scrubber(-1); } // dragging right goes back
+      while (dx - g.used <= -step) { g.used -= step; this.scrubber(1); } // dragging left goes forward, like turning a page
+    });
+    const end = () => { if (g && g.on) R.classList.remove('scrubbing'); g = null; }; R.addEventListener('pointerup', end); R.addEventListener('pointercancel', end);
     $('#panel').addEventListener('keydown', e => { if (e.key === 'Escape') $('#panel button')?.focus(); });
   }
   own(c) {
     if (this.owner && this.owner !== c && this.owner.leave) this.owner.leave();
-    if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story', 'game'); this.board.fresh = true; } // no buttons left over from the last owner; the next position appears without motion
+    if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story', 'game'); this.board.fresh = true; this.scrub(null); } // no buttons left over from the last owner; the next position appears without motion
     this.owner = c; this.el.hidden = !c; if (!c) return; this.tools([]); this.loop(null); this.walk(null);
   }
   ask(t) { const a = $('#ask'); if (String(t).includes('\u2068')) a.replaceChildren(h('span', {}, ...rich(t))); else a.textContent = t; } // one inline run, so a name flows with the sentence
   tools(a) { $('#tools').replaceChildren(...a); }
+  // f(+1 or -1) steps whatever is being read when you drag across the board; null turns it off.
+  scrub(f) { this.scrubber = f || null; this.board.root.classList.toggle('scrub', !!f); }
   // q: which of the four questions is lit; done: it has been answered
   loop(q, on = true, checked = []) { const o = $('#loop'); o.hidden = !on; const lit = [].concat(q || []); for (const l of o.children) { l.classList.toggle('lit', lit.includes(l.dataset.q)); l.classList.toggle('done', checked.includes(l.dataset.q)); } }
   // the set as a pawn walking to the last rank. res: [1,.5,0,...]
@@ -111,7 +125,7 @@ class Stage {
     b.style.setProperty('--p', `${Math.round(100 * i / n)}%`); w.setAttribute('aria-label', `${i} of ${n}`);
   }
   panel({ tone = '', title = '', text = [], rows = null, buttons = [], small = '' } = {}) {
-    const p = $('#panel'), was = p.dataset.card ? p.dataset.tone : null;
+    const p = $('#panel'), was = p.dataset.card ? p.dataset.tone : null; this.scrub(null);
     p.classList.remove('story', 'game'); p.dataset.tone = tone; p.dataset.card = title || rows || [].concat(text).some(Boolean) ? 1 : '';
     p.replaceChildren(...[title && h('h2', {}, title), ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)), rows && h('ol', { class: 'rows' }, rows.map(r => h('li', { class: r.flag ? 'flag' : '' }, h('b', {}, r.k), h('span', {}, r.t)))), small && h('p', { class: 'small' }, small),
       buttons.length && h('div', { class: 'acts' }, buttons.map(actBtn))].filter(Boolean));

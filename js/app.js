@@ -1,6 +1,7 @@
 // Tabs, saved state, start-up.
 import { boot, store } from './store.js';
 import { stage, $, swap } from './stage.js';
+import { tactile } from './feel.js';
 import { train, loadBank } from './train.js';
 import { plans } from './plans.js';
 import { play } from './play.js';
@@ -22,6 +23,7 @@ if (APP) {
 document.addEventListener('touchstart', () => { }, { passive: true });
 const TABS = { train, plans, play, review, climb }; let cur = null;
 const NAV = document.querySelector('nav'), NAMES = Object.keys(TABS);
+for (const a of NAV.querySelectorAll('a')) tactile(a); // a tap you can feel on iPhone
 play.review = g => { location.hash = 'review'; go('review', () => review.fromBot(g)); };
 function go(name, then) {
   if (!TABS[name]) name = 'train'; const t = TABS[name]; if (cur && cur !== t) cur.leave(); for (const a of document.querySelectorAll('nav a')) a.hash === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');

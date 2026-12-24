@@ -2,6 +2,7 @@
 // and a small material trail that doubles as the step control.
 import { Board } from './core.js';
 import { stage, h, $, info, actBtn, rise } from './stage.js';
+import { tactile } from './feel.js';
 import { icon } from './icons.js';
 
 const chev = back => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${back ? 'M14.5 5.5 8 12l6.5 6.5' : 'M9.5 5.5 16 12l-6.5 6.5'}"/></svg>`;
@@ -12,12 +13,12 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export class Story {
   // o: { steps, at, title, tone, flip, buttons, small, wait }
   constructor(o) { this.o = o; this.live = true; this.i = -1; this.seen = 0; this.key = e => this.onKey(e); document.addEventListener('keydown', this.key); }
-  stop() { this.live = false; document.removeEventListener('keydown', this.key); }
+  stop() { this.live = false; document.removeEventListener('keydown', this.key); if (stage.scrubber) stage.scrub(null); }
   onKey(e) {
     if (!this.live || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.i - 1); }
   }
-  show() { this.build(); this.go(this.o.at ?? 1, true); rise($('#panel')); this.reveal(); }
+  show() { this.build(); this.go(this.o.at ?? 1, true); rise($('#panel')); this.reveal(); stage.scrub(d => this.go(this.i + d)); }
   // a longer line arrived: keep the step the reader is on
   extend(steps) { if (!this.live) return; this.o.steps = steps; this.o.wait = false; this.go(Math.min(this.i, steps.length - 1), true); }
   retitle(t) { if (!this.live || !t || t === this.o.title) return; this.o.title = t; this.el.title.textContent = t; }
@@ -26,8 +27,8 @@ export class Story {
 
   build() {
     const o = this.o, p = $('#panel');
-    const back = h('button', { type: 'button', class: 'nav', 'aria-label': 'Back one move', onclick: () => this.go(this.i - 1) });
-    const fwd = h('button', { type: 'button', class: 'nav', 'aria-label': 'Forward one move', onclick: () => this.go(this.i + 1) });
+    const back = tactile(h('button', { type: 'button', class: 'nav', 'aria-label': 'Back one move', onclick: () => this.go(this.i - 1) }));
+    const fwd = tactile(h('button', { type: 'button', class: 'nav', 'aria-label': 'Forward one move', onclick: () => this.go(this.i + 1) }));
     back.append(icon('chevron_left')); fwd.append(icon('chevron_right'));
     const trail = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); trail.setAttribute('class', 'trail'); trail.setAttribute('preserveAspectRatio', 'xMinYMid meet'); trail.setAttribute('aria-hidden', 'true');
     trail.addEventListener('click', e => { const t = e.target.closest('[data-i]'); if (t) this.go(+t.dataset.i); });
