@@ -49,7 +49,7 @@ const ccForm = P => h('form', { class: 'two', onsubmit: e => { e.preventDefault(
 function games() {
   const G = store.list('reviews').filter(r => r.fv && !r.bot).sort((a, b) => (b.t || 0) - (a.t || 0)), now = form(G.slice(0, 10)), was = form(G.slice(10, 20));
   if (now.n < 3) return null;
-  const cmp = (a, b, unit) => was.n < 3 || a == null || b == null || Math.abs(a - b) < (unit === '%' ? 1 : .1) ? '' : `${a > b ? 'up' : 'down'} ${unit === '%' ? Math.round(Math.abs(a - b)) + ' points' : Math.abs(a - b).toFixed(1)} from the 10 before`;
+  const cmp = (a, b, unit) => was.n < 3 || a == null || b == null || Math.abs(a - b) < (unit === '%' ? 1 : .1) ? '' : `${a > b ? 'up' : 'down'} ${unit === '%' ? count(Math.round(Math.abs(a - b)), 'point') : Math.abs(a - b).toFixed(1)} from the 10 before`;
   return h('section', {}, h('h2', {}, 'Your games'), h('div', { class: 'stats' },
     h('div', { class: 'stat' }, h('span', {}, 'Accuracy'), h('b', {}, now.acc == null ? 'none yet' : Math.round(now.acc) + '%'), h('small', {}, cmp(now.acc, was.acc, '%'))),
     h('div', { class: 'stat' }, h('span', {}, 'Blunders per game'), h('b', {}, now.bl.toFixed(1)), h('small', {}, cmp(now.bl, was.bl, 'x')))),
