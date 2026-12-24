@@ -60,7 +60,8 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
 1. Make the change in place. Run verify (it stamps the build, then runs every test). All must pass.
 2. `git add -A && git commit -m "..."` then `git push origin main` (needs write access to `bryantuwagbale/chess`). Never force-push.
 3. Pages updates in about a minute. Check `https://bryantuwagbale.github.io/chess/sw.js?check=<anything>` shows the
-   new `climb-<version>` (the query skips the CDN's copy).
+   new `climb-<version>` (the query skips the CDN's copy). Open it with a browser or web fetch tool; some sandboxes
+   block github.io from the shell.
 4. Tell the owner to close the app from the app switcher and reopen it. The last line in Climb shows the version.
 
 **Never clear the repo folder or copy a build over it.** Everything here (source, tools, tests, this file) is what
