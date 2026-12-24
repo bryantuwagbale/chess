@@ -3,7 +3,7 @@
 import { parsePGN } from './core.js';
 import { CAUSES } from './coach.js';
 import { store } from './store.js';
-import { stage, h, cap, $, toolBtn, count, swap, progress } from './stage.js';
+import { stage, h, cap, $, toolBtn, count, swap, progress, who, rich } from './stage.js';
 import { fadeIn } from './motion.js';
 import { Rep } from './train.js';
 import { icon } from './icons.js';
@@ -15,6 +15,8 @@ export { facts, analyse };
 const HOURLY = [['Short lessons', 5.21], ['Reviewing your games', 4.41], ['Playing', .86], ['Puzzles', .73]]; // Southwick et al. 2026, Psychological Science, 44,213 Chess.com players
 const RES_ICON = { w: 'trophy', l: 'cancel', t: 'timer_off', a: 'logout', d: 'handshake' }; // Material Symbols per result
 const RES = { w: 'Won', d: 'Drew', t: 'Lost on time', a: 'Abandoned', l: 'Lost', '?': 'Played' };
+// "Won against [name] (rating)": the opponent's name stands out, the rating steps back. Bots aren't people, so they stay plain.
+const title = (res, vs, rating, bot) => h('span', {}, vs ? [`${RES[res] || 'Played'} against `, bot ? vs : h('b', { class: 'who' }, vs), rating ? h('span', { class: 'rt' }, ` (${rating})`) : null] : RES[res] || 'Played');
 const day = t => { const d = new Date(t), ago = Math.floor((Date.now() - t) / 864e5); return ago < 1 && d.getDate() === new Date().getDate() ? 'Today' : ago < 2 ? 'Yesterday' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 const mins = s => s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} min`;
 const PAGE = 10; // games shown at first, and added per tap
@@ -56,7 +58,7 @@ export const review = {
     box.replaceChildren(R.length ? h('section', {}, h('h2', {}, rated.length ? `${count(rated.length, 'game')} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
       top.length ? h('div', { class: 'bars', role: 'img', 'aria-label': 'What went wrong, by count' }, top.map(([k, n]) => h('div', { class: 'hbar' }, h('span', {}, CAUSES[k][0]), h('i', { style: `--w:${Math.round(100 * n / top[0][1])}%` }), h('b', {}, String(n))))) : null,
       top.length ? h('p', { class: 'small' }, `Most common: ${CAUSES[top[0][0]][0].toLowerCase()}. ${CAUSES[top[0][0]][1]}`) : null,
-      other.length ? h('div', { class: 'games' }, other.slice(0, 40).map(r => h('button', { type: 'button', class: 'row two-line', 'data-res': r.res, disabled: !r.fv && !(r.tp || []).length, onclick: () => { this.y = scrollY; swap(() => r.fv ? this.view(r) : this.open(r)); } }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', { class: 'tt' }, h('span', {}, `${RES[r.res] || 'Played'}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, ...verdict(r)))))) : null)
+      other.length ? h('div', { class: 'games' }, other.slice(0, 40).map(r => h('button', { type: 'button', class: 'row two-line', 'data-res': r.res, disabled: !r.fv && !(r.tp || []).length, onclick: () => { this.y = scrollY; swap(() => r.fv ? this.view(r) : this.open(r)); } }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', { class: 'tt' }, title(r.res, r.vs, 0, r.bot), h('small', {}, ...verdict(r)))))) : null)
       : h('section', {}, h('h2', {}, 'Why this tab matters most'), h('p', {}, 'Rating points gained per hour, across 44,213 Chess.com players over six months:'), h('div', { class: 'bars' }, HOURLY.map(([k, v]) => h('div', { class: 'hbar' }, h('span', {}, k), h('i', { style: `--w:${Math.round(100 * v / 5.21)}%` }), h('b', {}, v.toFixed(1))))), h('p', { class: 'small' }, 'Southwick and others, Psychological Science, 2026. Rapid ratings. It tracked habits, so it shows a link, not proof of cause.')));
   },
   // The Chess.com list and the status line above it. Redrawn when the list or a review changes.
@@ -112,7 +114,7 @@ export const review = {
   },
   // The result and opponent on top, the verdict under it: a row keeps its height when its review lands.
   row(e) {
-    return h('button', { type: 'button', class: 'row two-line', 'data-res': e.kind, 'data-id': e.id, onclick: () => this.openGame(e) }, icon(RES_ICON[e.kind], 'lead'), h('span', { class: 'tt' }, h('span', {}, `${RES[e.kind]} against ${e.vs}${e.vr ? ` (${e.vr})` : ''}`), h('small', {}, ...this.small(e))));
+    return h('button', { type: 'button', class: 'row two-line', 'data-res': e.kind, 'data-id': e.id, onclick: () => this.openGame(e) }, icon(RES_ICON[e.kind], 'lead'), h('span', { class: 'tt' }, title(e.kind, e.vs, e.vr), h('small', {}, ...this.small(e))));
   },
   // While a game is being read, only its row and the status line change.
   step() {
@@ -148,7 +150,7 @@ export const review = {
     const st = $('#pstate'), say1 = t => st && st.replaceChildren(h('p', { class: 'small' }, t)), text = this.draft.trim(); if (!text) return say1('Paste a game first, or open a file.');
     let G = []; try { G = parsePGN(text); } catch { } if (!G.length) return say1('That text does not read as a game. Copy the whole PGN, including the moves.');
     const user = ($('#user') ? $('#user').value : store.S.prefs.user).trim(); let F = G.map(g => [g, facts(g, user, this.side)]).filter(x => x[1]);
-    if (!F.length) { const names = [...new Set(G.flatMap(g => [g.tags.White, g.tags.Black]).filter(Boolean))].slice(0, 4); st && st.replaceChildren(h('p', { class: 'small' }, user ? `"${user}" is not in ${G.length === 1 ? 'this game' : 'these games'}${names.length ? ` (${names.join(', ')})` : ''}. Which side were you?` : `Which side were you?${names.length ? ` Players: ${names.join(', ')}.` : ''}`), h('div', { class: 'acts' }, [['w', 'White'], ['b', 'Black']].map(([v, t]) => h('button', { type: 'button', onclick: () => { this.side = v; this.go(); } }, t)))); return; }
+    if (!F.length) { const names = [...new Set(G.flatMap(g => [g.tags.White, g.tags.Black]).filter(Boolean))].slice(0, 4); st && st.replaceChildren(h('p', { class: 'small' }, ...rich(user ? `${who(user)} is not in ${G.length === 1 ? 'this game' : 'these games'}${names.length ? ` (${names.map(who).join(', ')})` : ''}. Which side were you?` : `Which side were you?${names.length ? ` Players: ${names.map(who).join(', ')}.` : ''}`)), h('div', { class: 'acts' }, [['w', 'White'], ['b', 'Black']].map(([v, t]) => h('button', { type: 'button', onclick: () => { this.side = v; this.go(); } }, t)))); return; }
     this.side = 'auto'; const have = new Map(store.list('reviews').map(r => [r.id, r])), fresh = F.filter(([, f]) => !(have.get(f.id) || {}).fv).slice(-25);
     if (!fresh.length) { const f = F[F.length - 1][1]; return F.length === 1 ? this.view({ id: f.id, ...have.get(f.id) }) : say1('Already reviewed. They are in the list below.'); }
     const my = ++this.token, btn = $('#rgo'); if (btn) { btn.textContent = 'Stop'; btn.onclick = () => { this.token++; this.home('Stopped. Finished games are saved.'); }; } let done = 0, last = null;

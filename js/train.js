@@ -5,7 +5,7 @@ import { buildSteps, settle, withTail, lineTally, fixText } from './line.js';
 import { Story } from './story.js';
 import { think } from './think.js';
 import { store } from './store.js';
-import { stage, h, pause, cap, num, $, info } from './stage.js';
+import { stage, h, pause, cap, num, $, info, who } from './stage.js';
 
 export const Q = {
   safe: ['Safe?', 'Their last move attacks something. Find it before you plan anything.'], free: ['Free?', 'Something of theirs has no real guard. Scan every piece.'],
@@ -220,7 +220,7 @@ export const train = {
   go() {
     const r = pickRep(this.filter, this.res.length);
     if (!r) { stage.ask(this.filter === 'mine' ? 'No mistakes waiting.' : 'One moment.'); stage.loop(null); stage.panel({ text: this.filter === 'mine' ? 'Positions you miss land here and come back until they stick. Review one of your own games to add more.' : 'Still loading positions.', buttons: [{ t: this.filter === 'mine' ? 'Back to the mix' : 'Try again', main: true, act: () => { this.filter = 'mix'; this.tools(); this.go(); } }] }); return; }
-    recent.push(r.id); if (recent.length > 30) recent.shift(); const from = r.src ? `Your game${r.src.vs ? ' against ' + r.src.vs : ''}, move ${r.src.n}.` : '';
+    recent.push(r.id); if (recent.length > 30) recent.shift(); const from = r.src ? `Your game${r.src.vs ? ' against ' + (/^the( .+)? bot$/.test(r.src.vs) ? r.src.vs : who(r.src.vs)) : ''}, move ${r.src.n}.` : '';
     this.cur = new Rep(r, { title: from, done: v => this.next(v) }); this.cur.start();
   },
   next(v) { this.cur = null; if (v !== null) { this.res.push(v); stage.walk(this.res); if (this.res.length >= 5) { store.act({ k: 'set' }); return this.summary(); } } this.go(); },

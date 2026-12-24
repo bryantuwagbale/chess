@@ -2,7 +2,7 @@
 // and a graph of your winning chances that you can tap to jump anywhere in the game.
 import { Board, BLACK, START, say, mFrom, mTo, uci } from './core.js';
 import { winPct, lossText } from './coach.js';
-import { stage, h, $, cap, toolBtn, actBtn, count } from './stage.js';
+import { stage, h, $, cap, toolBtn, actBtn, count, who } from './stage.js';
 import { icon } from './icons.js';
 import { calm } from './motion.js';
 import { KIND, tally, myAcc } from './analysis.js';
@@ -77,7 +77,7 @@ export class GameView {
     const say1 = (...t) => E.detail.replaceChildren(h('p', {}, t.filter(Boolean).join(' '))), btns = b => E.acts.replaceChildren(...b.filter(Boolean).map(actBtn));
     if (i === 0) { // the summary
       const acc = myAcc(this.r), them = this.r.acc ? this.r.acc[this.me ? 0 : 1] : null, t = tally(this.r), th = tally(this.r, false), s = this.slip(0);
-      stage.ask(`You had ${this.me ? 'Black' : 'White'}${this.r.vs ? ` against ${this.r.vs}` : ''}.`);
+      stage.ask(`You had ${this.me ? 'Black' : 'White'}${this.r.vs ? ` against ${this.r.bot ? this.r.vs : who(this.r.vs)}` : ''}.`);
       E.title.replaceChildren(acc == null ? 'Game review' : `${acc}% accuracy`); E.chip.hidden = them == null; E.chip.textContent = them == null ? '' : `Them ${them}%`;
       E.detail.replaceChildren(h('div', { class: 'tally', role: 'list', 'aria-label': 'Your moves by label' }, [...ORDER].filter(q => t[q]).map(q => h('span', { role: 'listitem', title: KIND[q][0], 'aria-label': `${t[q]} ${KIND[q][0]}` }, badge(q), h('b', {}, String(t[q]))))),
         h('p', { class: 'small' }, th.X || th.M ? `They made ${[th.X && count(th.X, 'blunder'), th.M && count(th.M, 'mistake')].filter(Boolean).join(' and ')}.` : 'They made no big mistakes.'));

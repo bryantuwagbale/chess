@@ -82,6 +82,9 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .row.two-line{min-height:62px}
 .row .tt{display:grid;gap:1px;justify-items:start}
 .row .tt small{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* Player names: the accent color and a heavier weight wherever they appear in a sentence or a row */
+.who{color:var(--go);font-weight:750;unicode-bidi:isolate;overflow-wrap:break-word}
+.rt{color:var(--soft);font-weight:500}
 #tools{display:flex;align-items:center;gap:4px;margin-left:auto}
 .tag{font-size:14px;color:var(--soft);font-weight:550}
 .pick{position:relative}.pick::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}.pick select{appearance:none;background:var(--raise);border:0;border-radius:10px;min-height:44px;padding:0 32px 0 14px;font-size:16px;font-weight:600}

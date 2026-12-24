@@ -22,6 +22,10 @@ export function progress(box, text, frac, on = true) {
   if (!p || !b || box.children.length !== 2) box.replaceChildren(p = h('p', { class: 'small' }), b = h('span', { class: 'bar' }));
   if (p.textContent !== text) p.textContent = text; b.style.setProperty('--p', `${(Math.max(0, Math.min(1, frac)) * 100).toFixed(2)}%`); b.classList.toggle('off', !on);
 }
+// A player's name inside a sentence: marked with Unicode isolates (which also keep a right-to-left name from scrambling
+// the sentence around it), and drawn by rich() in the accent color.
+export const who = name => `\u2068${name}\u2069`;
+export const rich = t => { t = String(t); const out = []; let i = 0; for (const m of t.matchAll(/\u2068([^\u2069]*)\u2069/g)) { if (m.index > i) out.push(t.slice(i, m.index)); out.push(h('b', { class: 'who' }, m[1])); i = m.index + m[0].length; } if (i < t.length) out.push(t.slice(i)); return out; };
 export const pause = ms => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 150) : ms));
 export const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 export const num = n => Math.round(n).toLocaleString('en-US');
@@ -90,7 +94,7 @@ class Stage {
     if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story', 'game'); this.board.fresh = true; } // no buttons left over from the last owner; the next position appears without motion
     this.owner = c; this.el.hidden = !c; if (!c) return; this.tools([]); this.loop(null); this.walk(null);
   }
-  ask(t) { $('#ask').textContent = t; }
+  ask(t) { const a = $('#ask'); if (String(t).includes('\u2068')) a.replaceChildren(h('span', {}, ...rich(t))); else a.textContent = t; } // one inline run, so a name flows with the sentence
   tools(a) { $('#tools').replaceChildren(...a); }
   // q: which of the four questions is lit; done: it has been answered
   loop(q, on = true, checked = []) { const o = $('#loop'); o.hidden = !on; const lit = [].concat(q || []); for (const l of o.children) { l.classList.toggle('lit', lit.includes(l.dataset.q)); l.classList.toggle('done', checked.includes(l.dataset.q)); } }
