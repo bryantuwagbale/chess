@@ -24,6 +24,7 @@ const INFO = {
   filter: ['What to train', 'Mix leans toward the question you miss most. The other choices drill one question at a time.', 'Mistakes holds positions you missed. Each one comes back after 10 minutes, then after 1, 3, 7 and 21 days, until you have solved it several times in a row.'],
   bot: ['Bot strength', 'Each level makes mistakes about as often as players near that rating: missed free pieces, blunders and slow mates.', 'The numbers are approximate. In test games, each level usually beat the one below it.'],
   gap: ['Why the clock matters', 'A game lost on time counts as a loss even if you were fine on the board.', 'When a big share of your games end that way, your rating sits below the level you play at when you finish. Finishing your games closes that gap, with no new chess skill needed.'],
+  level: ['Your level', 'The difficulty you work at in each kind of position. Every position moves it up or down by up to 26 points, depending on how hard it was and whether you solved it first try.', 'New positions are picked near your level, so a rising level means you are solving harder positions. That is the clearest sign the training is working.'],
   scores: ['First-try score', 'How often you solved each kind of position on the first try, over your last 20 of that kind. Hints and retries count as misses.', 'Mix shows you more of your weakest kind.']
 };
 // The four questions: icon, name, the question in plain words, what to look for
@@ -60,7 +61,7 @@ class Stage {
   }
   own(c) {
     if (this.owner && this.owner !== c && this.owner.leave) this.owner.leave();
-    if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story'); } // no buttons left over from the last owner
+    if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story', 'game'); } // no buttons left over from the last owner
     this.owner = c; this.el.hidden = !c; if (!c) return; this.tools([]); this.loop(null); this.walk(null);
   }
   ask(t) { $('#ask').textContent = t; }
@@ -79,7 +80,7 @@ class Stage {
     const w = $('#walk'); w.hidden = false; w.replaceChildren(h('span', { class: 'bar', style: `--p:${Math.round(100 * i / n)}%` })); w.setAttribute('aria-label', `${i} of ${n}`);
   }
   panel({ tone = '', title = '', text = [], rows = null, buttons = [], small = '' } = {}) {
-    const p = $('#panel'); p.classList.remove('story'); p.dataset.tone = tone; p.dataset.card = title || rows || [].concat(text).some(Boolean) ? 1 : '';
+    const p = $('#panel'); p.classList.remove('story', 'game'); p.dataset.tone = tone; p.dataset.card = title || rows || [].concat(text).some(Boolean) ? 1 : '';
     p.replaceChildren(...[title && h('h2', {}, title), ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)), rows && h('ol', { class: 'rows' }, rows.map(r => h('li', { class: r.flag ? 'flag' : '' }, h('b', {}, r.k), h('span', {}, r.t)))), small && h('p', { class: 'small' }, small),
       buttons.length && h('div', { class: 'acts' }, buttons.map(actBtn))].filter(Boolean));
     if (p.dataset.card && title) { const q = p.getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight; if (innerWidth < 860 && q.bottom > innerHeight - nav) scrollBy({ top: q.bottom - innerHeight + nav + 10, behavior: calm() ? 'auto' : 'smooth' }); } else if (innerWidth < 860 && scrollY) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
