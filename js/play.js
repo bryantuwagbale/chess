@@ -6,7 +6,7 @@ import { think } from './think.js';
 import { botMove, LEVELS, depthFor } from './bot.js';
 import { store, today } from './store.js';
 import { OPEN, SETUP } from './plans.js';
-import { stage, info, h, pause, cap, $, toolBtn, seg } from './stage.js';
+import { stage, info, h, pause, cap, $, toolBtn, seg, swap } from './stage.js';
 import { icon } from './icons.js';
 
 const SETS = { london: ['London', 'White'], d4: ["King's Indian", 'Black, vs d4'], e4: ['Pirc', 'Black, vs e4'], queen: ['Queen mate', 'Finish a won game'], rook: ['Rook mate', 'Finish a won game'] };
@@ -23,7 +23,7 @@ export const play = {
     stage.own(null); const box = $('#play'), S = store.S; box.hidden = false; let set = SETS[S.prefs.set] ? S.prefs.set : 'london', lv = S.prefs.bot;
     const main = h('header', { class: 'lead' }, h('h1', {}, 'Got 20 quiet minutes?'), h('p', {}, 'A rated game started at work is how the timeouts happen. If you might get pulled away, play here. It saves every move and never runs out.'),
       h('div', { class: 'doors' }, h('button', { type: 'button', class: step === 'rated' ? 'door on' : 'door', 'aria-pressed': step === 'rated', onclick: () => this.home('rated') }, h('b', {}, 'Yes, play rated'), h('small', {}, 'Chess.com, 10 minutes or longer')), h('button', { type: 'button', class: step === 'rated' ? 'door' : 'door on', 'aria-pressed': step !== 'rated', onclick: () => this.home('') }, h('b', {}, 'No, play here'), h('small', {}, 'No clock. Walk off any time'))));
-    const body = step === 'rated' ? this.logForm() : h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.querySelector('legend').append(' ', info('bot')); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => this.start(set, lv) }, 'Start'));
+    const body = step === 'rated' ? this.logForm() : h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.querySelector('legend').append(' ', info('bot')); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => swap(() => this.start(set, lv)) }, 'Start'));
     box.replaceChildren(main, body);
   },
   logForm() {
@@ -71,5 +71,5 @@ export const play = {
     if (!hot.length && L) { title = 'Nothing urgent. Pick a plan.'; const seen = new Set(), o = [], next = (SETUP[g.set] || []).find(([u]) => { const x = L.find(q => q.uci === u); return x && top.score - x.score <= 75; }); if (next) { title = 'Nothing urgent. Keep building.'; const m = b.find(next[0]); o.push([m, { k: 'setup', why: next[1] }]); } else for (const x of L) { if (top.score - x.score > 55 || o.length > 1) break; const m = b.find(x.uci), j = planOf(b, m); if (j && j.tier === 1 && !seen.has(j.k)) { seen.add(j.k); o.push([m, j]); } } stage.board.arrows(o.map(([m], i) => [mFrom(m), mTo(m), i ? 'alt' : 'plan'])); hot.push('plan'); text.push(...(o.length ? o.map(([m, j], i) => `${cap(say(b, m))} (${i ? 'white' : 'blue'} arrow): ${j.why}`) : ['Find your worst piece and give it a better square.'])); }
     stage.loop(hot, true, ['safe', 'free', 'force'].filter(x => !hot.includes(x))); stage.panel({ title, text, buttons: [{ t: 'Got it', main: true, act: () => { stage.loop(null); stage.panel({ buttons: this.buttons() }); } }] });
   },
-  stop() { const g = this.g; this.live = false; stage.board.allow(-1); stage.ask('End this game?'); stage.panel({ text: 'You can review it or drop it.', buttons: [{ t: 'Keep playing', main: true, act: () => this.resume() }, g.mv.length > 11 && !ENDS[g.set] && { t: 'End and review', act: () => { g.over = 'ended early'; this.save(g); this.review && this.review(g); } }, { t: 'Drop it', act: () => { store.del('app', 'game'); this.home(); } }].filter(Boolean) }); }
+  stop() { const g = this.g; this.live = false; stage.board.allow(-1); stage.ask('End this game?'); stage.panel({ text: 'You can review it or drop it.', buttons: [{ t: 'Keep playing', main: true, act: () => this.resume() }, g.mv.length > 11 && !ENDS[g.set] && { t: 'End and review', act: () => { g.over = 'ended early'; this.save(g); this.review && this.review(g); } }, { t: 'Drop it', act: () => swap(() => { store.del('app', 'game'); this.home(); }) }].filter(Boolean) }); }
 };

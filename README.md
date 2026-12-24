@@ -9,10 +9,10 @@ Chess training for climbing in Chess.com rapid. The first goal is 800, and the a
 - **Train**: five positions at a time, built around four questions: Safe? Free? Force? Plan? After each answer you can step through what happens next, move by move. Every move gets a short note and a material count.
 - **Plans**: what to do after development in the London, King's Indian and Pirc.
 - **Play**: an untimed practice bot, from 500 to 1600, that saves every move.
-- **Review**: every Chess.com game from the last two months is reviewed in the background, newest first. Each move gets a label from Best to Blunder, with accuracy for both sides and a graph of your winning chances. The turning points come back as exercises. You can also paste a PGN.
+- **Review**: every Chess.com game from the last two months is reviewed in the background, newest first. The list shows 10 at a time; the bar above the tabs shows 10 more, all of them, or older months from Chess.com. Each move gets a label from Best to Blunder, with accuracy for both sides and a graph of your winning chances. The turning points come back as exercises. You can also paste a PGN.
 - **Climb**: enter your Chess.com username to fill in your rapid rating, rating chart and last 10 games. Also your goal, how often the clock decides your games, your level for each of the four questions, and accuracy and blunders per game from your reviews.
 
-Once it has loaded, the app works offline, and you can add it to your home screen. Progress is saved in your browser. To move it to another device, use **Climb → Backup**.
+Once it has loaded, the app works offline, and you can add it to your home screen. Motion follows one set of curves (`js/motion.js` and the `--e-*` properties in `index.html`) and turns off with Reduce Motion. Progress is saved in your browser. To move it to another device, use **Climb → Backup**.
 
 ## Run it locally
 

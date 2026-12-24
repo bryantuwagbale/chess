@@ -1,7 +1,7 @@
 // A line of play on the board, one move at a time: the move in words above the board, why it matters below,
 // and a small material trail that doubles as the step control.
 import { Board } from './core.js';
-import { stage, h, $, info, actBtn } from './stage.js';
+import { stage, h, $, info, actBtn, rise } from './stage.js';
 import { icon } from './icons.js';
 
 const chev = back => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${back ? 'M14.5 5.5 8 12l6.5 6.5' : 'M9.5 5.5 16 12l-6.5 6.5'}"/></svg>`;
@@ -17,7 +17,7 @@ export class Story {
     if (!this.live || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.i - 1); }
   }
-  show() { this.build(); this.go(this.o.at ?? 1, true); this.reveal(); }
+  show() { this.build(); this.go(this.o.at ?? 1, true); rise($('#panel')); this.reveal(); }
   // a longer line arrived: keep the step the reader is on
   extend(steps) { if (!this.live) return; this.o.steps = steps; this.o.wait = false; this.go(Math.min(this.i, steps.length - 1), true); }
   retitle(t) { if (!this.live || !t || t === this.o.title) return; this.o.title = t; this.el.title.textContent = t; }
@@ -55,9 +55,13 @@ export class Story {
     let g = `<line class="tr-base" x1="0" x2="${W}" y1="${mid}" y2="${mid}"/>`;
     if (n > 1) g += `<polyline class="tr-path" points="${pts.map(p => p.join(',')).join(' ')}"/>`;
     if (more) g += `<circle class="tr-wait" cx="${pad + n * gap}" cy="${pts[n - 1][1]}" r="3"/>`;
-    g += pts.map(([x, y], j) => `<circle class="tr-dot${j === this.i ? ' cur' : j > this.seen ? ' ahead' : ''}" cx="${x}" cy="${y}" r="${j === this.i ? 6 : 4}"/>`).join('');
+    g += pts.map(([x, y], j) => `<circle class="tr-dot${j > this.seen ? ' ahead' : ''}" cx="${x}" cy="${y}" r="4"/>`).join('');
     g += pts.map(([x], j) => `<rect data-i="${j}" class="tr-hit" x="${x - gap / 2}" y="0" width="${gap}" height="${H}"/>`).join('');
-    this.el.trail.setAttribute('viewBox', `0 0 ${W} ${H}`); this.el.trail.innerHTML = g;
+    // The ring on the current step is one element that slides from dot to dot. It lets taps through to the hit areas under it.
+    const t = this.el.trail, NS = 'http://www.w3.org/2000/svg', [cx, cy] = pts[this.i] || pts[0]; let { body, ring } = this.el;
+    if (!body) { body = this.el.body = document.createElementNS(NS, 'g'); ring = this.el.ring = document.createElementNS(NS, 'circle'); ring.setAttribute('class', 'tr-cur'); ring.setAttribute('r', '6'); ring.style.transition = 'none'; t.append(body, ring); }
+    t.setAttribute('viewBox', `0 0 ${W} ${H}`); body.innerHTML = g; ring.style.transform = `translate(${cx}px,${cy}px)`;
+    if (ring.style.transition) { ring.getBoundingClientRect(); ring.style.transition = ''; } // the first position is set, not slid to
   }
   // at the last move on a short phone screen, bring the next-position button above the tab bar
   toEnd() {

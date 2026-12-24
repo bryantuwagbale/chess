@@ -4,6 +4,7 @@ import { Board, BLACK, START, say, mFrom, mTo, uci } from './core.js';
 import { winPct, lossText } from './coach.js';
 import { stage, h, $, cap, toolBtn, actBtn, count } from './stage.js';
 import { icon } from './icons.js';
+import { calm } from './motion.js';
 import { KIND, tally, myAcc } from './analysis.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -44,9 +45,10 @@ export class GameView {
   }
   // Smaller phones: scroll so the whole panel, buttons included, sits above the tab bar.
   reveal() {
-    requestAnimationFrame(() => { const q = $('#panel').getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight; if (innerWidth < 860 && q.bottom > innerHeight - nav) scrollBy({ top: q.bottom - innerHeight + nav + 10 }); });
+    requestAnimationFrame(() => { const q = $('#panel').getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight; if (innerWidth < 860 && q.bottom > innerHeight - nav) scrollBy({ top: q.bottom - innerHeight + nav + 10, behavior: calm() ? 'auto' : 'smooth' }); });
   }
   // Your winning chances across the game. Ticks along the top mark your mistakes (short) and blunders (tall).
+  // The cursor glides when you step with the buttons and follows your finger exactly when you drag along the graph.
   graph() {
     const n = Math.max(1, this.n), X = i => +(i / n * 100).toFixed(2), Y = i => +(40 - this.win(i) * .4).toFixed(2), pts = [];
     for (let i = 0; i <= this.n; i++) pts.push(`${X(i)},${Y(i)}`);
@@ -54,9 +56,10 @@ export class GameView {
     svg.append(el('path', { class: 'area', d: `M0,40L${pts.join('L')}L${X(this.n)},40Z` }), el('line', { class: 'mid', x1: 0, x2: 100, y1: 20, y2: 20 }), el('polyline', { class: 'line', points: pts.join(' ') }));
     for (let k = 0; k < this.n; k++) if (this.mine(k) && 'MX'.includes(this.cl[k])) svg.append(el('line', { class: 'mark ' + (this.cl[k] === 'X' ? 'blunder' : 'mistake'), x1: X(k + 1), x2: X(k + 1), y1: 0, y2: this.cl[k] === 'X' ? 13 : 7 }));
     this.cur = el('line', { class: 'cur', x1: 0, x2: 0, y1: 0, y2: 40 }); svg.append(this.cur);
-    const seek = e => { const r = svg.getBoundingClientRect(); this.go(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.n)); };
-    svg.addEventListener('pointerdown', e => { try { svg.setPointerCapture(e.pointerId); } catch { } seek(e); });
+    const seek = e => { const r = svg.getBoundingClientRect(); this.go(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.n)); }, done = () => svg.classList.remove('scrub');
+    svg.addEventListener('pointerdown', e => { try { svg.setPointerCapture(e.pointerId); } catch { } svg.classList.add('scrub'); seek(e); });
     svg.addEventListener('pointermove', e => { if (e.buttons) seek(e); });
+    svg.addEventListener('pointerup', done); svg.addEventListener('pointercancel', done);
     return svg;
   }
 
@@ -68,7 +71,7 @@ export class GameView {
       const m = new Board(this.fen[k]).find(this.bm[k]); if (m) arrows.push([mFrom(m), mTo(m), 'best']); if ('MX'.includes(c)) arrows.push([mFrom(this.mo[k]), mTo(this.mo[k]), 'bad']);
     } else if (k >= 0 && !this.mine(k) && 'MX'.includes(c) && this.bm[i]) { const m = new Board(this.fen[i]).find(this.bm[i]); if (m) arrows.push([mFrom(m), mTo(m), 'best']); }
     stage.board.arrows(arrows);
-    const x = this.n ? (i / this.n * 100).toFixed(2) : 0; this.cur.setAttribute('x1', x); this.cur.setAttribute('x2', x);
+    this.cur.style.transform = `translateX(${this.n ? (i / this.n * 100).toFixed(2) : 0}px)`; // viewBox units
     E.graph.setAttribute('aria-valuenow', String(i)); E.graph.setAttribute('aria-valuetext', i ? `Move ${this.full[k]}, ${Math.round(this.win(i))}% winning chances` : 'Start');
     E.back.disabled = i === 0; E.fwd.disabled = i === this.n;
     const say1 = (...t) => E.detail.replaceChildren(h('p', {}, t.filter(Boolean).join(' '))), btns = b => E.acts.replaceChildren(...b.filter(Boolean).map(actBtn));

@@ -3,7 +3,8 @@
 import { parsePGN } from './core.js';
 import { CAUSES } from './coach.js';
 import { store } from './store.js';
-import { stage, h, cap, $, toolBtn, count } from './stage.js';
+import { stage, h, cap, $, toolBtn, count, swap, progress } from './stage.js';
+import { fadeIn } from './motion.js';
 import { Rep } from './train.js';
 import { icon } from './icons.js';
 import { facts, analyse, saveReview, tally, myAcc } from './analysis.js';
@@ -16,6 +17,7 @@ const RES_ICON = { w: 'trophy', l: 'cancel', t: 'timer_off', a: 'logout', d: 'ha
 const RES = { w: 'Won', d: 'Drew', t: 'Lost on time', a: 'Abandoned', l: 'Lost', '?': 'Played' };
 const day = t => { const d = new Date(t), ago = Math.floor((Date.now() - t) / 864e5); return ago < 1 && d.getDate() === new Date().getDate() ? 'Today' : ago < 2 ? 'Yesterday' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 const mins = s => s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} min`;
+const PAGE = 10; // games shown at first, and added per tap
 // One line about a reviewed game, for its row in a list.
 export function verdict(rec) {
   if (!rec.fv) return (rec.tp || []).length ? [icon('build'), `${rec.tp.length} to fix`] : [icon('task_alt'), 'Clean'];
@@ -24,26 +26,27 @@ export function verdict(rec) {
 }
 
 export const review = {
-  token: 0, draft: '', side: 'auto', fix: null, game: null, want: '',
+  token: 0, draft: '', side: 'auto', fix: null, game: null, want: '', shown: PAGE, y: 0,
   enter() { if (this.fix) return this.runFix(); if (this.game) { stage.own(this); return this.game.show(); } this.home(); },
   leave() { $('#review').hidden = true; if (this.fix && this.fix.rep) this.fix.rep.leave(); if (this.game) this.game.stop(); },
   onMove(m) { this.fix && this.fix.rep && this.fix.rep.onMove(m); },
   reset() { if (this.game) this.game.stop(); this.game = null; this.fix = null; },
 
-  home(note = '') {
+  home(note = '', keep = false) {
     this.reset(); stage.own(null); const box = $('#review'), S = store.S, net = NET(); box.hidden = false;
     const ta = h('textarea', { id: 'pgn', rows: 4, spellcheck: 'false', autocapitalize: 'off', placeholder: 'Paste it here', oninput: e => { this.draft = e.target.value; } }); ta.value = this.draft;
-    const user = h('input', { id: 'user', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', value: S.prefs.user, onchange: e => { const v = e.target.value.trim(); if (v === S.prefs.user) return; store.pref('user', v); if (net) { sync.stop(); this.paint(); sync.start(true); } } });
+    const user = h('input', { id: 'user', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', value: S.prefs.user, onchange: e => { const v = e.target.value.trim(); if (v === S.prefs.user) return; store.pref('user', v); this.shown = PAGE; if (net) { sync.stop(); this.paint(); sync.start(true); } } });
     const file = h('input', { id: 'pgnfile', type: 'file', accept: '.pgn,.txt,text/plain', onchange: async e => { const f = e.target.files[0]; if (!f) return; ta.value = this.draft = await f.text(); this.go(); } });
     const pasteBits = [h('label', { class: 'field' }, h('span', {}, 'Game text (PGN). One game or many.'), ta), h('div', { class: 'two' }, net ? null : h('label', { class: 'field' }, h('span', {}, 'Your username'), user), h('label', { class: 'filebtn' }, h('span', {}, 'Open a .pgn file'), file)),
       h('div', { id: 'pstate', role: 'status' }, note && h('p', { class: 'small' }, note)), h('button', { type: 'button', class: 'main wide', id: 'rgo', onclick: () => this.go() }, 'Review it'),
       h('details', {}, h('summary', {}, 'How to copy a game'), h('p', {}, net ? 'In the Chess.com app, open a finished game, tap Share, then copy the PGN.' : 'In the Chess.com app, open a finished game, tap Share, then copy the PGN. On a computer, your game archive can download many at once. This page cannot reach Chess.com by itself.'))];
     box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Every game, move by move'), h('p', {}, net ? 'Your Chess.com games are reviewed on their own, newest first. Tap one to step through every move.' : 'Paste a game you played. Every move gets a label, and the turning points become positions to practice.')),
-      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', class: 'ib', onclick: () => { const v = user.value.trim(); if (v !== S.prefs.user) store.pref('user', v); sync.start(true); this.paint(); } }, icon(S.prefs.user ? 'refresh' : 'download'), S.prefs.user ? 'Refresh' : 'Load my games')),
+      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', class: 'ib', onclick: () => { const v = user.value.trim(); if (v !== S.prefs.user) { store.pref('user', v); this.shown = PAGE; } sync.start(true); this.paint(); } }, icon(S.prefs.user ? 'refresh' : 'download'), S.prefs.user ? 'Refresh' : 'Load my games')),
         h('div', { id: 'rstate', role: 'status' }), h('div', { id: 'cclist' })) : null,
       net ? h('details', { class: 'paste' }, h('summary', {}, 'Paste a game instead'), ...pasteBits) : h('section', { class: 'paste' }, ...pasteBits),
       h('div', { id: 'rsum' }));
     this.sum(); if (net) { this.paint(); sync.start(); }
+    if (keep && this.y) scrollTo(0, this.y); // back from a game: the list is where you left it
   },
   // What went wrong across every review, and the reviews that are not in the Chess.com list (pasted games, practice games).
   sum() {
@@ -53,28 +56,50 @@ export const review = {
     box.replaceChildren(R.length ? h('section', {}, h('h2', {}, rated.length ? `${count(rated.length, 'game')} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
       top.length ? h('div', { class: 'bars', role: 'img', 'aria-label': 'What went wrong, by count' }, top.map(([k, n]) => h('div', { class: 'hbar' }, h('span', {}, CAUSES[k][0]), h('i', { style: `--w:${Math.round(100 * n / top[0][1])}%` }), h('b', {}, String(n))))) : null,
       top.length ? h('p', { class: 'small' }, `Most common: ${CAUSES[top[0][0]][0].toLowerCase()}. ${CAUSES[top[0][0]][1]}`) : null,
-      other.length ? h('div', { class: 'games' }, other.slice(0, 40).map(r => h('button', { type: 'button', class: 'row', 'data-res': r.res, disabled: !r.fv && !(r.tp || []).length, onclick: () => r.fv ? this.view(r) : this.open(r) }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', {}, `${RES[r.res] || 'Played'}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, ...verdict(r))))) : null)
+      other.length ? h('div', { class: 'games' }, other.slice(0, 40).map(r => h('button', { type: 'button', class: 'row', 'data-res': r.res, disabled: !r.fv && !(r.tp || []).length, onclick: () => { this.y = scrollY; swap(() => r.fv ? this.view(r) : this.open(r)); } }, RES_ICON[r.res] ? icon(RES_ICON[r.res], 'lead') : null, h('span', {}, `${RES[r.res] || 'Played'}${r.vs ? ' against ' + r.vs : ''}`), h('small', {}, ...verdict(r))))) : null)
       : h('section', {}, h('h2', {}, 'Why this tab matters most'), h('p', {}, 'Rating points gained per hour, across 44,213 Chess.com players over six months:'), h('div', { class: 'bars' }, HOURLY.map(([k, v]) => h('div', { class: 'hbar' }, h('span', {}, k), h('i', { style: `--w:${Math.round(100 * v / 5.21)}%` }), h('b', {}, v.toFixed(1))))), h('p', { class: 'small' }, 'Southwick and others, Psychological Science, 2026. Rapid ratings. It tracked habits, so it shows a link, not proof of cause.')));
   },
   // The Chess.com list and the status line above it. Redrawn when the list or a review changes.
   paint() {
     const el = $('#cclist'); if (!el) return; this.status(); const st = sync.st, G = sync.games(), u = store.S.prefs.user, msg = t => el.replaceChildren(h('p', { class: 'small' }, t));
     if (!u) return msg('Type your Chess.com username to load your games.');
-    if (!G.length) return msg(st.list === 'nouser' ? `No Chess.com player is called "${u}". Check the spelling.` : st.list === 'offline' ? 'Chess.com did not answer. Check your connection, or paste a game below.' : st.list === 'ok' ? 'No games in the last two months.' : 'Loading your games.');
-    // Same games as on screen: change only the small text, so a row never swaps out under a finger.
-    const box = el.querySelector('.games');
-    if (box && box.children.length === G.length && G.every((e, i) => box.children[i].dataset.id === e.id)) {
-      G.forEach((e, i) => { const sm = box.children[i].querySelector('small'), next = h('small', {}, ...this.small(e)); if (sm && sm.textContent !== next.textContent) sm.replaceWith(next); });
-      return;
+    if (!G.length) { msg(st.list === 'nouser' ? `No Chess.com player is called "${u}". Check the spelling.` : st.list === 'offline' ? 'Chess.com did not answer. Check your connection, or paste a game below.' : st.list === 'ok' ? 'No games in the last two months.' : 'Loading your games.'); if (st.list === 'ok' && sync.canOlder()) this.more(el, 0, 0); return; }
+    let box = el.querySelector(':scope > .games'); const first = !box; if (first) el.replaceChildren(box = h('div', { class: 'games' }));
+    // Rows on screen stay the same elements (only their small text changes), so a row never swaps out under a finger.
+    // New rows (more games, or a new game at the top) fade in where they belong.
+    const vis = G.slice(0, Math.max(PAGE, this.shown)), had = new Map([...box.children].map(r => [r.dataset.id, r])); let at = box.firstElementChild;
+    for (const e of vis) {
+      let r = had.get(e.id);
+      if (r) { had.delete(e.id); const sm = r.querySelector('small'), next = h('small', {}, ...this.small(e)); if (sm && sm.textContent !== next.textContent) sm.replaceWith(next); if (r === at) at = at.nextElementSibling; else box.insertBefore(r, at); }
+      else { r = this.row(e); box.insertBefore(r, at); if (!first) fadeIn(r, { dur: 260, rise: 8 }); }
     }
-    el.replaceChildren(h('div', { class: 'games' }, G.map(e => this.row(e))));
+    for (const r of had.values()) r.remove();
+    this.more(el, G.length, G.length - vis.length);
   },
+  // The bar under the list, stuck just above the tab bar: show more of the saved games, then older months from Chess.com.
+  more(el, all, left) {
+    let bar = el.querySelector(':scope > .more'); const can = sync.canOlder(), st = sync.st.older;
+    if (!left && !can) return bar && bar.remove();
+    if (!bar) {
+      bar = h('div', { class: 'more', role: 'group', 'aria-label': 'More games' }, h('button', { type: 'button', class: 'main ib', 'data-k': 'one' }), h('button', { type: 'button', class: 'ib', 'data-k': 'all' }));
+      bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; b.dataset.k === 'all' ? this.showAll() : this.showMore(); });
+      el.append(bar);
+    }
+    const [one, two] = bar.children, set = (b, ic, t, off = false) => { if (b.textContent !== t) b.replaceChildren(icon(ic), t); b.disabled = off; b.hidden = false; };
+    if (left) { set(one, 'expand_more', `Show ${Math.min(PAGE, left)} more`); set(two, 'expand_all', `Show all ${all}`); }
+    else { set(one, st === 'err' ? 'refresh' : 'history', st === 'loading' ? 'Loading older games' : st === 'err' ? 'Try again' : 'Load older games', st === 'loading'); two.hidden = true; }
+  },
+  showMore() {
+    const G = sync.games(); if (this.shown >= G.length) { this.shown = G.length + PAGE; sync.older(); } else this.shown = Math.max(PAGE, this.shown) + PAGE;
+    this.paint();
+  },
+  showAll() { this.shown = Math.max(this.shown, sync.games().length); this.paint(); },
   status() {
     const s = $('#rstate'); if (!s) return; const st = sync.st, G = sync.games(), left = sync.pending().length, p = t => h('p', { class: 'small' }, t);
     if (!G.length || st.list === 'nouser') return s.replaceChildren();
     if (st.err === 'noworker') return s.replaceChildren(p('Reviews cannot run in the background on this device. Tap a game to review it.'));
     const note = st.err === 'offline' ? ' Chess.com did not answer, so this is the list saved on your phone.' : '';
-    if (left && (st.cur || this.want)) return s.replaceChildren(p(`Reviewing ${count(left, 'game')}, ${mins(sync.eta())} left.${note}`), h('span', { class: 'bar', style: `--p:${Math.round(100 * (G.length - left + st.p) / G.length)}%` }));
+    if (left && (st.cur || this.want)) return progress(s, `Reviewing ${count(left, 'game')}, ${mins(sync.eta())} left.${note}`, (G.length - left + st.p) / G.length);
     s.replaceChildren(p(left ? `${count(left, 'game')} waiting for review.${note}` : `All ${count(G.length, 'game')} reviewed.${note}`));
   },
   small(e) {
@@ -91,25 +116,25 @@ export const review = {
   },
   openGame(e) {
     const rec = e.rid && store.doc('reviews', e.rid);
-    if (rec && rec.fv) return this.view({ id: e.rid, ...rec });
+    if (rec && rec.fv) { this.y = scrollY; return swap(() => this.view({ id: e.rid, ...rec })); }
     if (sync.st.err === 'noworker') { this.draft = e.pgn; return this.go(); }
     this.want = e.id; sync.now(e.id); this.paint();
   },
   // A review just landed: open it if it was the one you tapped, otherwise refresh the list.
   changed() {
-    if (this.want) { const e = sync.games().find(x => x.id === this.want), rec = e && e.rid && store.doc('reviews', e.rid); if (rec && rec.fv) { this.want = ''; if (!this.fix && !this.game && !$('#review').hidden) return this.view({ id: e.rid, ...rec }); } }
+    if (this.want) { const e = sync.games().find(x => x.id === this.want), rec = e && e.rid && store.doc('reviews', e.rid); if (rec && rec.fv) { this.want = ''; if (!this.fix && !this.game && !$('#review').hidden) { this.y = scrollY; return swap(() => this.view({ id: e.rid, ...rec })); } } }
     if (!this.fix && !this.game && !$('#review').hidden) { this.paint(); this.sum(); }
   },
   view(rec) {
     this.reset(); $('#review').hidden = true; this.want = '';
-    this.game = new GameView(rec, { back: () => this.home(), practice: () => this.open(rec) }); stage.own(this); this.game.show(); scrollTo(0, 0);
+    this.game = new GameView(rec, { back: () => swap(() => this.home('', true)), practice: () => swap(() => this.open(rec)) }); stage.own(this); this.game.show(); scrollTo(0, 0);
   },
 
   // The turning points as positions to solve.
   open(r) { this.reset(); $('#review').hidden = true; this.fix = { r, i: 0, res: [] }; this.runFix(); scrollTo(0, 0); },
   runFix() {
-    const f = this.fix, t = f.r.tp[f.i]; stage.own(this); stage.tools([toolBtn('All games', 'arrow_back', () => { f.rep && f.rep.leave(); this.home(); })]); stage.walk(f.res, f.r.tp.length);
-    if (!t) { stage.loop(null); stage.board.allow(-1); stage.ask('Game reviewed.'); const c = f.r.tp.map(x => x.cause)[0]; stage.panel({ tone: 'good', title: `${f.res.filter(x => x === 1).length} of ${f.r.tp.length} fixed first try.`, text: [c ? CAUSES[c][1] : '', 'These positions now come back in your daily mix.'], buttons: [{ t: 'Back to games', main: true, act: () => this.home() }] }); return; }
+    const f = this.fix, t = f.r.tp[f.i]; stage.own(this); stage.tools([toolBtn('All games', 'arrow_back', () => { f.rep && f.rep.leave(); swap(() => this.home('', true)); })]); stage.walk(f.res, f.r.tp.length);
+    if (!t) { stage.loop(null); stage.board.allow(-1); stage.ask('Game reviewed.'); const c = f.r.tp.map(x => x.cause)[0]; stage.panel({ tone: 'good', title: `${f.res.filter(x => x === 1).length} of ${f.r.tp.length} fixed first try.`, text: [c ? CAUSES[c][1] : '', 'These positions now come back in your daily mix.'], buttons: [{ t: 'Back to games', main: true, act: () => swap(() => this.home('', true)) }] }); return; }
     f.rep = new Rep(t.rep, { title: `Move ${t.n}.`, tail: `You played ${t.played}. Find better.`, skip: false, done: v => { f.res.push(v ?? 0); f.i++; this.runFix(); } }); f.rep.start();
   },
 
@@ -123,7 +148,7 @@ export const review = {
     if (!fresh.length) { const f = F[F.length - 1][1]; return F.length === 1 ? this.view({ id: f.id, ...have.get(f.id) }) : say1('Already reviewed. They are in the list below.'); }
     const my = ++this.token, btn = $('#rgo'); if (btn) { btn.textContent = 'Stop'; btn.onclick = () => { this.token++; this.home('Stopped. Finished games are saved.'); }; } let done = 0, last = null;
     for (const [g, f] of fresh) {
-      const a = await analyse(g.start, g.moves.map(m => m.uci), f.me, { src: { vs: f.vs, d: f.d }, stop: () => my !== this.token, onStep: p => { const el = $('#pstate'); if (el) el.replaceChildren(h('p', { class: 'small' }, fresh.length > 1 ? `Reading game ${done + 1} of ${fresh.length}.` : 'Reading your game.'), h('span', { class: 'bar', style: `--p:${Math.round(100 * (done + p) / fresh.length)}%` })); } });
+      const a = await analyse(g.start, g.moves.map(m => m.uci), f.me, { src: { vs: f.vs, d: f.d }, stop: () => my !== this.token, onStep: p => { const el = $('#pstate'); if (el) progress(el, fresh.length > 1 ? `Reading game ${done + 1} of ${fresh.length}.` : 'Reading your game.', (done + p) / fresh.length); } });
       if (!a) return; last = saveReview(g, f, a); done++;
     }
     this.draft = ''; if (!$('#review').hidden) { if (done === 1) return this.view(last); this.home(`${count(done, 'game')} read.`); }

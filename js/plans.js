@@ -3,7 +3,7 @@ import { Board, BLACK, mFrom, mTo, mCap, sqOf, uci, say } from './core.js';
 import { planOf, lossText, told } from './coach.js';
 import { think } from './think.js';
 import { store } from './store.js';
-import { stage, h, pause, cap, num, $, toolBtn, seg, count } from './stage.js';
+import { stage, h, pause, cap, num, $, toolBtn, seg, count, swap } from './stage.js';
 import { icon } from './icons.js';
 import { miniBoard } from './board.js';
 
@@ -59,7 +59,7 @@ class Along { // play along with the winner of a real game
 
 export const plans = {
   cur: null,
-  async enter() { if (this.cur && this.cur.paused) { const g = this.cur.g; this.cur = new Along(g, () => this.home()); return this.cur.enter(); } this.home(); },
+  async enter() { if (this.cur && this.cur.paused) { const g = this.cur.g; this.cur = new Along(g, () => swap(() => this.home())); return this.cur.enter(); } this.home(); },
   leave() { if (this.cur) { this.cur.leave(); this.cur.paused = true; } $('#plans').hidden = true; },
   async home() {
     this.cur = null; stage.own(null); const box = $('#plans'); box.hidden = false;
@@ -73,7 +73,7 @@ export const plans = {
     try { await load(); } catch { box.querySelectorAll('.games').forEach(g => g.replaceChildren(h('p', {}, 'The games did not load. Check your connection and open this tab again.'))); return; }
     box.querySelectorAll('.games').forEach(el => el.replaceChildren(h('h2', {}, 'Play along'), h('p', { class: 'small' }, 'Real games won with these aims. You play the winner.'), ...games.filter(g => g.set === el.dataset.set).map(g => {
       const n = g.mv.split(' ').length, at = store.S.models[g.id] || 0, done = at >= n; const first = (g.from - 1) * 2 + (g.set === 'london' ? 0 : 1), left = Math.ceil((n - Math.max(first, done ? first : at)) / 2);
-      return h('button', { type: 'button', class: 'row', onclick: () => { $('#plans').hidden = true; if (done) store.act({ k: 'model', id: g.id, ply: 0 }); this.cur = new Along(g, () => this.home()); this.cur.enter(); scrollTo(0, 0); } }, icon(done ? 'task_alt' : 'play_circle', 'lead'), h('span', {}, g.title), h('small', {}, done ? 'Done' : at ? `${count(left, 'move')} left` : `about ${Math.max(2, Math.round(left * .25))} min`));
+      return h('button', { type: 'button', class: 'row', onclick: () => swap(() => { $('#plans').hidden = true; if (done) store.act({ k: 'model', id: g.id, ply: 0 }); this.cur = new Along(g, () => swap(() => this.home())); this.cur.enter(); scrollTo(0, 0); }) }, icon(done ? 'task_alt' : 'play_circle', 'lead'), h('span', {}, g.title), h('small', {}, done ? 'Done' : at ? `${count(left, 'move')} left` : `about ${Math.max(2, Math.round(left * .25))} min`));
     })));
   },
   onMove() { }

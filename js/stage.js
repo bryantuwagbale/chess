@@ -1,6 +1,7 @@
 // Shared screen parts: element helper, the board stage, the walking pawn, the answer panel.
 import { BoardView } from './board.js';
 import { icon } from './icons.js';
+import { calm, fadeIn } from './motion.js';
 
 export const $ = s => document.querySelector(s);
 export function h(t, a = {}, ...kids) {
@@ -9,7 +10,17 @@ export function h(t, a = {}, ...kids) {
   for (const c of kids.flat(3)) if (c !== null && c !== undefined && c !== false) e.append(c);
   return e;
 }
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Screen changes cross-fade in the Home Screen app (the tab bar stays put; see the view-transition rules in index.html).
+// A new screen's board appears without moving pieces of its own.
+export const swap = f => { stage.board.fresh = true; return document.documentElement.classList.contains('app') && document.startViewTransition && !calm() ? document.startViewTransition(f) : f(); };
+// A card arriving: fades in and rises a few pixels.
+export const rise = el => fadeIn(el, { dur: 260, rise: 8 });
+// A status line with a progress bar under it, updated in place so the bar glides instead of jumping.
+export function progress(box, text, frac) {
+  let p = box.querySelector(':scope > p.small'), b = box.querySelector(':scope > .bar');
+  if (!p || !b || box.children.length !== 2) box.replaceChildren(p = h('p', { class: 'small' }), b = h('span', { class: 'bar' }));
+  if (p.textContent !== text) p.textContent = text; b.style.setProperty('--p', `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`);
+}
 export const pause = ms => new Promise(r => setTimeout(r, calm() ? Math.min(ms, 150) : ms));
 export const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 export const num = n => Math.round(n).toLocaleString('en-US');
@@ -44,11 +55,25 @@ export const actBtn = b => h('button', { type: 'button', class: [b.main ? 'main'
 // Segmented picker: one radio per option, as [value, label, small text].
 export const seg = (id, label, o, val, on) => h('fieldset', { class: 'seg', id }, h('legend', {}, label), o.map(([v, t, s]) => h('label', {}, h('input', { type: 'radio', name: id, value: v, checked: String(v) === String(val), onchange: () => on(v) }), h('span', {}, t, s && h('small', {}, s)))));
 export const toolBtn = (t, ic, act) => h('button', { type: 'button', class: 'plain ib', onclick: act }, icon(ic), t);
+// The explanation sheet slides up from the bottom on the iOS sheet curve and slides back down when dismissed.
 function sheet(key) {
   let d = $('#sheet');
-  if (!d) { d = h('dialog', { id: 'sheet', 'aria-labelledby': 'sheet-t' }, h('h2', { id: 'sheet-t' }), h('div', { class: 'sheet-body' }), h('button', { type: 'button', class: 'main', onclick: () => d.close() }, 'Got it')); d.addEventListener('click', e => { if (e.target === d) d.close(); }); document.body.append(d); }
+  if (!d) {
+    d = h('dialog', { id: 'sheet', 'aria-labelledby': 'sheet-t' }, h('h2', { id: 'sheet-t' }), h('div', { class: 'sheet-body' }), h('button', { type: 'button', class: 'main', onclick: () => shut(d) }, 'Got it'));
+    d.addEventListener('click', e => { if (e.target !== d) return; const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) shut(d); }); // a tap on the dimmed page, not on the sheet
+    d.addEventListener('cancel', e => { e.preventDefault(); shut(d); }); // Escape
+    document.body.append(d);
+  }
   const [t, ...ps] = INFO[key]; d.querySelector('h2').replaceChildren(...(Array.isArray(t) ? [icon(t[0]), t[1]] : [t])); d.querySelector('.sheet-body').replaceChildren(...ps.map(x => typeof x === 'function' ? x() : h('p', {}, x)));
-  if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  clearTimeout(d.t); if (d.end) d.removeEventListener('transitionend', d.end); d.end = null; d.classList.remove('out');
+  if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); d.getBoundingClientRect(); } // start from below the screen
+  d.classList.add('in');
+}
+function shut(d) {
+  if (!d.open || d.classList.contains('out')) return;
+  const done = () => { clearTimeout(d.t); if (d.end) d.removeEventListener('transitionend', d.end); d.end = null; d.classList.remove('out'); if (d.close) d.close(); else d.removeAttribute('open'); };
+  d.classList.remove('in'); d.classList.add('out'); if (calm()) return done();
+  d.end = e => { if (e.target === d && e.propertyName === 'transform') done(); }; d.addEventListener('transitionend', d.end); d.t = setTimeout(done, 450);
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-info]'); if (b) { e.preventDefault(); e.stopPropagation(); sheet(b.dataset.info); } }, true);
 
@@ -61,7 +86,7 @@ class Stage {
   }
   own(c) {
     if (this.owner && this.owner !== c && this.owner.leave) this.owner.leave();
-    if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story', 'game'); } // no buttons left over from the last owner
+    if (this.owner !== c) { const p = $('#panel'); p.replaceChildren(); p.dataset.card = ''; p.dataset.tone = ''; p.classList.remove('story', 'game'); this.board.fresh = true; } // no buttons left over from the last owner; the next position appears without motion
     this.owner = c; this.el.hidden = !c; if (!c) return; this.tools([]); this.loop(null); this.walk(null);
   }
   ask(t) { $('#ask').textContent = t; }
@@ -77,12 +102,15 @@ class Stage {
     w.setAttribute('aria-label', `${res.length} of ${n} done`);
   }
   bar(i, n) { // plain progress for long lessons
-    const w = $('#walk'); w.hidden = false; w.replaceChildren(h('span', { class: 'bar', style: `--p:${Math.round(100 * i / n)}%` })); w.setAttribute('aria-label', `${i} of ${n}`);
+    const w = $('#walk'); w.hidden = false; let b = w.querySelector(':scope > .bar'); if (!b || w.children.length !== 1) w.replaceChildren(b = h('span', { class: 'bar' }));
+    b.style.setProperty('--p', `${Math.round(100 * i / n)}%`); w.setAttribute('aria-label', `${i} of ${n}`);
   }
   panel({ tone = '', title = '', text = [], rows = null, buttons = [], small = '' } = {}) {
-    const p = $('#panel'); p.classList.remove('story', 'game'); p.dataset.tone = tone; p.dataset.card = title || rows || [].concat(text).some(Boolean) ? 1 : '';
+    const p = $('#panel'), was = p.dataset.card ? p.dataset.tone : null;
+    p.classList.remove('story', 'game'); p.dataset.tone = tone; p.dataset.card = title || rows || [].concat(text).some(Boolean) ? 1 : '';
     p.replaceChildren(...[title && h('h2', {}, title), ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)), rows && h('ol', { class: 'rows' }, rows.map(r => h('li', { class: r.flag ? 'flag' : '' }, h('b', {}, r.k), h('span', {}, r.t)))), small && h('p', { class: 'small' }, small),
       buttons.length && h('div', { class: 'acts' }, buttons.map(actBtn))].filter(Boolean));
+    if (p.dataset.card && was !== tone) rise(p); // a card arrives, or its verdict changes; the same card updating stays still
     if (p.dataset.card && title) { const q = p.getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight; if (innerWidth < 860 && q.bottom > innerHeight - nav) scrollBy({ top: q.bottom - innerHeight + nav + 10, behavior: calm() ? 'auto' : 'smooth' }); } else if (innerWidth < 860 && scrollY) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
   }
 }
