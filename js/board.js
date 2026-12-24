@@ -1,11 +1,12 @@
 // The board on screen: tap or drag to move, arrows, highlights, keyboard access.
 // Motion: a move slides the piece (longer moves take a little longer), a captured piece fades under the one taking it,
 // and a position that isn't one or two moves away cross-fades instead of sending pieces across the board.
-// Feel: every move knocks as it lands (captures clack, checks ring), the piece settles with a small bump,
-// a capture throws shards, and a king in check glows.
+// Feel: every move knocks as it lands (captures clack, checks ring, forks and pins have their own note), your own moves
+// buzz by what they did (motif.js), the piece settles with a small bump, a capture throws shards, and a king in check glows.
 import { Board, mFrom, mTo, mCap, mPro, NAMES, sqName } from './core.js';
 import { calm, EASE, fadeIn, fadeOut, leaving } from './motion.js';
 import { sfx, haptic, tactile } from './feel.js';
+import { motif } from './motif.js';
 import { icon } from './icons.js';
 const L = ['', 'p', 'n', 'b', 'r', 'q', 'k'];
 const cls = p => (p & 8 ? 'b' : 'w') + L[p & 7];
@@ -109,9 +110,11 @@ export class BoardView {
     if (!moves.length && !gone.length && !back) return;
     const kingMove = moves.find(m => (m.was & 7) === 6), main = kingMove || moves[0], at = this.lands();
     const castle = moves.length === 2 && kingMove && moves.some(m => (m.was & 7) === 4), promo = moves.some(m => m.was !== m.p), cap = gone.length > 0;
-    const self = main ? (main.p & 8) === (this.flip ? 8 : 0) : true, check = b.inCheck(), mate = check && !b.legal().length;
-    sfx(castle ? 'castle' : promo ? 'promote' : cap ? 'capture' : 'move', { delay: at, self }); if (check) sfx(mate ? 'mate' : 'check', { delay: at });
-    if (self && !back) haptic(cap ? 'capture' : check ? 'check' : 'move', at * 1000);
+    const self = main ? (main.p & 8) === (this.flip ? 8 : 0) : true, plain = castle ? 'castle' : promo ? 'promote' : cap ? 'capture' : 'move';
+    const kind = back || !main ? plain : motif(b, moves.map(m => m.to), plain), check = b.inCheck(); // stepping back undoes a move, so it did nothing new
+    sfx(plain, { delay: at, self }); if (check) sfx(kind === 'mate' ? 'mate' : 'check', { delay: at });
+    if (kind === 'fork' || kind === 'pin') sfx(kind, { delay: at + .02 });
+    if (self && !back) haptic(kind, at * 1000);
     if (cap && main) { const g = gone[0]; this.burst(main.to === g.sq || !g.sq ? main.to : g.sq, g.p & 8 ? 'dark' : 'light', at); }
   }
   lands() { return Math.max(0, this.landAt - performance.now()) / 1000; } // seconds until the last piece lands
@@ -132,8 +135,6 @@ export class BoardView {
         { duration: 520 + Math.random() * 260, delay: delay * 1000, easing: 'cubic-bezier(.15,.7,.25,1)', fill: 'both' }).onfinish = () => d.remove();
     }
   }
-  // The whole board shakes its head: a wrong move.
-  shake(delay = 0) { if (calm() || this.still) return; this.root.animate([{ translate: '0' }, { translate: '-8px 0' }, { translate: '7px 0' }, { translate: '-5px 0' }, { translate: '3px 0' }, { translate: '0' }], { duration: 380, delay: delay * 1000, easing: 'ease-out' }); }
   // A pill over the top of the board for a moment: "3 in a row".
   toast(text, ic, delay = 0) {
     if (this.still) return; this.fx.querySelector('.toast')?.remove(); const t = el('div', 'toast'); if (ic) t.append(icon(ic)); t.append(text); this.fx.append(t);

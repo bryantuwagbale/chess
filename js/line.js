@@ -2,6 +2,7 @@
 // and the material count. Every sentence is built from facts read off the board.
 import { Board, P, N, K, VAL, NAMES, CASTLE, EP, mFrom, mTo, mCap, mPro, mFlag, sqName } from './core.js';
 import { gains, threats, planOf, list } from './coach.js';
+import { targets } from './motif.js';
 
 const PTS = [0, 1, 3, 3, 5, 9, 0], NUM = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
 
@@ -52,15 +53,6 @@ export function facts(b) {
 }
 
 // Pieces of the other side that the piece on s attacks and that matter: the king, anything worth more, anything unguarded.
-function targets(b, s) {
-  const p = b.b[s], me = p & 8, out = [];
-  for (let q = 0; q < 120; q++) {
-    if (q & 0x88) { q += 7; continue; }
-    const x = b.b[q]; if (!x || (x & 8) === me || !b.hits(s, q)) continue;
-    const t = x & 7; if (t === K || VAL[t] > VAL[p & 7] + 50 || (t > P && !b.attackers(q, x & 8).length)) out.push(q);
-  }
-  return out;
-}
 
 // One move in words. b is the board before the move. x: material at the start, after this move, at the end.
 function narrate(b, m, hero, prev, x) {

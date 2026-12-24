@@ -1,7 +1,9 @@
 // Feel: sound, touch feedback and celebrations, the parts that make the board feel like a real thing in your hand.
 // Sounds are made here with Web Audio (nothing to download). They mix with your music and follow the silent switch.
-// Touch feedback: Android vibrates on cue. On iPhone, Safari plays its system tap only when a finger lands on a
-// switch control, so tappable things carry an invisible one (tactile()). That means taps buzz on iPhone, drags don't.
+// Touch feedback: each kind of move has its own feel (PAT). Android vibrates the pattern. On iPhone, Safari plays its
+// system tap only when a finger lands on a switch control, so tappable things carry an invisible one (tactile()):
+// taps buzz, drags don't. The rest of a pattern is tried as extra taps in the moment after a real tap, which only
+// some iOS versions allow.
 import { store } from './store.js';
 import { calm, EASE } from './motion.js';
 
@@ -36,11 +38,12 @@ function knock(t, { f = 1800, q = 4, body = 170, gain = .5, d = .07 } = {}) {
   env(g2, t, gain * .8, .002, d); o.connect(g2).connect(bus); o.start(t); o.stop(t + d + .03);
 }
 // A soft mallet note: harmonic partials with a touch of shimmer.
-function bell(t, f, { gain = .15, d = .8, type = 'sine' } = {}) {
+function bell(t, f, { gain = .15, d = .8, type = 'sine', out = bus } = {}) {
   for (const [r, a, k] of [[1, 1, 1], [2, .26, .5], [3.01, .09, .32], [4.2, .04, .2]]) {
-    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f * r; env(g, t, gain * a, .005, d * k); o.connect(g).connect(bus); o.start(t); o.stop(t + d * k + .06);
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f * r; env(g, t, gain * a, .005, d * k); o.connect(g).connect(out); o.start(t); o.stop(t + d * k + .06);
   }
 }
+const pan = x => { if (!ac.createStereoPanner) return bus; const p = ac.createStereoPanner(); p.pan.value = x; p.connect(bus); return p; };
 function tone(t, f0, f1, { gain = .3, d = .2, type = 'triangle', cut = 1100 } = {}) {
   const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
   lp.type = 'lowpass'; lp.frequency.value = cut; env(g, t, gain, .006, d); o.connect(lp).connect(g).connect(bus); o.start(t); o.stop(t + d + .05);
@@ -59,6 +62,8 @@ const SFX = {
   promote: t => { knock(t, {}); bell(t + .05, N.G5, { gain: .1, d: .5 }); bell(t + .13, N.D6, { gain: .1, d: .7 }); },
   check: t => bell(t + .01, N.E6, { gain: .07, d: .35 }),
   mate: t => [N.C5, N.G5, N.C6].forEach(f => bell(t + .02, f, { gain: .07, d: 1.4 })),
+  fork: t => { bell(t + .02, N.B5, { gain: .08, d: .45, out: pan(-.75) }); bell(t + .07, N.E6, { gain: .08, d: .45, out: pan(.75) }); }, // one piece, two targets: a note to each side
+  pin: t => { tone(t + .02, N.C4, N.C4, { gain: .13, d: .34, type: 'sine', cut: 1800 }); tone(t + .02, N.G4, N.G4, { gain: .07, d: .34, type: 'sine', cut: 1800 }); }, // held in place: a low, steady fifth
   lift: t => knock(t, { f: 3600, q: 2, body: 0, gain: .1, d: .025 }),
   swap: t => swish(t),
   // the right-answer chime climbs a step with every answer in a row
@@ -82,8 +87,34 @@ export function sfx(name, o = {}) {
 const heard = {};
 
 // ---- touch
-const PAT = { tick: 8, move: 14, capture: [16, 40, 22], check: [12, 50, 12], good: [12, 60, 20], bad: [30, 50, 30, 50, 30], warn: [20, 70, 20], party: [14, 50, 14, 50, 40] };
-export function haptic(k, delay = 0) { if (!VIB || !on('haptics')) return; const go = () => { try { navigator.vibrate(PAT[k] ?? 10); } catch { } }; delay ? setTimeout(go, delay) : go(); }
+// Buzz, pause, buzz... in ms. One light tap for a quiet move, a firm thump for a capture, two knocks for check,
+// one long hold for a pin, three quick taps for a fork, and a roll that ends in a long buzz for mate.
+export const PAT = {
+  tick: [8], move: [12], capture: [32], castle: [12, 100, 12], promote: [12, 45, 12, 45, 45], check: [20, 70, 20], pin: [90],
+  fork: [14, 45, 14, 45, 14], mate: [16, 45, 16, 45, 16, 45, 160], bad: [45, 110, 45], warn: [50, 80, 15], party: [10, 35, 10, 35, 10, 35, 10, 35, 90]
+};
+// A pattern as iPhone taps (ms from its start): one per short buzz, a quick run of them through a long one.
+export const taps = p => { const out = []; let t = 0; p.forEach((ms, i) => { if (!(i % 2)) for (let x = 0; x < Math.max(ms, 1); x += 26) out.push(t + x); t += ms; }); return out; };
+let timers = [], busyTill = 0, lastTap = -1e9;
+// Safari only lets a page tap back shortly after a real tap, so remember when the last one was.
+if (IOS_TAP) for (const t of ['touchend', 'pointerup', 'click']) addEventListener(t, e => { if (e.isTrusted) lastTap = performance.now(); }, { capture: true, passive: true });
+const spare = IOS_TAP ? (() => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.style.display = 'none'; l.append(i); return l; })() : null; // never in the page, so its clicks reach nothing
+// Play a feel, optionally a moment from now (ms) so it lands with the piece. A newer feel replaces one that hasn't played yet.
+export function haptic(k, delay = 0) {
+  if (!canBuzz || !on('haptics')) return; const p = PAT[k] || PAT.move, now = performance.now();
+  timers.forEach(clearTimeout); timers = []; busyTill = now + delay + p.reduce((a, b) => a + b, 0);
+  if (window.__buzz) window.__buzz.push(k); // tests listen here
+  if (VIB) { const go = () => { try { navigator.vibrate(p); } catch { } }; if (delay) timers.push(setTimeout(go, delay)); else go(); return; }
+  if (k === 'move' || k === 'tick') return; // the finger's own tap was the feel
+  for (const t of taps(p)) { if (now + delay + t > lastTap + 850) break; timers.push(setTimeout(() => { spare.click(); window.__ticks?.push(Math.round(performance.now())); }, delay + t)); }
+}
+export const buzzing = () => performance.now() < busyTill;
+// The sound and feel of one kind of move, as the board plays it: the knock, then a layer for what the move did.
+export function preview(k) {
+  sfx(['capture', 'castle', 'promote'].includes(k) ? k : 'move', { self: true });
+  if (k === 'check' || k === 'mate' || k === 'fork' || k === 'pin') sfx(k, { delay: .02 });
+  haptic(k);
+}
 // iPhone: give el an invisible switch under the finger, so tapping it plays the system tap. The host still gets its click.
 export function tactile(el) {
   if (!IOS_TAP || !el || el.querySelector(':scope > .hx')) return el;
@@ -132,7 +163,7 @@ export function confetti(power = 1) {
 // A big moment: sound, touch and confetti together.
 export function celebrate(kind) {
   const big = kind === 'perfect' || kind === 'win' || kind === 'best';
-  sfx(kind === 'best' ? 'perfect' : kind); haptic('party'); confetti(big ? 1.6 : 1);
+  sfx(kind === 'best' ? 'perfect' : kind); if (!buzzing()) haptic('party'); confetti(big ? 1.6 : 1); // a mate's own feel plays out first
 }
 // A number that floats up from an element and fades: +12 over the question it belongs to.
 export function floatUp(anchor, text, tone = 'good') {

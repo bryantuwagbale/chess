@@ -100,12 +100,12 @@ export class Rep {
     const lv0 = store.S.lv[r.t], at = stage.board.lands() + .04, to = mTo(m);
     if (verdict) {
       const clean = verdict === 1 && !this.hints && !this.wrong; this.score(clean ? 1 : Math.min(verdict, .5)); streak = clean ? streak + 1 : 0; this.react(r.t, lv0);
-      sfx(clean ? 'good' : 'ok', { delay: at, streak: streak - 1 }); haptic('good', at * 1000); stage.board.ring(to, 'good', at); if (clean) stage.board.burst(to, 'spark', at);
+      sfx(clean ? 'good' : 'ok', { delay: at, streak: streak - 1 }); stage.board.ring(to, 'good', at); // the move's own feel (fork, pin...) is the reward if (clean) stage.board.burst(to, 'spark', at);
       if (streak >= 2) stage.board.toast(`${streak} in a row`, 'local_fire_department', at + .2);
       return this.good(verdict, before, u, job, ctx);
     }
     this.wrong++; this.score(0); streak = 0; this.react(r.t, lv0);
-    sfx('bad', { delay: at }); haptic('bad', at * 1000); stage.board.shake(at); stage.board.ring(to, 'bad', at);
+    sfx('bad', { delay: at }); haptic('bad', at * 1000); stage.board.ring(to, 'bad', at); // a wrong answer feels wrong, whatever the move did
     return this.missed(before, u, said, ctx);
   }
   again(f, ctx) {
