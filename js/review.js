@@ -61,6 +61,12 @@ export const review = {
     const el = $('#cclist'); if (!el) return; this.status(); const st = sync.st, G = sync.games(), u = store.S.prefs.user, msg = t => el.replaceChildren(h('p', { class: 'small' }, t));
     if (!u) return msg('Type your Chess.com username to load your games.');
     if (!G.length) return msg(st.list === 'nouser' ? `No Chess.com player is called "${u}". Check the spelling.` : st.list === 'offline' ? 'Chess.com did not answer. Check your connection, or paste a game below.' : st.list === 'ok' ? 'No games in the last two months.' : 'Loading your games.');
+    // Same games as on screen: change only the small text, so a row never swaps out under a finger.
+    const box = el.querySelector('.games');
+    if (box && box.children.length === G.length && G.every((e, i) => box.children[i].dataset.id === e.id)) {
+      G.forEach((e, i) => { const sm = box.children[i].querySelector('small'), next = h('small', {}, ...this.small(e)); if (sm && sm.textContent !== next.textContent) sm.replaceWith(next); });
+      return;
+    }
     el.replaceChildren(h('div', { class: 'games' }, G.map(e => this.row(e))));
   },
   status() {
@@ -71,10 +77,12 @@ export const review = {
     if (left && (st.cur || this.want)) return s.replaceChildren(p(`Reviewing ${count(left, 'game')}, ${mins(sync.eta())} left.${note}`), h('span', { class: 'bar', style: `--p:${Math.round(100 * (G.length - left + st.p) / G.length)}%` }));
     s.replaceChildren(p(left ? `${count(left, 'game')} waiting for review.${note}` : `All ${count(G.length, 'game')} reviewed.${note}`));
   },
+  small(e) {
+    const rec = e.rid ? store.doc('reviews', e.rid) : null;
+    return rec && rec.fv ? verdict(rec) : sync.st.cur === e.id ? [`Reviewing, ${Math.round(sync.st.p * 100)}%`] : this.want === e.id ? ['Next up'] : [`${cap(e.tc || 'game')}, ${day(e.end)}`];
+  },
   row(e) {
-    const rec = e.rid ? store.doc('reviews', e.rid) : null, live = sync.st.cur === e.id;
-    const small = rec && rec.fv ? verdict(rec) : live ? [`Reviewing, ${Math.round(sync.st.p * 100)}%`] : this.want === e.id ? ['Next up'] : [`${cap(e.tc || 'game')}, ${day(e.end)}`];
-    return h('button', { type: 'button', class: 'row', 'data-res': e.kind, 'data-id': e.id, onclick: () => this.openGame(e) }, icon(RES_ICON[e.kind], 'lead'), h('span', {}, `${RES[e.kind]} against ${e.vs}${e.vr ? ` (${e.vr})` : ''}`), h('small', {}, ...small));
+    return h('button', { type: 'button', class: 'row', 'data-res': e.kind, 'data-id': e.id, onclick: () => this.openGame(e) }, icon(RES_ICON[e.kind], 'lead'), h('span', {}, `${RES[e.kind]} against ${e.vs}${e.vr ? ` (${e.vr})` : ''}`), h('small', {}, ...this.small(e)));
   },
   // While a game is being read, only its row and the status line change.
   step() {
