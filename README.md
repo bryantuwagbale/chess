@@ -18,9 +18,13 @@ Each move you play sounds and feels like what it did: a quiet move, a capture, c
 
 ## Run it locally
 
-There's no build step. Serve the folder, then open http://localhost:8000:
+Serve the folder, then open http://localhost:8000:
 
     python3 -m http.server 8000
+
+## Working on it
+
+The repo root is the app that GitHub Pages serves. How to build, test and ship is in [CLAUDE.md](CLAUDE.md). In short: `python3 tools/build.py` stamps the version, `python3 tests/run.py` runs every test at iPhone size, and pushing to `main` ships.
 
 ## Credits
 

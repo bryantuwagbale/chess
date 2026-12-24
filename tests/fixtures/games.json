@@ -1,0 +1,76 @@
+{
+ "games": [
+  {
+   "url": "https://www.chess.com/game/live/1000",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.04\"]\n[Round \"-\"]\n[White \"testplayer\"]\n[Black \"opp0\"]\n[Result \"1-0\"]\n[WhiteElo \"470\"]\n[BlackElo \"480\"]\n[TimeControl \"600\"]\n[Termination \"testplayer won by resignation\"]\n[Link \"https://www.chess.com/game/live/1000\"]\n\n1. d4 {[%clk 0:09:37]} 1... Nf6 {[%clk 0:09:37]} 2. c4 {[%clk 0:09:19]} 2... g6 {[%clk 0:09:15]} 3. Nf3 {[%clk 0:08:56]} 3... Bg7 {[%clk 0:09:07]} 4. Nc3 {[%clk 0:08:40]} 4... d6 {[%clk 0:08:49]} 5. e4 {[%clk 0:08:20]} 5... O-O {[%clk 0:08:30]} 6. Be2 {[%clk 0:08:17]} 6... Nbd7 {[%clk 0:08:27]} 7. Be3 {[%clk 0:07:57]} 7... Ng4 {[%clk 0:08:18]} 8. Rc1 {[%clk 0:07:45]} 8... Nxe3 {[%clk 0:08:02]} 9. Qd2 {[%clk 0:07:28]} 9... Ng4 {[%clk 0:07:59]} 10. Qf4 {[%clk 0:07:15]} 10... Nb6 {[%clk 0:07:40]} 11. b4 {[%clk 0:07:01]} 11... Be6 {[%clk 0:07:33]} 12. h4 {[%clk 0:06:44]} 12... Bxd4 {[%clk 0:07:13]} 13. Nxd4 {[%clk 0:06:37]} 13... Nf6 {[%clk 0:07:08]} 14. a3 {[%clk 0:06:13]} 14... Bf5 {[%clk 0:06:54]} 15. exf5 {[%clk 0:05:52]} 15... d5 {[%clk 0:06:45]} 16. cxd5 {[%clk 0:05:49]} 16... a5 {[%clk 0:06:20]} 17. fxg6 {[%clk 0:05:35]} 17... fxg6 {[%clk 0:06:07]} 18. O-O {[%clk 0:05:24]} 18... Nfxd5 {[%clk 0:05:52]} 19. Qe5 {[%clk 0:05:04]} 19... g5 {[%clk 0:05:39]} 1-0\n",
+   "time_class": "rapid",
+   "rules": "chess",
+   "rated": true,
+   "end_time": 1796342742,
+   "white": {
+    "username": "testplayer",
+    "rating": 470,
+    "result": "win"
+   },
+   "black": {
+    "username": "opp0",
+    "rating": 480,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1001",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.04\"]\n[Round \"-\"]\n[White \"opp1\"]\n[Black \"testplayer\"]\n[Result \"0-1\"]\n[WhiteElo \"478\"]\n[BlackElo \"473\"]\n[TimeControl \"600\"]\n[Termination \"testplayer won by checkmate\"]\n[Link \"https://www.chess.com/game/live/1001\"]\n\n1. d4 {[%clk 0:09:41]} 1... d5 {[%clk 0:09:39]} 2. Bf4 {[%clk 0:09:38]} 2... Bf5 {[%clk 0:09:25]} 3. e3 {[%clk 0:09:19]} 3... e6 {[%clk 0:09:15]} 4. Bd3 {[%clk 0:08:55]} 4... Bxd3 {[%clk 0:09:06]} 5. cxd3 {[%clk 0:08:33]} 5... Bb4+ {[%clk 0:09:00]} 6. Kf1 {[%clk 0:08:14]} 6... Nh6 {[%clk 0:08:45]} 7. Bg3 {[%clk 0:07:53]} 7... Ng8 {[%clk 0:08:23]} 8. e4 {[%clk 0:07:30]} 8... Bf8 {[%clk 0:08:07]} 9. Ne2 {[%clk 0:07:24]} 9... h5 {[%clk 0:07:44]} 10. Qa4+ {[%clk 0:07:13]} 10... c6 {[%clk 0:07:42]} 11. e5 {[%clk 0:06:51]} 11... Na6 {[%clk 0:07:26]} 12. Qxc6+ {[%clk 0:06:42]} 12... bxc6 {[%clk 0:07:02]} 13. Nd2 {[%clk 0:06:20]} 13... Rb8 {[%clk 0:06:51]} 14. Rb1 {[%clk 0:06:01]} 14... h4 {[%clk 0:06:35]} 15. Bf4 {[%clk 0:05:53]} 15... Ne7 {[%clk 0:06:13]} 16. Re1 {[%clk 0:05:51]} 16... f6 {[%clk 0:05:53]} 17. Ng3 {[%clk 0:05:45]} 17... f5 {[%clk 0:05:34]} 18. b3 {[%clk 0:05:24]} 18... g5 {[%clk 0:05:12]} 19. Bxg5 {[%clk 0:05:20]} 19... hxg3 {[%clk 0:05:09]} 20. f3 {[%clk 0:05:11]} 20... Qc7 {[%clk 0:04:55]} 21. h3 {[%clk 0:04:59]} 21... Bh6 {[%clk 0:04:51]} 22. Bf6 {[%clk 0:04:45]} 22... Rf8 {[%clk 0:04:43]} 23. Ne4 {[%clk 0:04:25]} 23... fxe4 {[%clk 0:04:18]} 24. dxe4 {[%clk 0:04:05]} 24... Bf4 {[%clk 0:03:53]} 25. exd5 {[%clk 0:03:51]} 25... exd5 {[%clk 0:03:43]} 26. h4 {[%clk 0:03:43]} 26... Nf5 {[%clk 0:03:41]} 27. Re3 {[%clk 0:03:35]} 27... Rxf6 {[%clk 0:03:32]} 28. Re1 {[%clk 0:03:23]} 28... Rh6 {[%clk 0:03:22]} 29. Kg1 {[%clk 0:03:05]} 29... Nc5 {[%clk 0:02:58]} 30. dxc5 {[%clk 0:02:42]} 30... a5 {[%clk 0:02:41]} 31. b4 {[%clk 0:02:25]} 31... axb4 {[%clk 0:02:23]} 32. e6 {[%clk 0:02:23]} 32... Be3+ {[%clk 0:02:12]} 33. Rxe3 {[%clk 0:02:08]} 33... Qd8 {[%clk 0:02:03]} 34. Rb3 {[%clk 0:01:47]} 34... Kf8 {[%clk 0:01:38]} 35. Rd3 {[%clk 0:01:41]} 35... Qe8 {[%clk 0:01:27]} 36. Rd1 {[%clk 0:01:38]} 36... Qe7 {[%clk 0:01:06]} 37. Rc1 {[%clk 0:01:18]} 37... Rxh4 {[%clk 0:00:57]} 38. Rxh4 {[%clk 0:01:09]} 38... Qxh4 {[%clk 0:00:35]} 39. Re1 {[%clk 0:00:47]} 39... Qh2+ {[%clk 0:00:32]} 40. Kf1 {[%clk 0:00:33]} 40... Ne7 {[%clk 0:00:11]} 41. a4 {[%clk 0:00:08]} 41... bxa3 {[%clk 0:00:01]} 42. Rd1 {[%clk 0:00:03]} 42... Qh1+ {[%clk 0:00:01]} 43. Ke2 {[%clk 0:00:01]} 43... Qxg2+ {[%clk 0:00:01]} 44. Ke3 {[%clk 0:00:01]} 44... Rb3+ {[%clk 0:00:01]} 45. Rd3 {[%clk 0:00:01]} 45... Qf2+ {[%clk 0:00:01]} 46. Kf4 {[%clk 0:00:01]} 46... Rxd3 {[%clk 0:00:01]} 47. Kg4 {[%clk 0:00:01]} 47... Qxf3+ {[%clk 0:00:01]} 48. Kh3 {[%clk 0:00:01]} 48... g2+ {[%clk 0:00:01]} 49. Kh2 {[%clk 0:00:01]} 49... g1=B+ {[%clk 0:00:01]} 50. Kxg1 {[%clk 0:00:01]} 50... Rd1+ {[%clk 0:00:01]} 51. Kh2 {[%clk 0:00:01]} 51... Rd2+ {[%clk 0:00:01]} 52. Kg1 {[%clk 0:00:01]} 52... Qd1# {[%clk 0:00:01]} 0-1\n",
+   "time_class": "rapid",
+   "rules": "chess",
+   "rated": true,
+   "end_time": 1796346936,
+   "white": {
+    "username": "opp1",
+    "rating": 478,
+    "result": "checkmated"
+   },
+   "black": {
+    "username": "testplayer",
+    "rating": 473,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1002",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.04\"]\n[Round \"-\"]\n[White \"testplayer\"]\n[Black \"opp2\"]\n[Result \"0-1\"]\n[WhiteElo \"476\"]\n[BlackElo \"476\"]\n[TimeControl \"600\"]\n[Termination \"opp2 won on time\"]\n[Link \"https://www.chess.com/game/live/1002\"]\n\n1. e4 {[%clk 0:09:46]} 1... d6 {[%clk 0:09:51]} 2. d4 {[%clk 0:09:24]} 2... Nf6 {[%clk 0:09:27]} 3. Bd3 {[%clk 0:09:13]} 3... g6 {[%clk 0:09:10]} 4. Nf3 {[%clk 0:09:00]} 4... Bg7 {[%clk 0:09:02]} 5. Be3 {[%clk 0:08:50]} 5... Nc6 {[%clk 0:09:00]} 6. d5 {[%clk 0:08:26]} 6... Na5 {[%clk 0:08:48]} 7. Nbd2 {[%clk 0:08:07]} 7... Rf8 {[%clk 0:08:42]} 8. Bf4 {[%clk 0:07:46]} 8... Qd7 {[%clk 0:08:33]} 9. Be3 {[%clk 0:07:38]} 9... Kd8 {[%clk 0:08:24]} 10. Qe2 {[%clk 0:07:33]} 10... Ng4 {[%clk 0:08:14]} 11. Bg5 {[%clk 0:07:24]} 11... f6 {[%clk 0:08:00]} 12. Be3 {[%clk 0:07:08]} 12... b6 {[%clk 0:07:51]} 13. Rc1 {[%clk 0:06:58]} 13... Nc4 {[%clk 0:07:28]} 14. Rf1 {[%clk 0:06:48]} 14... Nxd2 {[%clk 0:07:09]} 15. Qxd2 {[%clk 0:06:43]} 15... Nh6 {[%clk 0:06:50]} 16. Bxh6 {[%clk 0:06:26]} 16... Rg8 {[%clk 0:06:37]} 17. Qb4 {[%clk 0:06:23]} 17... Bxh6 {[%clk 0:06:19]} 18. Rb1 {[%clk 0:06:15]} 18... Qg4 {[%clk 0:06:16]} 19. a4 {[%clk 0:06:08]} 19... Bd7 {[%clk 0:06:10]} 20. Qa3 {[%clk 0:05:43]} 20... Qxg2 {[%clk 0:05:49]} 21. Nd4 {[%clk 0:05:25]} 21... Qxf1+ {[%clk 0:05:26]} 22. Bxf1 {[%clk 0:05:09]} 22... Rb8 {[%clk 0:05:23]} 23. Qb3 {[%clk 0:04:56]} 23... e6 {[%clk 0:05:06]} 24. Nxe6+ {[%clk 0:04:53]} 24... Bxe6 {[%clk 0:04:42]} 25. dxe6 {[%clk 0:04:49]} 25... Be3 {[%clk 0:04:25]} 26. fxe3 {[%clk 0:04:32]} 26... Kc8 {[%clk 0:04:05]} 27. a5 {[%clk 0:04:24]} 27... h5 {[%clk 0:03:53]} 28. axb6 {[%clk 0:04:17]} 28... cxb6 {[%clk 0:03:39]} 29. e7 {[%clk 0:04:07]} 29... Rd8 {[%clk 0:03:24]} 30. exd8=Q+ {[%clk 0:03:49]} 30... Kxd8 {[%clk 0:03:15]} 31. e5 {[%clk 0:03:32]} 31... fxe5 {[%clk 0:02:58]} 32. Bh3 {[%clk 0:03:29]} 32... Rb7 {[%clk 0:02:33]} 0-1\n",
+   "time_class": "rapid",
+   "rules": "chess",
+   "rated": true,
+   "end_time": 1796350176,
+   "white": {
+    "username": "testplayer",
+    "rating": 476,
+    "result": "timeout"
+   },
+   "black": {
+    "username": "opp2",
+    "rating": 476,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/1003",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.12.04\"]\n[Round \"-\"]\n[White \"opp3\"]\n[Black \"testplayer\"]\n[Result \"0-1\"]\n[WhiteElo \"474\"]\n[BlackElo \"479\"]\n[TimeControl \"600\"]\n[Termination \"testplayer won by resignation\"]\n[Link \"https://www.chess.com/game/live/1003\"]\n\n1. d4 {[%clk 0:09:46]} 1... d5 {[%clk 0:09:53]} 2. Nf3 {[%clk 0:09:35]} 2... e6 {[%clk 0:09:38]} 3. Bg5 {[%clk 0:09:21]} 3... Nf6 {[%clk 0:09:13]} 4. e3 {[%clk 0:09:02]} 4... Nc6 {[%clk 0:08:52]} 5. Ne5 {[%clk 0:08:59]} 5... h6 {[%clk 0:08:40]} 6. Nxc6 {[%clk 0:08:41]} 6... bxc6 {[%clk 0:08:17]} 7. Bh4 {[%clk 0:08:36]} 7... e5 {[%clk 0:07:52]} 8. Qf3 {[%clk 0:08:17]} 8... e4 {[%clk 0:07:40]} 9. Bxf6 {[%clk 0:08:02]} 9... Rb8 {[%clk 0:07:21]} 10. Bxd8 {[%clk 0:07:56]} 10... Bb4+ {[%clk 0:07:05]} 11. c3 {[%clk 0:07:36]} 11... exf3 {[%clk 0:06:41]} 12. cxb4 {[%clk 0:07:27]} 12... Kxd8 {[%clk 0:06:24]} 13. gxf3 {[%clk 0:07:24]} 13... Rxb4 {[%clk 0:06:18]} 14. a4 {[%clk 0:07:08]} 14... Re8 {[%clk 0:05:53]} 15. Be2 {[%clk 0:06:48]} 15... c5 {[%clk 0:05:36]} 16. Bf1 {[%clk 0:06:35]} 16... Rxb2 {[%clk 0:05:15]} 17. dxc5 {[%clk 0:06:33]} 17... Rb3 {[%clk 0:05:01]} 18. Na3 {[%clk 0:06:16]} 18... d4 {[%clk 0:04:49]} 19. Bb5 {[%clk 0:05:56]} 19... Re7 {[%clk 0:04:43]} 20. h3 {[%clk 0:05:47]} 20... g6 {[%clk 0:04:25]} 21. f4 {[%clk 0:05:27]} 21... dxe3 {[%clk 0:04:21]} 22. Rd1+ {[%clk 0:05:06]} 22... Bd7 {[%clk 0:04:03]} 23. c6 {[%clk 0:04:46]} 23... Rxa3 {[%clk 0:03:43]} 24. cxd7 {[%clk 0:04:25]} 24... c6 {[%clk 0:03:22]} 25. Bxc6 {[%clk 0:04:05]} 25... Rc3 {[%clk 0:03:04]} 26. Rd3 {[%clk 0:03:44]} 26... Rxd3 {[%clk 0:03:02]} 27. fxe3 {[%clk 0:03:42]} 27... Kc7 {[%clk 0:02:37]} 28. d8=B+ {[%clk 0:03:19]} 28... Rxd8 {[%clk 0:02:22]} 29. Bb5 {[%clk 0:02:56]} 29... Rf8 {[%clk 0:02:08]} 30. f5 {[%clk 0:02:44]} 30... Rg8 {[%clk 0:01:59]} 31. Kf2 {[%clk 0:02:23]} 31... a6 {[%clk 0:01:48]} 32. Be2 {[%clk 0:02:03]} 32... gxf5 {[%clk 0:01:30]} 33. Rc1+ {[%clk 0:01:44]} 33... Kb8 {[%clk 0:01:16]} 34. Bxa6 {[%clk 0:01:26]} 34... Ka7 {[%clk 0:00:53]} 35. Be2 {[%clk 0:01:07]} 35... Rge8 {[%clk 0:00:48]} 36. a5 {[%clk 0:00:46]} 36... Re4 {[%clk 0:00:29]} 37. Rc3 {[%clk 0:00:29]} 37... f4 {[%clk 0:00:10]} 38. Kf1 {[%clk 0:00:21]} 38... Rxe3 {[%clk 0:00:01]} 39. Rxe3 {[%clk 0:00:13]} 39... fxe3 {[%clk 0:00:01]} 40. a6 {[%clk 0:00:01]} 40... Re5 {[%clk 0:00:01]} 41. Bd3 {[%clk 0:00:01]} 41... Rg5 {[%clk 0:00:01]} 42. h4 {[%clk 0:00:01]} 42... Ra5 {[%clk 0:00:01]} 43. Ke2 {[%clk 0:00:01]} 43... Re5 {[%clk 0:00:01]} 44. Bc4 {[%clk 0:00:01]} 44... Rc5 {[%clk 0:00:01]} 45. Bd3 {[%clk 0:00:01]} 45... Re5 {[%clk 0:00:01]} 46. Kf3 {[%clk 0:00:01]} 46... h5 {[%clk 0:00:01]} 47. Kg2 {[%clk 0:00:01]} 47... e2 {[%clk 0:00:01]} 48. Bxe2 {[%clk 0:00:01]} 48... Rxe2+ {[%clk 0:00:01]} 0-1\n",
+   "time_class": "rapid",
+   "rules": "chess",
+   "rated": true,
+   "end_time": 1796354064,
+   "white": {
+    "username": "opp3",
+    "rating": 474,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "testplayer",
+    "rating": 479,
+    "result": "win"
+   }
+  }
+ ]
+}

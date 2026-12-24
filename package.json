@@ -1,0 +1,6 @@
+{
+ "private": true,
+ "type": "module",
+ "description": "Chess Trainer. The repo root is the app GitHub Pages serves; see CLAUDE.md.",
+ "scripts": { "build": "python3 tools/build.py", "test": "python3 tests/run.py" }
+}
