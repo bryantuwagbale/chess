@@ -166,10 +166,12 @@ export class Rep {
 
   // ---- the story on the stage
   tell({ pos, line, at = 1, title, tone = '', ctx, buttons, small = '', lit, done = true, edit }) {
-    const S = buildSteps(pos, line, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); if (edit) edit(S);
+    const S = buildSteps(pos, line, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); if (edit) edit(S); this.fit(S);
     this.hush(); this.story = new Story({ steps: S.steps, at: Math.min(at, S.steps.length - 1), title, tone, flip: this.hero === BLACK, buttons, small });
     this.lights(S, lit, done); this.story.show(); return S;
   }
+  // A card has room for about four lines. When a position from your own game needs more, what your move led to is left out: the button "Your game's move" shows it.
+  fit(S) { const { src, why } = this.rep; if (src && why) for (const s of S.steps) if (s.text.length > 185) s.text = s.text.replace(` ${why}`, ''); return S; }
   lights(S, lit, done) { const q = new Set([...(lit || [this.rep.t]), ...S.hot]); if (S.steps.some(s => s.me && s.chk)) q.add('force'); const a = ['safe', 'free', 'force', 'plan'].filter(k => q.has(k)); stage.loop(a, true, done ? a : []); }
   // one move, then what follows it. Shown at once with the move alone, then with the whole line once it is known.
   async follow({ pos, first, title, tone = '', ctx, lead, buttons, small = '', done = true }) {
@@ -179,7 +181,7 @@ export class Rep {
       if (!fin) return; const n = S.steps.length - 1, alt = piece ? lineTally(pos, L.ln, this.hero) : null;
       S.steps[n].bold = [S.sum.text, alt && alt.net > 0 ? `If they don't take your ${piece}, ${alt.s.replace("you've", "you've still")}.` : '', S.sum.net < 0 && first === this.rep.best ? 'Nothing saves everything here. This loses the least.' : ''].filter(Boolean).join(' ');
     };
-    const build = (L, fin) => { const S = buildSteps(pos, L.hl.length > 1 ? L.hl : L.ln, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); edit(S, L, fin); return S; };
+    const build = (L, fin) => { const S = buildSteps(pos, L.hl.length > 1 ? L.hl : L.ln, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); edit(S, L, fin); return this.fit(S); };
     const pre = this.cached(pos, first), S0 = build(pre || { ln: [first], hl: [] }, !!pre), view = ++this.view;
     const name = S => typeof title === 'function' ? title(S) : title;
     this.hush(); const st = this.story = new Story({ steps: S0.steps, at: 1, title: name(S0), tone, flip: this.hero === BLACK, buttons, small, wait: !pre });

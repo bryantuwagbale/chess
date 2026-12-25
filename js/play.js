@@ -60,7 +60,8 @@ export const play = {
   async reply() {
     const g = this.g; stage.board.allow(-1); stage.loop(null); stage.ask('They are thinking.'); stage.panel({}); await loadBook();
     const t0 = performance.now(), deep = !!ENDS[g.set]; let r; try { r = await think(g.start, g.mv, { depth: deep ? 8 : depthFor(g.lv), ms: deep ? 500 : 900 + (depthFor(g.lv) - 3) * 700, all: !deep }); } catch { if (this.live) { stage.ask('The opponent stopped responding.'); stage.panel({ text: 'Your game is saved.', buttons: [{ t: 'Try again', main: true, act: () => this.reply() }] }); } return; }
-    if (!this.live || this.g !== g) return; const u = deep ? r.lines[0].uci : botMove(this.b.clone(), r.lines, g.lv, book, Math.random, g.raid); await pause(Math.max(0, 480 - (performance.now() - t0), stage.board.lands() * 1000 + 340)); // a beat after your piece lands, so a check or capture reads before they answer if (!this.live || this.g !== g) return;
+    if (!this.live || this.g !== g) return; const u = deep ? r.lines[0].uci : botMove(this.b.clone(), r.lines, g.lv, book, Math.random, g.raid); await pause(Math.max(0, 480 - (performance.now() - t0), stage.board.lands() * 1000 + 340)); // a beat after your piece lands, so a check or capture reads before they answer
+    if (!this.live || this.g !== g) return; // you left or ended the game meanwhile
     this.b.play(u); g.mv.push(u); this.save(g); this.paint(); this.mine();
   },
   back() { const g = this.g; g.mv.splice(-2); this.save(g); this.b = this.board(g); this.paint(); this.mine(); },

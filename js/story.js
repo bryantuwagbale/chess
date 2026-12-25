@@ -8,7 +8,6 @@ import { icon } from './icons.js';
 const chev = back => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${back ? 'M14.5 5.5 8 12l6.5 6.5' : 'M9.5 5.5 16 12l-6.5 6.5'}"/></svg>`;
 export const signed = n => n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : 'Even';
 const spoken = n => n > 0 ? `Material: you are up ${n}` : n < 0 ? `Material: you are down ${-n}` : 'Material is even';
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Story {
   // o: { steps, at, title, tone, flip, buttons, small, wait }
@@ -18,7 +17,7 @@ export class Story {
     if (!this.live || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.i - 1); }
   }
-  show() { this.build(); this.go(this.o.at ?? 1, true); rise($('#panel')); this.reveal(); stage.scrub(d => this.go(this.i + d)); }
+  show() { this.build(); this.go(this.o.at ?? 1, true); rise($('#panel')); stage.bring(false); stage.scrub(d => this.go(this.i + d)); }
   // a longer line arrived: keep the step the reader is on
   extend(steps) { if (!this.live) return; this.o.steps = steps; this.o.wait = false; this.go(Math.min(this.i, steps.length - 1), true); }
   retitle(t) { if (!this.live || !t || t === this.o.title) return; this.o.title = t; this.el.title.textContent = t; }
@@ -47,7 +46,7 @@ export class Story {
     E.back.disabled = i === 0; E.fwd.disabled = i === n; E.fwd.classList.toggle('more', this.seen < n);
     E.count.textContent = i ? `Move ${i} of ${n}` : `Start, ${n} ${n === 1 ? 'move' : 'moves'} to go`;
     $('#panel .ctl').hidden = n < 1 && !this.o.wait;
-    this.trail(); if (i === n && !force) this.toEnd();
+    this.trail(); if (!force) stage.bring(i === n); // read to the end: the buttons come first
   }
   trail() {
     const S = this.o.steps, n = S.length, z = S[0].mat, gap = 26, pad = 9, H = 40, mid = H / 2, more = this.o.wait ? 1 : 0;
@@ -63,15 +62,5 @@ export class Story {
     if (!body) { body = this.el.body = document.createElementNS(NS, 'g'); ring = this.el.ring = document.createElementNS(NS, 'circle'); ring.setAttribute('class', 'tr-cur'); ring.setAttribute('r', '6'); ring.style.transition = 'none'; t.append(body, ring); }
     t.setAttribute('viewBox', `0 0 ${W} ${H}`); body.innerHTML = g; ring.style.transform = `translate(${cx}px,${cy}px)`;
     if (ring.style.transition) { ring.getBoundingClientRect(); ring.style.transition = ''; } // the first position is set, not slid to
-  }
-  // at the last move on a short phone screen, bring the next-position button above the tab bar
-  toEnd() {
-    if (innerWidth >= 860) return; const b = $('#panel .acts'), nav = document.querySelector('nav').offsetHeight; if (!b) return;
-    const over = b.getBoundingClientRect().bottom - (innerHeight - nav) + 8; if (over > 0) scrollBy({ top: over, behavior: calm() ? 'auto' : 'smooth' });
-  }
-  // on phones, bring the panel up without pushing the move text off the top
-  reveal() {
-    if (innerWidth >= 860) return; const p = $('#panel').getBoundingClientRect(), a = $('#ask').getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight;
-    const over = p.bottom - (innerHeight - nav) + 10; if (over > 0) scrollBy({ top: Math.min(over, a.top - 4), behavior: calm() ? 'auto' : 'smooth' });
   }
 }

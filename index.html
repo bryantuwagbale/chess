@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="81661125dd">
+<meta name="app-version" content="45549670b0">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -84,7 +84,7 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .row .tt{display:grid;gap:1px;justify-items:start}
 .row .tt small{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* Player names: the accent color and a heavier weight wherever they appear in a sentence or a row */
-.who{color:var(--go);font-weight:750;unicode-bidi:isolate;overflow-wrap:break-word}
+.who{color:var(--go);font-weight:750;unicode-bidi:isolate;overflow-wrap:anywhere}
 .rt{color:var(--soft);font-weight:500}
 #tools{display:flex;align-items:center;gap:4px;margin-left:auto}
 .tag{font-size:14px;color:var(--soft);font-weight:550}
@@ -283,7 +283,7 @@ button.info .ic{width:24px;height:24px}
 #loop li.done::before{display:none}
 #sheet h2{display:flex;align-items:center;gap:10px}
 #sheet h2 .ic{width:30px;height:30px;fill:var(--go)}
-#sheet .qlist{display:grid;gap:14px;margin:16px 0}
+#sheet .qlist{display:grid;gap:14px;margin:16px 0;padding:0}
 #sheet .qlist li{display:grid;grid-template-columns:24px 62px 1fr;align-items:center;gap:10px;color:var(--csoft);line-height:1.35}
 #sheet .qlist .ic{width:24px;height:24px;fill:var(--go)}
 #sheet .qlist b{color:var(--cink)}
@@ -343,7 +343,7 @@ svg.eval:focus-visible{outline:3px solid var(--go);outline-offset:2px}
 .ccme .me{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:var(--raise)}
 .ccme .av{width:52px;height:52px;flex:none;border-radius:50%;object-fit:cover;background:var(--deep);display:grid;place-items:center;font-size:22px;font-weight:700;color:var(--go)}
 .ccme .who{flex:1;min-width:0;display:grid;gap:2px}
-.ccme .who b{font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccme .who b{font-size:19px;line-height:1.25}
 .ccme .who span{color:var(--soft)}
 .ccme .me .plain{flex:none}
 .ccme>.plain{justify-self:start}
@@ -382,10 +382,10 @@ nav .ind::before{content:"";display:block;width:40px;height:100%;margin:0 auto;b
 nav a[aria-current]{border-top-color:transparent}
 @media(min-width:860px){nav .ind{display:none}}
 /* Review: more games, in thumb reach just above the tab bar */
-.more{position:sticky;bottom:calc(var(--navgap,calc(57px + var(--sab))) + 10px);z-index:2;display:flex;gap:8px;margin-top:10px;padding:8px;border-radius:18px;background:rgb(29 34 43/.86);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:1px solid #ffffff14;box-shadow:0 10px 30px #00000059}
-.more button{flex:1 1 0;min-height:50px!important;font-size:16px}
-.more button[hidden]{display:none!important}
-@media(min-width:860px){.more{bottom:16px;max-width:640px}}
+#cclist .more{position:sticky;bottom:calc(var(--navgap,calc(57px + var(--sab))) + 10px);z-index:2;display:flex;gap:8px;margin-top:10px;padding:8px;border-radius:18px;background:rgb(29 34 43/.86);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:1px solid #ffffff14;box-shadow:0 10px 30px #00000059}
+#cclist .more button{flex:1 1 0;min-height:50px!important;font-size:16px}
+#cclist .more button[hidden]{display:none!important}
+@media(min-width:860px){#cclist .more{bottom:16px;max-width:640px}}
 /* ---- Feel: taps you can feel, sounds, celebrations (js/feel.js) */
 /* iPhone plays its system tap only when a finger lands on a switch control: tappable things carry an invisible one */
 :where(.hx-host){position:relative}
@@ -427,7 +427,12 @@ nav a[aria-current] svg{animation:tabpop .36s var(--e-out)}
 @media(prefers-reduced-motion:reduce){#splash,button:not(.sq),nav a{transition:none}button:not(.sq):active:not(:disabled),nav a:active{transform:none}}
 @media(min-width:860px){#sheet{margin:auto;border-radius:22px;padding:26px}}
 #panel .small+.acts{margin-top:10px}
-@media(max-height:740px) and (max-width:859px){#panel.story .detail{min-height:2.9em}.ctl{margin:8px 0 6px}}
+/* On a phone the card after an answer is tight: the sentence over the board stays clear of the clock while the buttons clear the tabs (see bring() in stage.js) */
+@media(max-width:859px){.ctl{margin:8px 0 6px}#panel.story .acts{margin-top:10px}}
+@media(max-height:740px) and (max-width:859px){#panel.story .detail{min-height:2.9em}}
+/* Review: a name of 25 letters fits its field; the parts of the paste form don't touch */
+.cc .two{grid-template-columns:1fr auto}
+details.paste>:is(.two,.wide,#pstate:not(:empty)){margin-top:14px}
 </style>
 </head>
 <body data-tab="train">
