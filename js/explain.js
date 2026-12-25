@@ -3,7 +3,7 @@
 import { Board, START, BLACK, P, N, R, Q, K, VAL, NAMES, CASTLE, mFrom, mTo, mCap, mPro, mFlag, uci, sqName } from './core.js';
 import { threats, whyWinnable, swing, worth } from './coach.js';
 import { narrate, lineTally, unpack } from './line.js';
-import { WON, chance, offer, sacrifice } from './labels.js';
+import { WON, chance, offer, gift } from './labels.js';
 
 const PTS = [0, 1, 3, 3, 5, 9, 0], cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const inMoves = s => Math.ceil((30000 - Math.abs(s)) / 2); // moves to checkmate, from a mate score
@@ -195,12 +195,13 @@ export function reader(rec) {
     if (mate) return { kind: 'won', short: 'gave checkmate', why: `Checkmate. ${you ? 'Their' : 'Your'} king is attacked and has nowhere to go.` };
     if ('IMSX'.includes(c)) { const q = fault(x, m, input(k)); return { kind: q.kind, q, short: brief(q, x, m), why: because(q, x, m, you, q.bm ? deed(q.bm) : ''), better: instead(k, x, m, q) }; }
     if (c === '!') {
-      const s = sacrifice(x, m) || offer(x, m); x.make(m); const v = s.at >= 0 ? x.b[s.at] & 7 : x.b[mTo(m)] & 7; x.unmake();
-      return { kind: 'brilliant', short: `gave up a ${NAMES[v]}, and it worked`, why: payoff({ z: s.at >= 0 ? s.at : mTo(m), v, take: (rec.tk || {})[k] }, x, m, you) };
+      const take = (rec.tk || {})[k], line = take ? unpack(take.l) : [], s = gift(x, m, k ? new Board(fen[k - 1]) : null, elo[turn[k] >> 3]) || offer(x, m); x.make(m);
+      const t = line[0] ? x.find(line[0]) : 0, z = t ? mTo(t) : s.at >= 0 ? s.at : mTo(m), v = x.b[z] & 7; x.unmake();
+      return { kind: 'brilliant', short: `offered a ${NAMES[v]}, and it worked`, why: payoff({ z, v, take }, x, m, you) };
     }
     if (c === 'R') {
-      const e = Math.round(100 * chance(input(k).was, elo[turn[k] >> 3])), z = (rec.s2 || {})[k]; const d = deed();
-      return { kind: 'great', short: 'found the only good move', why: `The only good move.${d ? ' ' + d : ''}${z == null ? '' : ` With any other move, ${you ? 'your' : 'their'} winning chances drop from ${e}% to ${Math.round(100 * chance(z, elo[turn[k] >> 3]))}%.`}` };
+      const z = (rec.s2 || {})[k], pct = cp => Math.round(100 * chance(cp)) + '%', d = deed();
+      return { kind: 'great', short: 'found the only good move', why: `The only good move.${d && d.length <= 90 ? ' ' + d : ''}${z == null ? '' : ` Any other move drops ${you ? 'your' : 'their'} winning chances from ${pct(input(k).was)} to ${pct(z)}.`}` };
     }
     if (c === 'T') { x.make(m); const r = bm[k + 1] ? x.find(bm[k + 1]) : 0, t = r ? told(x, r) : ''; x.unmake(); return { kind: 'tricky', short: 'set a hard problem', why: `Not the best move, but a hard one to answer.${t ? ` Only ${t} holds.` : ''}` }; }
     const better = c === 'G' && bm[k] && bm[k] !== uci(m) ? x.find(bm[k]) : 0, d = deed();
@@ -221,7 +222,7 @@ export function reader(rec) {
 
   // The game as a whole, from your side: one honest sentence, a picture, and what you did with the chances they gave you.
   function story() {
-    const win = []; for (let i = 0; i <= n; i++) win.push(chance(score(i, me), elo[me >> 3])); const num = i => full[Math.max(0, i - 1)], res = rec.res;
+    const win = []; for (let i = 0; i <= n; i++) win.push(chance(score(i, me))); const num = i => full[Math.max(0, i - 1)], res = rec.res;
     let lead = 0, swaps = 0, since = 0; win.forEach((v, i) => { const s = v >= .7 ? 1 : v <= .3 ? -1 : 0; if (s && s !== lead) { if (lead) swaps++; lead = s; since = i; } });
     const hi = Math.max(...win), lo = Math.min(...win), atHi = win.lastIndexOf(hi), atLo = win.lastIndexOf(lo), end = win[n] ?? .5, won = res === 'w', lost = res === 'l' || res === 't' || res === 'a';
     let t, pic = '';
@@ -243,7 +244,7 @@ export function reader(rec) {
     return { text: t, like, chances, gave, took };
   }
   // Winning chances given away by move k, from the scores.
-  const cost = k => 'KF'.includes(cl[k]) ? 0 : Math.max(0, chance(score(k, turn[k]), elo[turn[k] >> 3]) - chance(score(k + 1, turn[k]), elo[turn[k] >> 3]));
+  const cost = k => 'KF'.includes(cl[k]) ? 0 : Math.max(0, chance(score(k, turn[k])) - chance(score(k + 1, turn[k])));
   // The moves that decided the game, in order: what cost the most on either side, and anything special.
   function key(max = 6) {
     const c = []; for (let k = 0; k < n; k++) if ('MSX!RT'.includes(cl[k])) c.push([k, 'MSX'.includes(cl[k]) ? cost(k) + (mine(k) ? .05 : 0) : cl[k] === '!' ? 2 : cl[k] === 'R' ? (mine(k) ? .3 : .15) : .2]);
