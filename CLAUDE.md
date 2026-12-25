@@ -19,6 +19,7 @@ The owner uses it only as a Home Screen app on an iPhone 17 Pro Max (iOS 27). De
 | `tools/build.py` | Stamps a build (see below). `tools/icons.py`, `app_icon.py`, `splash.py`, `openings.mjs` regenerate assets and data. |
 | `tests/` | `run.py` runs everything. `harness.py` (the phone), `results.py` (`check`/`done`), `cut_text.js` (finds text a person can't read in full), `fixtures/` (made-up Chess.com games, the font), `unit/` (Node), `browser/` (Chromium), `webkit/` (Safari's engine). |
 | `.claude/skills/verify/` | The verify skill: setup plus the full test run at iPhone size. |
+| `.claude/skills/change-summary/` | The change-summary skill: one picture for the owner after every change. |
 
 ## Build
 
@@ -96,6 +97,8 @@ Chess.com publishes its bands and the ideas behind the special labels, but not t
    new `climb-<version>` (the query skips the CDN's copy). Open it with a browser or web fetch tool; some sandboxes
    block github.io from the shell.
 4. Tell the owner to close the app from the app switcher and reopen it. The last line in Climb shows the version.
+5. End every change with the change-summary skill: one picture that fits a phone screen, before and now, in the same layout
+   every time, and no more than a few lines of text under it.
 
 **Never clear the repo folder or copy a build over it.** Everything here (source, tools, tests, this file) is what
 gets served and what lets the next session work. Deleting a file is a deliberate, reviewed change, never a deploy step.
