@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { Board, START, BLACK, parsePGN } from '../../js/core.js';
 import { Engine } from '../../js/engine.js';
 import { analyse } from '../../js/analysis.js';
-import { reader, LIKE, GAME, ASK } from '../../js/explain.js';
+import { reader, turned, LIKE, GAME, ASK } from '../../js/explain.js';
 import { pack, unpack } from '../../js/line.js';
 let bad = 0; const check = (ok, what, got = '') => { if (!ok) bad++; console.log(ok ? '  ok  ' : '  FAIL', what, ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)); };
 
@@ -28,12 +28,16 @@ const CASES = [
   ['hand', { fen: '4k3/8/8/3n4/4P3/8/8/3RK3 w - - 0 1', mv: 'd1d5', cl: 'M', was: 600, now: 400, line: 'e4d5', reply: 'e8e7' }, 'Right idea, wrong piece: taking with the pawn was better.'],
   ['free', { fen: '4k3/8/8/3n4/8/8/P7/3RK3 w - - 0 1', mv: 'a2a3', cl: 'S', was: 500, now: 150, line: 'd1d5 e8e7', reply: 'e8e7' }, 'Their knight on d5 was free: nothing guarded it. Your rook could have taken it.'],
   ['profit', { fen: '4k3/8/2p5/3r4/4P3/8/P7/4K3 w - - 0 1', mv: 'a2a3', cl: 'S', was: 100, now: -400, line: 'e4d5 c6d5', reply: 'e8e7' }, 'Your pawn could have taken their rook on d5. Even if they take back, a rook is worth more than a pawn.'],
+  ['outnumbered', { fen: '4k3/8/5n2/3n4/8/2N5/B7/4K3 w - - 0 1', mv: 'e1e2', cl: 'S', was: 300, now: 0, line: 'c3d5 f6d5 a2d5 e8e7', reply: 'e8e7' }, 'Your knight could have taken their knight on d5. It had more attackers than guards.'],
+  ['combo', { fen: '4k3/8/8/8/8/8/p7/2R1K3 w - - 0 1', mv: 'c1c2', was: 400, now: -400, line: 'c1a1', reply: 'a2a1q e1e2' }, 'They can answer pawn to a1, a new queen.', 'Better: rook to a1.'],
   ['missed', { fen: 'r3k3/8/8/1N6/8/8/P7/4K3 w - - 0 1', mv: 'a2a3', cl: 'S', was: 500, now: -200, line: 'b5c7 e8d7 c7a8 d7d6', reply: 'a8a5' }, 'Knight to c7 would have won a rook.'],
   ['endgame', { fen: '4k3/8/8/P7/8/8/6p1/6K1 w - - 0 1', mv: 'g1g2', cl: 'M', was: 700, now: 0, line: 'a5a6', reply: 'e8d8' }, 'Your pawn has a clear road to the last row. Pushing it was the plan: pawn to a6.'],
   ['slip', { fen: START, mv: 'a2a4', cl: 'I', was: 30, now: -40, line: 'e2e4', reply: 'e7e5' }, 'Nothing is lost on the spot, but pawn to e4 does more. A center pawn on e4 keeps their pieces off d5 and f5.'],
   ['won', { fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', mv: 'a1a8', cl: 'B', was: 29999, now: 30000, line: 'a1a8' }, 'Checkmate. Their king is attacked and has nowhere to go.'],
   ['took', { fen: '4k3/8/8/3n4/8/8/P7/3RK3 w - - 0 1', mv: 'd1d5', cl: 'B', was: 500, now: 500, line: 'd1d5' }, 'Nothing guarded it.'],
   ['brilliant', { fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', mv: 'f3e5', cl: '!', was: 260, now: 260, tk: { 0: { s: 29997, won: '', l: pack(['g4d1', 'c4f7', 'e8e7', 'c3d5']) } } }, 'You let the queen on d1 go, on purpose. If they take it, checkmate follows in 2 moves.'],
+  ['brilliant', { fen: 'rnbq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1', mv: 'd3h7', cl: '!', was: 120, now: 110, tk: { 0: { s: 110, won: '', l: pack(['g8h7', 'f3g5', 'h7g8', 'd1h5']) } } }, 'You put the bishop where it can be taken, on purpose. If they take it, knight to g5 follows, and you are better.'],
+  ['brilliant', { fen: '4k3/8/3p4/4n3/8/5N2/3Q4/4K3 w - - 0 1', mv: 'f3e5', cl: '!', was: 300, now: 300, tk: { 0: { s: 300, won: 'a pawn', l: pack(['d6e5', 'd2h6']) } } }, 'You put the knight where it can be taken, on purpose. If they take it, you win a pawn on top of the knight you just took.'],
   ['great', { fen: '4k3/8/8/8/8/8/4P2r/4K2R w K - 0 1', mv: 'h1h2', cl: 'R', was: 500, now: 500, s2: { 0: -100 } }, 'The only good move. Nothing guarded it. It also gets your rook out of the attack. Any other move drops your winning chances from 88% to 40%.'],
   ['', { fen: START, mv: 'e2e4', cl: 'K', open: 'Kings Pawn Opening' }, 'The last standard opening move. This is the Kings Pawn Opening.']
 ];
@@ -44,8 +48,25 @@ for (const [kind, q, why, better] of CASES) {
 { // the same slip by the other side, seen from yours
   const s = say({ ...CASES[0][1], me: 'b' }); check(s.why === 'Your pawn on c6 can take their knight on d5, and nothing guards it.', `theirs: ${s.why}`);
 }
+{ // two moves that would sound the same side by side
+  const two = (st, mv, best, cl) => reader({ st, me: 'w', mv, cl, sc: [100, -40], bm: best, bl: { 0: pack([best]) } }).at(0).why;
+  const why = [two('4k3/8/8/8/8/8/4K3/R6R w - - 0 1', 'h1d1', 'a1d1', 'G'), two('4k3/8/8/8/8/8/4K3/R6R w - - 0 1', 'h1d1', 'a1d1', 'I'), two('r3k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', 'e1g1', 'e1c1', 'G')];
+  check(/Rook from a1 to d1 was a little better\.$/.test(why[0]) && /but rook from a1 to d1 does more\./.test(why[1]) && /Castling on the other side was a little better\.$/.test(why[2]), 'the other rook, or castling on the other side, is named as such', why);
+}
+{ // a quiet move that lines up a trade
+  const r = reader({ st: START, me: 'w', mv: 'e2e4 e7e5 g1f3 b8c6 f1b5', cl: 'KKKKE', sc: [30, -30, 30, -30, 30, -30], bm: 'e2e4 e7e5 g1f3 b8c6 f1c4' }); check(r.at(4).why === 'It attacks their knight on c6, so a trade is possible.', `a trade: ${r.at(4).why}`);
+}
+{ // what a quiet move is for, from the other side of the board
+  const r = reader({ st: START, me: 'b', mv: 'g1h3', cl: 'E', sc: [30, -20], bm: 'e2e4' }); check(r.at(0).why === 'Their knight covered 2 squares at home. From h3 it covers 3.', `their quiet move: ${r.at(0).why}`);
+  check(turned('Your own king is on the other side, so the push costs you little.') === 'Their own king is on the other side, so the push costs them little.' && turned('Nothing stands between your rooks now, so they protect each other.') === 'Nothing stands between their rooks now, so they protect each other.' && turned('No pawn of theirs can chase it, so they have to wait.') === 'No pawn of yours can chase it, so you have to wait.', 'every word changes sides, and only the words about the players');
+}
 { // taking back
   const r = reader({ st: 'rnbqkb1r/ppp1pppp/5n2/3p2B1/3P4/8/PPP1PPPP/RN1QKBNR w KQkq - 0 3', me: 'b', mv: 'g5f6 e7f6', cl: 'GB', sc: [0, 0, 0], bm: '- =' }); check(/^You take back\. An even trade\.$/.test(r.at(1).why), `trade: ${r.at(1).why}`);
+}
+{ // they take a bishop, and you don't take back: that is what to say, from both sides of the board
+  const rec = me => reader({ st: '4k3/8/8/8/6n1/4B3/3P4/3QK3 b - - 0 1', me, mv: 'g4e3 d1b1', cl: 'BX', sc: [300, -300, 400], bm: '= d2e3', bl: { 1: pack(['d2e3', 'e8e7']) }, rp: { 1: pack(['e3g4', 'b1b5']) } }).at(1), you = rec('w'), they = rec('b');
+  check(you.kind === 'retake' && you.why === 'They had just taken your bishop on e3. Your pawn could have taken back.' && you.short === 'did not take back on e3', 'retake: ' + you.why, you);
+  check(they.why === 'You had just taken their bishop on e3. Their pawn could have taken back.', 'retake: ' + they.why, they);
 }
 for (const [k, L] of Object.entries(GAME)) check(L.length >= 2 && L.every(x => /^Like .+\.$/.test(x) && x.length <= 59), `${L.length} pictures for a game: ${k}`, L.filter(x => x.length > 59));
 for (const k of Object.keys(LIKE)) check(LIKE[k].length >= 2 && LIKE[k].every(x => typeof x === 'function' || (/^Like .+[.\u201d]$/.test(x) && x.length <= 72)), `${LIKE[k].length} pictures for "${k}", each short enough`, LIKE[k].filter(x => typeof x === 'string' && x.length > 72));

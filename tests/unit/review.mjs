@@ -2,7 +2,7 @@
 // opening book, a gift that the very next move wins back, and accuracy over all the moves. And how the engine is read.
 import fs from 'node:fs';
 globalThis.fetch = async u => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(new URL('../../' + u, import.meta.url))) });
-const { START } = await import('../../js/core.js'), { read } = await import('../../js/fish.js'), { analyse } = await import('../../js/analysis.js');
+const { START } = await import('../../js/core.js'), { read } = await import('../../js/fish.js'), { analyse } = await import('../../js/analysis.js'), { reader } = await import('../../js/explain.js');
 let bad = 0; const check = (ok, what, got = '') => { if (!ok) bad++; console.log(ok ? '  ok  ' : '  FAIL', what, ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)); };
 
 // ---- what the engine says, as it says it: a search that was stopped while it was changing its mind
@@ -28,4 +28,10 @@ const slow = await gift(1500, ['e7d6', 'b5b1']), fast = await gift(1500, ['d7d8q
 check(slow.cl[1] === '!' && !!slow.tk[1], 'a bishop left for the rook, with the reward later: Brilliant', [slow.cl, slow.tk]);
 check(fast.cl[1] === 'B' && !fast.tk[1], 'the very next move wins it all back: Best, not Brilliant', [fast.cl, fast.tk]);
 check((await gift(800, ['d7d8q', 'b5b7'])).cl[1] === '!', 'under 1000 that counts, as on Chess.com');
+
+// ---- a bishop for two pawns and endless checks: two pawns are too little to call it a good trade, so the text says what follows
+const H6 = '6k1/5pp1/7p/8/8/8/3B1PPP/2Q3K1 w - - 0 1', checks = (await analyse(H6, ['d2h6'], 0, {
+  elo: [1500, 1500], ask: async (s, done) => ({ lines: [[['d2h6', 0], ['g1f1', -200]], [['g7h6', 0], ['f7f6', -90]], [['c1h6', 0]]][done.length].map(([uci, score]) => ({ uci, score, pv: done.length === 2 ? ['c1h6', 'f7f6', 'h6g6', 'g8h8', 'g6h6', 'h8g8'] : [uci] })) })
+})).full, text = reader({ id: 'x', me: 'w', res: 'd', ...checks }).at(0).why;
+check(checks.cl === '!' && text === 'You put the bishop where it can be taken, on purpose. If they take it, queen takes pawn on h6 follows, and the game stays even.', 'a small return is not called one: ' + text, checks);
 console.log(bad ? `${bad} failed` : 'a whole review holds together'); process.exit(bad ? 1 : 0);

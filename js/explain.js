@@ -1,7 +1,7 @@
 // A reviewed game in plain words: what each move did, what it cost or won, and a picture from everyday life to go with it.
 // Every sentence is read off the board. The picture follows from the same facts, so it always fits what happened.
 import { Board, START, BLACK, P, N, R, Q, K, VAL, NAMES, CASTLE, mFrom, mTo, mCap, mPro, mFlag, uci, sqName } from './core.js';
-import { threats, whyWinnable, swing, worth } from './coach.js';
+import { threats, whyWinnable, swing, worth, planOf } from './coach.js';
 import { narrate, lineTally, unpack } from './line.js';
 import { WON, chance, offer, gift } from './labels.js';
 
@@ -10,9 +10,10 @@ const inMoves = s => Math.ceil((30000 - Math.abs(s)) / 2); // moves to checkmate
 const moves = n => n === 1 ? 'one move' : n + ' moves';
 
 // A move as it is said out loud, before it is made: "knight takes pawn on e5", "castling", "pawn to e8, a new queen".
-export function told(b, m) {
-  if (mFlag(m) === CASTLE) return 'castling';
-  const p = NAMES[b.b[mFrom(m)] & 7], c = mCap(m) & 7, t = sqName(mTo(m));
+// next: the move it is told next to. If both would sound the same, this one says where it comes from: "rook from a1 to d1".
+export function told(b, m, next) {
+  const twin = next && uci(next) !== uci(m); if (mFlag(m) === CASTLE) return twin && mFlag(next) === CASTLE ? 'castling on the other side' : 'castling';
+  const c = mCap(m) & 7, t = sqName(mTo(m)), p = NAMES[b.b[mFrom(m)] & 7] + (twin && mTo(next) === mTo(m) && b.b[mFrom(next)] === b.b[mFrom(m)] && mFrom(next) !== mFrom(m) ? ` from ${sqName(mFrom(m))}` : '');
   return (c ? `${p} takes ${NAMES[c]} on ${t}` : `${p} to ${t}`) + (mPro(m) ? `, a new ${NAMES[mPro(m)]}` : '');
 }
 // The same, with who did it: "You played knight takes pawn on e5", "They castled".
@@ -36,6 +37,8 @@ export const LIKE = {
   fork: ['Like two pans boiling over at once, and only one free hand.', 'Like two kids running in opposite directions: you can only catch one.', 'Like dropping your keys and your coffee at the same time.', 'Like two phones ringing at once: one call gets missed.', 'Like one umbrella for two people standing far apart.'],
   combo: ['Like a loose thread on a sweater: one pull and it comes apart.', 'Like the first domino: one small push and the rest follow.', 'Like checking the first step of the stairs and missing the second.', 'Like reading the headline and skipping the fine print.', 'Like fixing the front door and forgetting the back one.', 'Like answering before you have heard the whole question.', 'Like crossing one lane and forgetting that the road has two.'],
   free: ['Like walking past a $20 bill on the sidewalk.', 'Like having a coupon for a free meal and paying full price.', 'Like leaving a gift with your name on it under the tree.', 'Like the last slice of pizza sitting there, and nobody reaching.', 'Like finding money in an old coat and hanging the coat back up.', 'Like an empty parking spot right at the door, and you drive on.', 'Like a vending machine that drops two snacks, and you take one.', 'Like skipping the free samples and then buying the same cheese.'],
+  outnumbered: ['Like a three-on-one fast break, and nobody shoots.', 'Like holding three aces and folding to a pair.', 'Like having enough votes to win and not calling the vote.', 'Like a tug-of-war with more people on your end, and you let go.'],
+  retake: ['Like lending out your lawn mower and never asking for it back.', 'Like paying at the register and leaving without the groceries.', 'Like a tennis player who watches the ball go by.', 'Like returning the empty bottles and forgetting the deposit.'],
   profit: [x => `Like turning down $${x.got} for your $${x.paid}.`, 'Like someone offering a car for your bike, and you say no.', 'Like turning down two cookies for one.', 'Like a half-price sale on the thing you need, and you walk on by.'],
   missed: ['Like a green light, and you are still looking at the radio.', 'Like having the key in your pocket and climbing through the window.', 'Like holding a full house and folding.', 'Like fishing all day and looking away when the line pulls.', 'Like someone holding the door for you, and you look for another one.', 'Like waiting for the big wave and checking your towel when it comes.', 'Like passing back to midfield with an open goal in front of you.', 'Like knowing the answer and not raising your hand.'],
   slip: ['Like a small detour: you still get there, just later.', 'Like treading water while the other swimmer keeps going.', 'Like one untied shoe: no fall yet, just a risk.', 'Like rearranging the chairs when it is time to cook.', 'Like taking the scenic route in a race.', 'Like driving on the highway in second gear.', 'Like scrolling on your phone while the line moves up.', 'Like watering the plants while the dishes pile up.'],
@@ -59,7 +62,7 @@ export const GAME = {
 export const ASK = {
   mate: ['safe', 'Before you move, look for their checks.'], ignored: ['safe', 'Ask what their last move attacks before you plan anything.'], gift: ['safe', 'Check what already covers the square you are moving to.'], greedy: ['safe', 'Before you take something, count who takes back.'],
   unguarded: ['safe', 'Ask what the piece you are moving was protecting.'], opened: ['safe', 'Ask what stands behind the piece you are moving.'], loose: ['safe', 'Before you move, look for pieces of yours that nothing guards.'], fork: ['safe', 'Look for squares where one of their pieces could hit two of yours.'], combo: ['safe', 'After you pick a move, look one step further: what check or capture does it give them?'],
-  free: ['free', 'Scan for anything of theirs that nothing guards.'], profit: ['free', 'Look for a big piece of theirs that a small piece of yours can take.'], missmate: ['force', 'Look at every check before anything else.'], missed: ['force', 'Try every check and capture before you settle on a quiet move.'], stale: ['force', 'When you are winning, make sure their king can still move, or is in check.'],
+  free: ['free', 'Scan for anything of theirs that nothing guards.'], profit: ['free', 'Look for a big piece of theirs that a small piece of yours can take.'], outnumbered: ['free', 'Count attackers and guards on their pieces. More attackers means you can take.'], retake: ['free', 'When they take something, first see if you can take back.'], missmate: ['force', 'Look at every check before anything else.'], missed: ['force', 'Try every check and capture before you settle on a quiet move.'], stale: ['force', 'When you are winning, make sure their king can still move, or is in check.'],
   hand: ['force', 'When two pieces can take, compare both before you choose.'], slip: ['plan', 'Nothing was hanging. Give every quiet move a job.'], endgame: ['plan', 'When few pieces are left, bring the king out and push your passed pawns.']
 }; ASK.backrank = ASK.mate;
 
@@ -80,7 +83,7 @@ export function fault(b, m, x) {
   if (bm && c && mCap(bm) && mTo(bm) === t && f !== mFrom(bm)) return { kind: 'hand', by: b.b[mFrom(bm)] & 7, bm }; // the right capture with the wrong piece
   const missed = () => {
     if (!bm) return null; const g = mCap(bm) ? b.see(bm) : 0, z = mTo(bm), v = b.b[z] & 7, a = b.b[mFrom(bm)] & 7, win = swing(b, x.line.length ? x.line : [x.best]);
-    if (g >= 90 && win - own >= 90) return b.attackers(z, us ^ 8).length ? { kind: 'profit', a: mFrom(bm), z, v, by: a, paid: PTS[a], got: PTS[v], bm } : { kind: 'free', a: mFrom(bm), z, v, by: a, bm };
+    if (g >= 90 && win - own >= 90) return b.attackers(z, us ^ 8).length ? { kind: VAL[v] > VAL[a] + 50 ? 'profit' : 'outnumbered', a: mFrom(bm), z, v, by: a, paid: PTS[a], got: PTS[v], bm } : { kind: 'free', a: mFrom(bm), z, v, by: a, bm };
     if (win - own >= 180 || (win - own >= 90 && win >= 90)) { const T = lineTally(b.fen(), x.line, us); return { kind: 'missed', won: T.won || worth(win), bm }; }
     b.make(bm); const chk = b.inCheck(); b.unmake(); return (chk || mCap(bm)) && x.was >= 150 ? { kind: 'missed', won: '', bm } : null;
   };
@@ -129,9 +132,10 @@ function brief(q, b, m) {
     case 'opened': return `opened a line to the ${v}`;
     case 'loose': return `left the ${v} on ${sqName(q.z)} loose`;
     case 'fork': return 'walked into a double attack';
-    case 'combo': return `let them win ${q.cost || 'material'}`;
+    case 'combo': return / new /.test(q.say) ? 'let a pawn become a new piece' : `let them win ${q.cost || 'material'}`;
     case 'free': return `missed a free ${v}`;
-    case 'profit': return `missed a chance to win a ${v}`;
+    case 'profit': case 'outnumbered': return `missed a chance to win a ${v}`;
+    case 'retake': return `did not take back on ${sqName(q.z)}`;
     case 'missed': return q.won ? `missed a way to win ${q.won}` : 'missed a strong move';
     case 'endgame': return q.push ? 'did not push the passed pawn' : 'left the king out of the game';
     default: return 'played a slow move';
@@ -141,7 +145,7 @@ function brief(q, b, m) {
 // The facts in a sentence or two. mine: the player reading this made the move.
 function because(q, b, m, mine, deed) {
   const w = mine ? { own: 'your', Own: 'Your', opp: 'their', Opp: 'Their', who: 'you', Who: 'You', Foe: 'They', foes: 'them' } : { own: 'their', Own: 'Their', opp: 'your', Opp: 'Your', who: 'they', Who: 'They', Foe: 'You', foes: 'you' };
-  const p = NAMES[b.b[mFrom(m)] & 7], v = NAMES[q.v], a = NAMES[q.by], better = q.bm ? told(b, q.bm) : '';
+  const p = NAMES[b.b[mFrom(m)] & 7], v = NAMES[q.v], a = NAMES[q.by], better = q.bm ? told(b, q.bm, m) : '';
   const worthMore = `Even if ${w.who} take back, a ${v} is worth more than a ${a}.`;
   switch (q.kind) {
     case 'mate': case 'backrank': return (q.n === 1 ? `This lets ${w.foes} checkmate right away${q.say ? `: ${q.say}` : ''}.` : `This lets ${w.foes} force checkmate in ${moves(q.n)}${q.say ? `, starting with ${q.say}` : ''}.`) + (q.kind === 'backrank' ? ` ${w.Own} king is stuck behind its own pieces.` : '');
@@ -154,11 +158,13 @@ function because(q, b, m, mine, deed) {
     case 'opened': return `Moving the ${p} opened a line: ${w.opp} ${a} on ${sqName(q.a)} can now take ${w.own} ${v} on ${sqName(q.z)}.`;
     case 'loose': return `Now ${w.opp} ${a} on ${sqName(q.a)} can take ${w.own} ${v} on ${sqName(q.z)}${q.guards ? '' : ', and nothing guards it'}.`;
     case 'fork': { const [x, y] = q.hit, two = x === y ? `two ${NAMES[x]}s` : `${NAMES[x]} and ${NAMES[y]}`; return `The answer ${q.say} attacks ${w.own} ${two} at once. ${x === K ? `The king has to get out first, so the ${NAMES[y]} is lost.` : `${w.Who} can save only one.`}`; }
-    case 'combo': return `${w.Foe} can answer ${q.say} and win ${q.cost || 'material'} a few moves later.`;
+    case 'combo': return / new /.test(q.say) ? `${w.Foe} can answer ${q.say}.` : `${w.Foe} can answer ${q.say} and win ${q.cost || 'material'} a few moves later.`;
     case 'free': return `${w.Opp} ${v} on ${sqName(q.z)} was free: nothing guarded it. ${w.Own} ${a} could have taken it.`;
-    case 'profit': return `${w.Own} ${a} could have taken ${w.opp} ${v} on ${sqName(q.z)}. ${VAL[q.v] > VAL[q.by] + 50 ? `Even if ${mine ? 'they' : 'you'} take back, a ${v} is worth more than a ${a}.` : 'It had more attackers than guards.'}`;
+    case 'profit': return `${w.Own} ${a} could have taken ${w.opp} ${v} on ${sqName(q.z)}. Even if ${mine ? 'they' : 'you'} take back, a ${v} is worth more than a ${a}.`;
+    case 'outnumbered': return `${w.Own} ${a} could have taken ${w.opp} ${v} on ${sqName(q.z)}. It had more attackers than guards.`;
+    case 'retake': return `${w.Foe} had just taken ${w.own} ${NAMES[q.lost]} on ${sqName(q.z)}. ${w.Own} ${a} could have taken back.`;
     case 'missed': return q.won ? `${cap(better)} would have won ${q.won}.` : `${cap(better)} was a strong move here.${deed ? ' ' + deed : ''}`;
-    case 'hand': return `Right idea, wrong piece: taking with the ${a} was better.`;
+    case 'hand': return `Right idea, wrong piece: taking with the ${a === p ? 'other ' : ''}${a} was better.`;
     case 'endgame': return q.push ? `${w.Own} pawn has a clear road to the last row. Pushing it was the plan: ${better}.` : `With few pieces left, the king is a strong piece too. ${cap(better)} brings it into the game.`;
     default: {
       if (!better) return 'Nothing is lost on the spot, but the position got a little worse.';
@@ -166,12 +172,24 @@ function because(q, b, m, mine, deed) {
     }
   }
 }
-// What happens when a sacrifice is accepted. take: { s: the score for the side that offered it, won: what that side wins back, l: the line }
+// What happens when a sacrifice is accepted. take: { s: the score for the side that offered it, won: what that side wins back, l: the line }, then: how that side goes on
 function payoff(q, b, m, mine) {
-  const w = mine ? { own: 'your', Who: 'You', who: 'you', foe: 'they' } : { own: 'their', Who: 'They', who: 'they', foe: 'you' }, T = q.take;
+  const w = mine ? { Who: 'You', who: 'you', foe: 'they' } : { Who: 'They', who: 'they', foe: 'you' }, T = q.take;
   const what = NAMES[q.v], put = q.z === mTo(m) ? `${w.Who} put the ${what} where it can be taken, on purpose.` : `${w.Who} let the ${what} on ${sqName(q.z)} go, on purpose.`;
   if (!T) return put; if (T.s > WON) return `${put} If ${w.foe} take it, checkmate follows in ${moves(inMoves(T.s))}.`;
-  return T.won ? `${put} If ${w.foe} take it, ${w.who} win ${T.won} in return.` : `${put} Taking it only makes things worse for ${mine ? 'them' : 'you'}.`;
+  const c = mCap(m) & 7; if (T.won) return `${put} If ${w.foe} take it, ${w.who} win ${T.won} ${c > P ? `on top of the ${NAMES[c]} ${w.who} just took` : 'in return'}.`;
+  const e = chance(T.s), so = e >= .7 ? `${w.who} are winning` : e >= .56 ? `${w.who} are better` : 'the game stays even';
+  return `${put} ${q.then ? `If ${w.foe} take it, ${q.then} follows, and ${so}.` : `Even if ${w.foe} take it, ${so}.`}`;
+}
+// What a quiet move is for, as js/coach.js says it to the player who makes it, said from the other side of the board.
+const SIDE = { Your: 'Their', your: 'their', Their: 'Your', their: 'your', theirs: 'yours', You: 'They', you: 'they', they: 'you', them: 'you' };
+export const turned = s => s.replace(/costs you|they protect each other|\b(Your|your|Their|their|theirs|You|you|they|them)\b/g, (a, w) => w ? SIDE[w] : a.replace(' you', ' them'));
+
+// A quiet move by a piece that now stands against one of the same worth: naming it says more than counting squares.
+function faces(b, m, mine) {
+  const p = b.b[mFrom(m)] & 7, t = mTo(m), them = b.turn ^ 8; if (mCap(m) || p === P || p === K) return '';
+  b.make(m); let at = -1; for (let s = 0; s < 120; s++) { if (s & 0x88) { s += 7; continue; } const o = b.b[s] & 7; if (o > P && o < K && (b.b[s] & 8) === them && Math.abs(VAL[o] - VAL[p]) <= 50 && b.hits(t, s) && (at < 0 || VAL[o] > VAL[b.b[at] & 7])) at = s; }
+  const v = at < 0 ? '' : NAMES[b.b[at] & 7]; b.unmake(); return v && `It attacks ${mine ? 'their' : 'your'} ${v} on ${sqName(at)}, so a trade is possible.`;
 }
 
 // ---- a whole game
@@ -190,14 +208,17 @@ export function reader(rec) {
 
   function look(k) {
     const x = new Board(fen[k]), m = mo[k], c = cl[k] || 'G', you = mine(k), last = k ? mo[k - 1] : 0, w = you ? 'You' : 'They';
-    const deed = (y = m) => { try { return narrate(x, y, me, last, { start: 0, after: 0, end: 0, last: false }).text; } catch { return ''; } }; // what a move does, in the words Train uses
+    const deed = (y = m) => { // what a move does, in the words Train uses
+      let t = ''; try { t = narrate(x, y, me, last, { start: 0, after: 0, end: 0, last: false }).text; } catch { return ''; }
+      const j = planOf(x, y), quiet = j && (t === j.why || t.startsWith('Their idea: ')); return !quiet ? t : ['nudge', 'upgrade', 'develop'].includes(j.k) && faces(x, y, you) || (you ? j.why : turned(j.why));
+    };
     x.make(m); const over = !x.legal().length, mate = over && x.inCheck(); x.unmake();
     if (mate) return { kind: 'won', short: 'gave checkmate', why: `Checkmate. ${you ? 'Their' : 'Your'} king is attacked and has nowhere to go.` };
-    if ('IMSX'.includes(c)) { const q = fault(x, m, input(k)); return { kind: q.kind, q, short: brief(q, x, m), why: because(q, x, m, you, q.bm ? deed(q.bm) : ''), better: instead(k, x, m, q) }; }
+    if ('IMSX'.includes(c)) { const q = fault(x, m, input(k)); if (['free', 'profit', 'outnumbered'].includes(q.kind) && last && mCap(last) && mTo(last) === q.z) Object.assign(q, { kind: 'retake', lost: mCap(last) & 7 }); return { kind: q.kind, q, short: brief(q, x, m), why: because(q, x, m, you, q.bm ? deed(q.bm) : ''), better: instead(k, x, m, q) }; }
     if (c === '!') {
       const take = (rec.tk || {})[k], line = take ? unpack(take.l) : [], s = gift(x, m, k ? new Board(fen[k - 1]) : null, elo[turn[k] >> 3]) || offer(x, m); x.make(m);
-      const t = line[0] ? x.find(line[0]) : 0, z = t ? mTo(t) : s.at >= 0 ? s.at : mTo(m), v = x.b[z] & 7; x.unmake();
-      return { kind: 'brilliant', short: `offered a ${NAMES[v]}, and it worked`, why: payoff({ z, v, take }, x, m, you) };
+      const t = line[0] ? x.find(line[0]) : 0, z = t ? mTo(t) : s.at >= 0 ? s.at : mTo(m), v = x.b[z] & 7; let then = ''; if (t) { x.make(t); const y = line[1] ? x.find(line[1]) : 0; if (y) then = told(x, y); x.unmake(); } x.unmake();
+      return { kind: 'brilliant', short: `offered a ${NAMES[v]}, and it worked`, why: payoff({ z, v, take, then }, x, m, you) };
     }
     if (c === 'R') {
       const z = (rec.s2 || {})[k], pct = cp => Math.round(100 * chance(cp)) + '%', d = deed();
@@ -209,11 +230,11 @@ export function reader(rec) {
     if (c === 'K') return { kind: '', short: '', why: cl[k + 1] === 'K' ? 'A standard opening move.' : `The last standard opening move.${rec.open ? ` This is the ${rec.open.replace(/^the /i, '')}.` : ''}` };
     const back = last && mCap(m) && mCap(last) && mTo(last) === mTo(m) ? `${w} take back. ${trade(k)}` : '';
     const base = { F: 'The only legal move.', B: 'The engine\u2019s first choice.', E: 'Nearly as good as the best move.', G: 'A fine move.' }[c] || '';
-    return { kind: free ? 'took' : '', short: free ? `took a free ${NAMES[mCap(m) & 7]}` : '', why: [d || back || base, better ? `${cap(told(x, better))} was a little better.` : ''].filter(Boolean).join(' ') };
+    return { kind: free ? 'took' : '', short: free ? `took a free ${NAMES[mCap(m) & 7]}` : '', why: [d || back || base, better ? `${cap(told(x, better, m))} was a little better.` : ''].filter(Boolean).join(' ') };
   }
   // For your own slip: the better move, unless the sentence already names it. For a slip of theirs: whether you used it.
   function instead(k, x, m, q) {
-    if (!HARM.includes(q.kind)) return ''; if (mine(k)) return q.bm ? `Better: ${told(x, q.bm)}.` : '';
+    if (!HARM.includes(q.kind)) return ''; if (mine(k)) return q.bm ? `Better: ${told(x, q.bm, m)}.` : '';
     if (!bm[k + 1] || k + 1 >= n) return ''; return uci(mo[k + 1]) === bm[k + 1] || !'MSX'.includes(cl[k + 1]) ? 'You took the chance.' : 'You let it go.';
   }
   const at = k => said[k] || (said[k] = look(k));

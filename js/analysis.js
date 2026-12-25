@@ -1,6 +1,6 @@
 // Read a game: the engine looks at every position, labels.js turns the scores into a label for every move of both
 // players, and the two or three moves that cost you most become practice positions.
-import { Board, BLACK, START, say, uci, parsePGN } from './core.js';
+import { Board, BLACK, START, VAL, say, uci, parsePGN } from './core.js';
 import { causeOf, lossText } from './coach.js';
 import { think } from './think.js';
 import { fish } from './fish.js';
@@ -60,10 +60,10 @@ export async function analyse(start, moves, me, { onStep = () => { }, stop = () 
   const turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0], cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8));
   const rp = {}, bl = {}, s2 = {}, tk = {};
   for (const [i, s] of Object.entries(L.gifts)) { // a Brilliant is explained by what happens when the gift is taken
-    const k = +i, x = new Board(fens[k]), us = x.turn, had = x.material(us); x.play(mv[k]);
+    const k = +i, x = new Board(fens[k]), us = x.turn, had = x.material(us); x.play(mv[k]); const got = x.material(us) - had;
     const t = s.takes.find(y => best(k + 1) && uci(y) === best(k + 1).uci) || s.takes[0], r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1 }), l = r.lines[0]; if (stop()) return null; x.make(t); if (!l) continue;
     if (!s.moved && !s.mate && l.score < WON && !isNew(elo[us === BLACK ? 1 : 0]) && upAfter(x, l.pv, us) >= had - 50) { not.add(k); continue; } // the very next move wins it all back: a neat tactic, but no sacrifice
-    const w = lineTally(x.fen(), settle(x.fen(), l.pv), us); tk[k] = { s: l.score, won: w.net > 0 && w.net * 100 >= s.net - 50 ? w.s.replace(/^you've won /, '') : '', l: pack([uci(t), ...l.pv.slice(0, 9)]) };
+    const w = lineTally(x.fen(), settle(x.fen(), l.pv), us); tk[k] = { s: l.score, won: w.net > 0 && 100 * w.net + got >= .66 * VAL[s.v] ? w.s.replace(/^you've won /, '') : '' /* only when it is worth naming next to the piece that was given */, l: pack([uci(t), ...l.pv.slice(0, 9)]) };
   }
   if (not.size) L = all(); const { cl, loss } = L;
   for (let k = 0; k < n; k++) { // what the explanations need: how it goes on after the move, and how it could have gone
