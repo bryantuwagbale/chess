@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run every test: repo check, build stamp, unit tests (Node), browser tests at iPhone size (Chromium), WebKit flows.
 
-  python3 tests/run.py            everything (about 4 minutes)
+  python3 tests/run.py            everything (about 5 minutes)
   python3 tests/run.py --quick    repo, build, unit tests and the main flows (under a minute)
   python3 tests/run.py -k feel    only tests whose name contains "feel"
+  python3 tests/run.py -k screens   every screen of the app, for errors and cut-off text (40 seconds)
   python3 tests/run.py --webkit=require   fail, instead of skip, when WebKit isn't installed
 
 Each test's full output goes to tests/out/<name>.log. Exit code 1 if anything failed.
@@ -14,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT / 'tests' / 'out'; OUT.mkdir(parents=True, exist_ok=True)
 # Files the repo needs to build, test and ship itself. If a deploy ever wiped them, this fails first.
 KEEP = ['CLAUDE.md', 'README.md', 'package.json', '.nojekyll', 'tools/build.py', 'tests/run.py', 'tests/harness.py', 'tests/results.py',
-        'tests/fixtures/games.json', 'tests/fixtures/sample.pgn', '.claude/skills/verify/SKILL.md', 'index.html', 'sw.js', 'manifest.webmanifest']
+        'tests/cut_text.js', 'tests/fixtures/games.json', 'tests/fixtures/sample.pgn', 'tests/fixtures/archivo.woff2', '.claude/skills/verify/SKILL.md', 'index.html', 'sw.js', 'manifest.webmanifest']
 QUICK = {'repo', 'build', 'unit/perft', 'unit/motif', 'unit/audit', 'browser/flows'}
 
 
@@ -22,7 +23,7 @@ def plan():
     py, node = [sys.executable], [shutil.which('node') or 'node']
     t = [('repo', None), ('build', py + [str(ROOT / 'tools' / 'build.py'), '--check'])]
     t += [(f'unit/{f.stem}', node + [str(f)]) for f in sorted((ROOT / 'tests' / 'unit').glob('*.mjs'))]
-    order = ['flows', 'touch', 'feel', 'motion', 'review', 'sw']  # fastest feedback first
+    order = ['flows', 'screens', 'touch', 'feel', 'motion', 'review', 'sw']  # fastest feedback first
     for f in sorted((ROOT / 'tests' / 'browser').glob('test_*.py'), key=lambda f: (order.index(f.stem[5:]) if f.stem[5:] in order else 99, f.stem)):
         t.append((f'browser/{f.stem[5:]}', py + [str(f)]))
     t += [(f'webkit/{f.stem[5:]}', py + [str(f)]) for f in sorted((ROOT / 'tests' / 'webkit').glob('test_*.py'))]
