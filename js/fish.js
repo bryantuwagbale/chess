@@ -45,13 +45,16 @@ function open() {
 // The engine's report as { lines: [{ uci, score, pv }], depth }, best first, scores for the side to move. Checkmates count
 // down from 30000 by the half-moves they still need, the way the app's own engine writes them.
 const mate = n => n > 0 ? 30000 - (2 * n - 1) : -30000 - 2 * n;
+// The engine names its best moves in rounds, best first, each round deeper than the last, and it is often stopped in the
+// middle of one. Only the last round with a full score for every move counts: two rounds mixed can name one move twice.
 export function read(heard) {
-  const out = []; let depth = 0;
+  let lines = [], depth = 0, round = [], at = 0, whole = false; const keep = () => { if (round.length && round.length >= lines.length && (whole || !lines.length)) { lines = round; depth = at; } };
   for (const l of heard) {
-    const m = / depth (\d+) .*?(?:multipv (\d+) )?score (cp|mate) (-?\d+)( lowerbound| upperbound)?.*? pv (.+)$/.exec(l); if (!m || m[5]) continue;
-    const pv = m[6].trim().split(' '); out[(+m[2] || 1) - 1] = { uci: pv[0], score: m[3] === 'cp' ? +m[4] : mate(+m[4]), pv }; depth = +m[1];
+    const m = / depth (\d+) .*?(?:multipv (\d+) )?score (cp|mate) (-?\d+)( lowerbound| upperbound)?.*? pv (.+)$/.exec(l); if (!m) continue;
+    if ((+m[2] || 1) === 1) { keep(); round = []; whole = true; } if (m[5]) whole = false;
+    const pv = m[6].trim().split(' '); round.push({ uci: pv[0], score: m[3] === 'cp' ? +m[4] : mate(+m[4]), pv }); at = +m[1];
   }
-  return { lines: out.filter(Boolean).sort((a, b) => b.score - a.score), depth };
+  keep(); return { lines: [...lines].sort((a, b) => b.score - a.score), depth };
 }
 async function answer(start, moves, { nodes = 1e5, pv = 1, fresh = false }) {
   await open(); const set1 = []; if (fresh) set1.push('ucinewgame'); if (pv !== lines) set1.push(`setoption name MultiPV value ${lines = pv}`);

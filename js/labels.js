@@ -1,6 +1,6 @@
 // What each move of a game was worth, and its label: the rules Chess.com publishes for its Game Review, worked out
 // from the engine's scores. No engine and no screen in here, so the tests can feed it positions and scores directly.
-import { Board, BLACK, P, N, VAL, mFrom, mTo, mCap, mPro, sqName } from './core.js';
+import { Board, BLACK, P, N, R, K, VAL, mFrom, mTo, mCap, mPro, sqName } from './core.js';
 import { threats } from './coach.js';
 import { targets } from './motif.js';
 
@@ -13,29 +13,55 @@ export const KIND = {
 };
 export const BAD = 'MSX'; // the labels that cost something
 
-// The chance to score from an engine score in hundredths of a pawn: 0 lost, .5 even, 1 won. Newer players turn a lead
-// into a win less often, so the same lead is worth less to them. Ten pawns up is as good as won, and so is a checkmate.
-export const slope = elo => .0027 + .001 * Math.max(0, Math.min(1, ((elo || 1000) - 600) / 1600));
-export const chance = (cp, elo) => 1 / (1 + Math.exp(-slope(elo) * Math.max(-1000, Math.min(1000, cp))));
+// The chance to score from an engine score in hundredths of a pawn: 0 lost, .5 even, 1 won. Ten pawns up is as good as
+// won, and so is a checkmate. How steep the curve is comes from Chess.com's own numbers: see "Labels" in CLAUDE.md.
+export const chance = cp => 1 / (1 + Math.exp(-.004 * Math.max(-1000, Math.min(1000, cp))));
 
 // Chess.com's bands for the winning chances a move gives away.
 export const band = loss => loss < .02 ? 'E' : loss < .05 ? 'G' : loss < .1 ? 'I' : loss < .2 ? 'M' : 'X';
 
-// What the other side can take by force right after the move, less what the move itself took. Pawns don't count.
-export function offer(b, m) {
-  const got = VAL[mCap(m) & 7] + (mPro(m) ? VAL[mPro(m)] - VAL[P] : 0); let most = 0, at = -1, by = -1;
-  b.make(m);
-  for (const x of b.legal()) { if ((mCap(x) & 7) < N) continue; const g = b.see(x); if (g > most) { most = g; at = mTo(x); by = mFrom(x); } }
-  b.unmake();
-  return { net: most - got, at, by };
+// What the side to move can win right now by taking: { at, v: the piece there, g: what that nets, takes: [the moves] }. Pawns don't count.
+export function loose(b) {
+  const H = new Map();
+  for (const x of b.legal()) {
+    if ((mCap(x) & 7) < N) continue; const g = b.see(x); if (g <= 0) continue;
+    const h = H.get(mTo(x)); if (!h || g > h.g) H.set(mTo(x), { at: mTo(x), v: mCap(x) & 7, g, takes: [x] }); else if (g === h.g) h.takes.push(x);
+  }
+  return [...H.values()];
 }
-// A sacrifice: a knight, a bishop or more for clearly less, by choice. If you can take as much back right after, it is a
-// trade. A piece that was lost whatever you did is no sacrifice either.
-export function sacrifice(b, m) {
-  const o = offer(b, m); if (o.net < 150) return null;
-  b.make(m); let trade = true; for (const y of b.legal(o.by)) if (mTo(y) === o.at && b.see(y) >= o.net) { b.make(y); if (!b.legal().some(z => mCap(z) && b.see(z) >= o.net - 50)) trade = false; b.unmake(); } b.unmake(); if (trade) return null;
-  const kept = b.legal().some(x => x !== m && offer(b, x).net < 100);
-  return kept ? o : null;
+const took = m => VAL[mCap(m) & 7] + (mPro(m) ? VAL[mPro(m)] - VAL[P] : 0);
+// The most the other side can take right after the move, less what the move itself took.
+export function offer(b, m) {
+  b.make(m); const h = loose(b).sort((x, y) => y.g - x.g)[0]; b.unmake(); return h ? { ...h, net: h.g - took(m) } : { at: -1, v: 0, net: -took(m), takes: [] };
+}
+// If they take: the most you win back with your next move, and whether you can checkmate, whichever way they take.
+function answer(b, takes) {
+  let back = Infinity, mate = true;
+  for (const t of takes) {
+    let most = 0, over = false; b.make(t);
+    for (const y of b.legal()) { if (mCap(y)) most = Math.max(most, b.see(y)); b.make(y); over ||= b.inCheck() && !b.legal().length; b.unmake(); }
+    b.unmake(); back = Math.min(back, most); mate &&= over;
+  }
+  return { back, mate };
+}
+// A gift: a knight or more that they can win for clearly less, put or left there on purpose with this move.
+// before: the position before their last move, to tell a piece that hung there all along from one that is offered now.
+// other: the engine's other choice. If that leaves the same piece hanging, giving it up wasn't the point of this move.
+// The least that counts is a knight for two pawns, or a rook for a bishop and a pawn, and it still has to be that much
+// after your best reply: winning it straight back is only a trade. Players under 1000 get credit for seeing even that
+// much, as on Chess.com, when they offer the very piece they moved.
+export const isNew = elo => (elo || 1000) < 1000;
+export function gift(b, m, before, elo, other) {
+  const got = took(m), hung = before ? loose(before) : [], young = isNew(elo), found = []; b.make(m);
+  for (const h of loose(b)) {
+    const v = VAL[h.v], moved = h.at === mTo(m), cheap = h.takes.some(t => (b.b[mFrom(t)] & 7) !== K && VAL[b.b[mFrom(t)] & 7] < v - 50), least = h.v >= R && cheap ? 60 : 115; if (h.g - got < least) continue;
+    if (!moved && hung.some(o => o.at === h.at && o.g >= h.g - 50)) continue;
+    const { back, mate } = answer(b, h.takes); if (mate || (moved ? young || back < v : v - got - back >= least)) found.push({ ...h, net: h.g - got, moved, mate });
+  }
+  b.unmake(); found.sort((x, y) => y.net - x.net); const o = other && b.find(other); let still = []; if (o) { b.make(o); still = loose(b); b.unmake(); }
+  const top = found.find(g => g.moved || g.mate || !still.some(h => h.at === g.at && h.g >= g.g - 50));
+  // What was lost anyway is no gift: another move has to lose clearly less. With more than one on offer, the biggest is the one to talk about.
+  return top && b.legal().some(x => x !== m && offer(b, x).net < Math.max(60, top.net - 115)) ? found[0] : null;
 }
 // Points the side that just moved loses along the reply line, counted where the captures stop; 99 for a checkmate.
 export function price(b, m, reply, after) {
@@ -53,18 +79,19 @@ const retake = (m, last) => !!(mCap(m) && last && mCap(last) && mTo(last) === mT
 
 // Every move of a game. look[i] is the engine's answer for the position before move i: { lines: [best, second best] },
 // each { uci, score, pv } with the score for the side to move. elo: [White, Black]. book[i]: move i is a known opening move.
-export function labels({ start, moves, look, elo = [0, 0], book = [] }) {
-  const b = new Board(start), cl = [], loss = []; let last = 0;
+// not: moves that may not be called Brilliant. Returns the labels, what each move lost, and the gift behind every Brilliant.
+export function labels({ start, moves, look, elo = [0, 0], book = [], not = new Set() }) {
+  const b = new Board(start), cl = [], loss = [], gifts = {}, fens = []; let last = 0;
   for (let i = 0; i < moves.length; i++) {
-    const m = b.find(moves[i]), side = b.turn === BLACK ? 1 : 0, E = cp => chance(cp, elo[side]);
+    const m = b.find(moves[i]), side = b.turn === BLACK ? 1 : 0, before = i ? new Board(fens[i - 1]) : null; fens.push(b.fen());
     const [best, next] = look[i].lines, after = look[i + 1].lines[0] ? -look[i + 1].lines[0].score : look[i + 1].over ?? 0;
-    const same = !!best && best.uci === moves[i], d = same || !best ? 0 : Math.max(0, E(best.score) - E(after)); let k = band(d);
+    const same = !!best && best.uci === moves[i], d = same || !best ? 0 : Math.max(0, chance(best.score) - chance(after)); let k = band(d);
     if (book[i]) k = 'K'; else if (b.legal().length === 1) k = 'F';
     else {
-      const was = cl[i - 1] || '-', now = same ? best.score : after; if (same) k = 'B';
-      if (d < .02 && brilliant(b, m, now, next)) k = '!';
-      else if (same && great(b, m, last, best, next, E, was)) k = 'R';
-      else if ('GI'.includes(k) && tricky(b, m, last, best, look[i + 1], elo[side ^ 1])) k = 'T';
+      const was = cl[i - 1] || '-', now = same ? best.score : after, g = next && !not.has(i) && brilliant(b, m, before, d, now, same ? next : best, elo[side]); if (same) k = 'B';
+      if (g) { k = '!'; gifts[i] = g; }
+      else if (same && great(m, last, best, next)) k = 'R';
+      else if ('GI'.includes(k) && tricky(b, m, last, best, look[i + 1], before)) k = 'T';
       else if ('MX'.includes(k)) {
         const cost = price(b, m, look[i + 1].lines[0] ? look[i + 1].lines[0].pv : [], after) >= 1;
         if (k === 'X' && !cost) k = 'M'; // a blunder loses material or lets a checkmate in
@@ -73,29 +100,29 @@ export function labels({ start, moves, look, elo = [0, 0], book = [] }) {
     }
     cl.push(k); loss.push('KF'.includes(k) ? 0 : d); b.make(m); last = m;
   }
-  return { cl: cl.join(''), loss };
+  return { cl: cl.join(''), loss, gifts };
 }
-// Brilliant, strictly: a real sacrifice that is the best or nearly the best move, doesn't leave you worse, and wasn't
-// needed: with the next best move the game must not have been won already.
-function brilliant(b, m, now, next) {
-  if (!next || now < -50 || next.score > 600) return false;
-  return !!sacrifice(b, m);
+// Brilliant: a gift that is the best or nearly the best move, doesn't leave you worse, and wasn't needed: with the best
+// other move you must not be five pawns ahead already, unless this one checkmates. Never while in check, never a promotion.
+function brilliant(b, m, before, d, now, other, elo) {
+  if (d >= (isNew(elo) ? .07 : .045) || now < -40 || (other.score > 500 && !(now > WON && other.score < WON)) || b.inCheck() || mPro(m)) return null;
+  return gift(b, m, before, elo, other.uci);
 }
-// Great: the one move that keeps or changes the result, right after a slip by the other side. Every other move would have
-// given a good part of it away. Picking up something that hangs there for free is only a good move, not a great one.
-function great(b, m, last, best, next, E, was) {
-  if (!next || retake(m, last) || !'IMSX'.includes(was) || (mCap(m) && b.see(m) >= 200)) return false;
-  const e = E(best.score), n = E(next.score);
-  return e - n >= .15 && ((e >= .65 && n < .6) || (e >= .42 && n < .32));
+// Great: the only good move. Every other one would be a mistake, you are still in the game after it, and the next best
+// move would not have won as well.
+function great(m, last, best, next) {
+  if (!next || retake(m, last)) return false; const e = chance(best.score), n = chance(next.score);
+  return e - n >= .1 && e >= .4 && n < .7;
 }
-// Tricky: not the best move, but a sacrifice or a double threat with a single good answer, and that answer is not simply
-// to take the piece.
-function tricky(b, m, last, best, then, elo) {
+// Tricky: not the best move, but it puts the other side in a hard spot. It offers a piece, attacks two at once or threatens
+// checkmate, and every answer but one is a mistake. If that answer is simply to take the piece, it isn't that tricky.
+function tricky(b, m, last, best, then, before) {
   if (retake(m, last) || !then || then.lines.length < 2) return false;
   if (threats(b, 90).some(t => t.to === mFrom(m))) return false; // a retreat
-  const [a, z] = then.lines; if (chance(a.score, elo) - chance(z.score, elo) < .2 || a.uci.slice(2, 4) === sqName(mTo(m))) return false;
-  const kind = x => { const s = sacrifice(b, x); if (s) return 'sacrifice'; b.make(x); const T = targets(b, mTo(x)).filter(q => (b.b[q] & 7) !== P), mate = threatensMate(b); b.unmake(); return mate ? 'mate' : T.length > 1 ? 'fork' : ''; };
-  const mine = kind(m), top = b.find(best.uci); return !!mine && (!top || kind(top) !== mine);
+  const [a, z] = then.lines, to = a.uci.slice(2, 4); if (chance(a.score) - chance(z.score) < .1 || to === sqName(mTo(m))) return false;
+  const kind = x => { const g = gift(b, x, before); if (g) return g; b.make(x); const T = targets(b, mTo(x)).filter(q => (b.b[q] & 7) !== P), mate = threatensMate(b); b.unmake(); return mate ? 'mate' : T.length > 1 ? 'fork' : ''; };
+  const mine = kind(m), top = b.find(best.uci), theirs = top ? kind(top) : ''; if (!mine || (mine.at !== undefined && to === sqName(mine.at))) return false;
+  return typeof mine === 'string' ? theirs !== mine : typeof theirs === 'string';
 }
 // Would the side that just moved checkmate next move if the other side passed?
 function threatensMate(b) {
@@ -104,10 +131,8 @@ function threatensMate(b) {
   return false;
 }
 
-// Accuracy for one side, from 0 to 100 with one decimal: how close the moves came to the engine's.
-const points = d => Math.max(0, Math.min(100, 103.1668 * Math.exp(-4.354 * d) - 3.1669)); // Lichess's curve for one move
+// Accuracy for one side, from 0 to 100 with one decimal: how close all the moves came to the engine's. The curve is fitted
+// to the numbers Chess.com gave more than 350 players, so it lands on the same scale: about 4 points off on average.
 export function accuracy(loss) {
-  if (!loss.length) return null;
-  const a = loss.map(points), mean = a.reduce((x, y) => x + y, 0) / a.length, harm = a.length / a.reduce((x, y) => x + 1 / Math.max(y, 1), 0);
-  return Math.round(10 * (.37 * mean + .63 * harm)) / 10;
+  return loss.length ? Math.round(1000 * (loss.reduce((a, d) => a + Math.exp(-3.4 * d), 0) / loss.length) ** 3.3) / 10 : null;
 }

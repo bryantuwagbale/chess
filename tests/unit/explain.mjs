@@ -34,7 +34,7 @@ const CASES = [
   ['won', { fen: '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', mv: 'a1a8', cl: 'B', was: 29999, now: 30000, line: 'a1a8' }, 'Checkmate. Their king is attacked and has nowhere to go.'],
   ['took', { fen: '4k3/8/8/3n4/8/8/P7/3RK3 w - - 0 1', mv: 'd1d5', cl: 'B', was: 500, now: 500, line: 'd1d5' }, 'Nothing guarded it.'],
   ['brilliant', { fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', mv: 'f3e5', cl: '!', was: 260, now: 260, tk: { 0: { s: 29997, won: '', l: pack(['g4d1', 'c4f7', 'e8e7', 'c3d5']) } } }, 'You let the queen on d1 go, on purpose. If they take it, checkmate follows in 2 moves.'],
-  ['great', { fen: '4k3/8/8/8/8/8/4P2r/4K2R w K - 0 1', mv: 'h1h2', cl: 'R', was: 500, now: 500, s2: { 0: -100 } }, 'The only good move. Nothing guarded it. It also gets your rook out of the attack. With any other move, your winning chances drop from 81% to 43%.'],
+  ['great', { fen: '4k3/8/8/8/8/8/4P2r/4K2R w K - 0 1', mv: 'h1h2', cl: 'R', was: 500, now: 500, s2: { 0: -100 } }, 'The only good move. Nothing guarded it. It also gets your rook out of the attack. Any other move drops your winning chances from 88% to 40%.'],
   ['', { fen: START, mv: 'e2e4', cl: 'K', open: 'Kings Pawn Opening' }, 'The last standard opening move. This is the Kings Pawn Opening.']
 ];
 const seen = new Set();

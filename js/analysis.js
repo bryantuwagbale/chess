@@ -4,10 +4,9 @@ import { Board, BLACK, START, say, uci, parsePGN } from './core.js';
 import { causeOf, lossText } from './coach.js';
 import { think } from './think.js';
 import { fish } from './fish.js';
-import { labels, accuracy, chance, sacrifice, WON } from './labels.js';
+import { labels, accuracy, chance, isNew, WON } from './labels.js';
 import { store, today } from './store.js';
 import { settle, lineTally, pack } from './line.js';
-import { bookKey } from './bot.js';
 
 export const V = 2; // the version of a full review. Games with an older one are read again.
 export const opens = r => !!r && r.fv > V - 1; // a review in today's form, by Stockfish or by the app's own engine
@@ -21,8 +20,12 @@ export const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = 
 export const plain = (start, moves, o) => o.pv > 2 ? think(start, moves, { depth: 5, ms: 1500, all: true })
   : think(start, moves, o.nodes > QUICK ? { depth: 7, ms: 900 } : { depth: 6, ms: 280 }).then(r => ({ ...r, lines: r.lines.slice(0, 1) }));
 
+// The opening book: the positions on the way of every named opening, as short keys (made by tools/openings.mjs).
+export const spot = b => (b.lo >>> 0).toString(36);
 let BOOK = null;
-const loadBook = () => BOOK || (BOOK = fetch('data/book.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));
+const loadBook = () => BOOK || (BOOK = fetch('data/openings.json').then(r => r.ok ? r.json() : '').then(t => new Set(t.split(' '))).catch(() => new Set()));
+// What you are up, at worst, after your next move and their answer to it.
+const upAfter = (b, line, us) => { const c = new Board(b.fen()); let low = c.material(us); line.slice(0, 2).forEach((u, i) => { if (c.play(u)) low = i ? Math.min(low, c.material(us)) : c.material(us); }); return low; };
 
 // Read the tags: which side, how it ended, rating, date
 const ENDED = [['checkmate', /checkmate/], ['resignation', /resign/], ['abandoned', /abandon/], ['stalemate', /stalemate/], ['repetition', /repetition/], ['agreement', /agree/], ['insufficient', /insufficient/], ['fifty', /50/], ['time', /time/]];
@@ -42,31 +45,34 @@ export async function analyse(start, moves, me, { onStep = () => { }, stop = () 
   for (let i = 0; i <= n; i++) { // a look at every position: the one before each move, and the last
     if (i) {
       const m = b.find(moves[i - 1]); if (!m) { n = i - 1; break; }
-      if (inBook) { const e = book[bookKey(b)]; inBook = !!e && e.split(' ').some(x => { const [u, c] = x.split(':'); return u === moves[i - 1] && +c >= 30; }); } known.push(inBook); b.make(m);
+      b.make(m); inBook = inBook && book.has(spot(b)); known.push(inBook);
     }
     fens.push(b.fen()); full.push(b.full); look.push(b.legal().length ? await at(i, QUICK, { fresh: !i }) : { lines: [], over: b.inCheck() ? 30000 : 0 }); if (stop()) return null;
     onStep(.6 * i / Math.max(1, n));
   }
-  const mv = moves.slice(0, n), all = () => labels({ start, moves: mv, look, elo, book: known }); let L = all();
+  const mv = moves.slice(0, n), not = new Set(), all = () => labels({ start, moves: mv, look, elo, book: known, not }); let L = all();
   // The moves that cost something, the special ones and the close calls are looked at again, harder, before and after the move. A label has to survive that.
   const done = new Map(), todo = () => { const o = new Map(); for (let k = 0; k < n; k++) { const need = L.cl[k] === '!' ? SURE : 'MSXRT'.includes(L.cl[k]) || L.loss[k] > .06 ? DEEP : 0; for (const i of [k, k + 1]) if (need > (done.get(i) || 0) && look[i].lines.length) o.set(i, Math.max(need, o.get(i) || 0)); } return [...o].sort((x, y) => x[0] - y[0]); };
   for (let round = 0, list = todo(); list.length && round < 4; round++, list = todo()) {
     for (const [j, [i, nodes]] of list.entries()) { look[i] = await at(i, nodes); done.set(i, nodes); if (stop()) return null; if (!round) onStep(.6 + .3 * (j + 1) / list.length); }
     L = all();
   }
-  const { cl, loss } = L, turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0], cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8));
+  const turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0], cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8));
   const rp = {}, bl = {}, s2 = {}, tk = {};
+  for (const [i, s] of Object.entries(L.gifts)) { // a Brilliant is explained by what happens when the gift is taken
+    const k = +i, x = new Board(fens[k]), us = x.turn, had = x.material(us); x.play(mv[k]);
+    const t = s.takes.find(y => best(k + 1) && uci(y) === best(k + 1).uci) || s.takes[0], r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1 }), l = r.lines[0]; if (stop()) return null; x.make(t); if (!l) continue;
+    if (!s.moved && !s.mate && l.score < WON && !isNew(elo[us === BLACK ? 1 : 0]) && upAfter(x, l.pv, us) >= had - 50) { not.add(k); continue; } // the very next move wins it all back: a neat tactic, but no sacrifice
+    const w = lineTally(x.fen(), settle(x.fen(), l.pv), us); tk[k] = { s: l.score, won: w.net > 0 && w.net * 100 >= s.net - 50 ? w.s.replace(/^you've won /, '') : '', l: pack([uci(t), ...l.pv.slice(0, 9)]) };
+  }
+  if (not.size) L = all(); const { cl, loss } = L;
   for (let k = 0; k < n; k++) { // what the explanations need: how it goes on after the move, and how it could have gone
     if ('IMSX!RT'.includes(cl[k]) && best(k + 1)) rp[k] = cut(best(k + 1)); if ('IMSX'.includes(cl[k]) && best(k)) bl[k] = cut(best(k));
     if (cl[k] === 'R' && look[k].lines[1]) s2[k] = look[k].lines[1].score;
-    if (cl[k] !== '!') continue;
-    const x = new Board(fens[k]), m = x.find(mv[k]), s = sacrifice(x, m); if (!s) continue; // a sacrifice is explained by what happens when it is taken
-    x.make(m); const t = x.legal(s.by).find(y => x.see(y) >= s.net && ((y >> 7) & 127) === s.at); if (!t) continue; const r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1 }); if (stop()) return null;
-    x.make(t); if (r.lines[0]) { const w = lineTally(x.fen(), settle(x.fen(), r.lines[0].pv), x.turn); tk[k] = { s: r.lines[0].score, won: w.net > 0 && w.net * 100 >= s.net - 50 ? w.s.replace(/^you've won /, '') : '', l: pack([uci(t), ...r.lines[0].pv.slice(0, 9)]) }; }
   }
-  const lost = [[], []]; for (let i = 0; i < n; i++) if (!'KF'.includes(cl[i])) lost[side(i) === BLACK ? 1 : 0].push(loss[i]);
+  const lost = [[], []]; for (let i = 0; i < n; i++) lost[side(i) === BLACK ? 1 : 0].push(loss[i]);
   // Your turning points: the costliest moves that had a clearly better answer, as positions to solve.
-  const S = me === BLACK ? 1 : 0, E = cp => chance(cp, elo[S]), found = []; for (let i = 0; i < n; i++) if (side(i) === me && full[i] >= 3 && 'MSX'.includes(cl[i]) && loss[i] >= .12 && E(best(i).score) > .2) found.push(i);
+  const E = chance, found = []; for (let i = 0; i < n; i++) if (side(i) === me && full[i] >= 3 && 'MSX'.includes(cl[i]) && loss[i] >= .12 && E(best(i).score) > .2) found.push(i);
   const tp = [];
   for (const i of [...found].sort((x, y) => loss[y] - loss[x])) {
     if (tp.length === 3) break;

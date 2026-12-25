@@ -18,11 +18,11 @@ Each move you play sounds and feels like what it did: a quiet move, a capture, c
 
 ## How a move gets its label
 
-The rules are the ones [Chess.com publishes](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc), as far as they are public. Stockfish reads every position, and what counts is how much of a player's winning chance a move gave away: nothing is Best, up to 2% Excellent, 5% Good, 10% Inaccuracy, 20% Mistake, more is a Blunder. A mistake right after the opponent's own is a Miss.
+The rules are the ones [Chess.com publishes](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc), as far as they are public. Stockfish reads every position, and what counts is how much of a player's winning chance a move gave away: nothing is Best, up to 2% Excellent, 5% Good, 10% Inaccuracy, 20% Mistake, more is a Blunder. A mistake right after the opponent's own is a Miss. Opening moves are Book as long as the position has a name.
 
-- **Brilliant** is strict on purpose. The move has to be (nearly) the best one, give up real material that can be taken for free, leave its player no worse off, and the game must not be won already without it. When in doubt, it isn't one.
-- **Great** is the one good move at a moment that decides the game.
-- **Tricky** is a sound move with a threat that is easy to miss.
+- **Brilliant** is strict on purpose. The move has to be (nearly) the best one and give up a knight or more on purpose, in a way that the next move doesn't simply win back. It may not leave its player worse off, and the game must not be won already without it. When in doubt, it isn't one.
+- **Great** is the only good move: every other one would have been a mistake, and taking back doesn't count.
+- **Tricky** is a sound move with a threat to which only one answer is good.
 
 Chess.com doesn't publish everything, so a label can differ from theirs now and then. Where Chess.com has its own accuracy for a game, the app shows that one.
 
@@ -39,6 +39,7 @@ The repo root is the app that GitHub Pages serves. How to build, test and ship i
 ## Credits
 
 - Positions and puzzles: the [Lichess open database](https://database.lichess.org/), CC0.
+- Names of openings, for the Book label: the [Lichess chess-openings list](https://github.com/lichess-org/chess-openings), CC0.
 - Game review: [Stockfish 18](https://github.com/official-stockfish/Stockfish) as [Stockfish.js](https://github.com/nmrugg/stockfish.js), GPLv3, unchanged in `engine/` with its license.
 - Chess pieces: Colin M.L. Burnett, CC BY-SA 3.0.
 - Font: Archivo, SIL Open Font License, loaded from Google Fonts. The tests use a copy in `tests/fixtures/`.
