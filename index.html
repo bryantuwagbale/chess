@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="1c42650935">
+<meta name="app-version" content="f53fc2b8ba">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -243,7 +243,8 @@ html.app.fit #board{width:min(100%,max(288px,calc(var(--app-h) - 330px - var(--s
 #splash :is(div,i,svg){position:absolute;left:50%}
 #splash .room{inset:0;animation:s-room var(--t)}
 #splash .wall{inset:0 0 auto;height:var(--base);overflow:hidden;background:linear-gradient(180deg,#12151d,#161a26)}
-#splash .glow{bottom:calc(var(--u)*-9);width:calc(var(--u)*85);height:calc(var(--u)*85);margin-left:calc(var(--u)*-42.5);border-radius:50%;background:linear-gradient(180deg,#949df6,#4a5292 80%);box-shadow:0 0 calc(var(--u)*24) #8790ec3d;transform-origin:50% calc(100% - var(--u)*9);animation:s-glow var(--t)}
+#splash .glow{bottom:calc(var(--u)*-9);width:calc(var(--u)*85);height:calc(var(--u)*85);margin-left:calc(var(--u)*-42.5);border-radius:50%;background:linear-gradient(180deg,#949df6,#4a5292 80%);transform-origin:50% calc(100% - var(--u)*9);animation:s-glow var(--t)}
+#splash .glow::before{content:"";position:absolute;inset:calc(var(--u)*-30);background:radial-gradient(closest-side,#8790ec00 58%,#8790ec18 58.6%,#8790ec0f 67%,#8790ec08 75%,#8790ec03 84%,#8790ec00)} /* a wide box-shadow shows square edges in Chromium */
 #splash .floor{inset:var(--base) 0 0;background:radial-gradient(calc(var(--u)*44) calc(var(--u)*22) at 50% 0,#8790ec2e,#8790ec00),linear-gradient(180deg,#191d2a,#0f1117 calc(var(--u)*34))}
 #splash .cast{top:var(--base);width:0;height:0;animation:s-room var(--t),s-cast var(--t)}
 #splash .cast svg{left:calc(var(--u)*-18.5);top:calc(var(--u)*-59.5);width:calc(var(--u)*37);height:calc(var(--u)*59.5);overflow:visible;fill:#10121a}
