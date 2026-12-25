@@ -11,7 +11,7 @@ The owner uses it only as a Home Screen app on an iPhone 17 Pro Max (iOS 27). De
 | Path | What it is |
 |---|---|
 | `index.html` | All markup and all CSS (tokens at the top of the `<style>`). |
-| `js/` | The app, one module per job. `app.js` boots tabs and state; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
+| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
 | `data/` | Training positions, opening book, model games. Generated offline from the Lichess open database; don't hand-edit. `openings.json` holds the positions of every named opening, for the Book label (`tools/openings.mjs` makes it from Lichess's list of openings). |
 | `engine/` | Stockfish 18 for the game review, as published by [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPLv3, unchanged, license next to it). The 7 MB `.wasm` loads with the first review and then stays on the phone, in a cache of its own that app updates keep. |
 | `icons/`, `splash/` | App icons and iOS launch images (made by `tools/app_icon.py` and `tools/splash.py`). |
@@ -51,7 +51,8 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
 
 - Browser tests run as the owner's phone: 440x956 CSS px at 3x, `navigator.standalone`, 62px status bar, 34px home
   indicator (`harness.Phone`). `Phone(haptics='iphone')` makes Chromium look like iOS Safari for the tap trick,
-  `'android'` records `navigator.vibrate`, `motion=False` is Reduce Motion, `app=False` is Safari's page area.
+  `'android'` records `navigator.vibrate`, `motion=False` is Reduce Motion, `app=False` is Safari's page area. Tests skip the
+  opening; `opening=True` plays it.
 - `tests/browser/test_screens.py` goes through every screen with saved, made-up data that is hard on the layout: names of
   25 letters, four-digit ratings, the longest explanations. It fails on an error, a missing file, text a person can't
   read in full, or a sentence or button behind the clock or the tabs. Give a new screen, card or message a line there.
@@ -112,7 +113,10 @@ when asked; it isn't part of shipping.
 **Device and layout**
 - One target: iPhone 17 Pro Max Home Screen app. Full-screen, portrait, safe areas honored (`--sat`/`--sab`), the tab
   bar on the bottom. Pinch and double-tap zoom are off in the Home Screen app (Safari stays zoomable).
-- Launch images and an in-app opening screen draw the same flat pawn in the same place, so launch to app is seamless.
+- The opening (`#splash` in `index.html`, `js/opening.js`) is the app's own idea, not Chess.com's: a small pawn casts a queen's
+  shadow, because every pawn can become one. It starts as the launch image, with the same flat pawn in the same place, so
+  launch to app is seamless: change one and the other must follow. It plays for 1.5 s while the app loads, melts into the
+  first screen, and a tap skips it. The first puzzle's opening move waits for it (`opened`).
 - Nothing may shift layout while the app works in the background (the Review status line keeps its space; rows keep
   one height).
 
@@ -134,6 +138,7 @@ when asked; it isn't part of shipping.
 - Clean enough to impress a senior engineer, never flashy. One set of curves and timings (`--e-*` in `index.html`,
   `js/motion.js`). Pieces slide by distance; captures fade under the capturer; long jumps cross-fade; a dropped piece
   settles straight down (no boomerang). Everything turns off with Reduce Motion.
+- The opening moves only `transform` and `opacity`, from the first paint, so it stays smooth while the scripts load.
 - No screen shake. A wrong answer gets a red ring, a low tone and a "nope" buzz instead.
 
 **Sound and touch**
@@ -165,6 +170,10 @@ when asked; it isn't part of shipping.
 
 ## Gotchas
 
+- A new version reloads the page once, a moment after launch, and the old page can stay up for another second. `keep()` in
+  `js/opening.js` leaves a note in `sessionStorage` as that page goes, and the small script under `#splash` reads it: the opening goes
+  on where it was, or doesn't come back. It never plays twice.
+- In a test with the service worker on, don't use Playwright's `route()`: Chromium then installs the offline copy anew on every load.
 - GitHub Pages sends `Cache-Control: max-age=600`. The service worker installs with `cache: 'reload'` and `?v=` so a
   new version never stores old files. `tests/browser/test_sw.py` guards this.
 - The cache name prefix `climb-` is historic (the app was once called Climb). Keep it, or phones keep a dead cache.

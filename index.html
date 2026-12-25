@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="cbf64ff062">
+<meta name="app-version" content="1c42650935">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -236,10 +236,27 @@ html.app,html.app body{overscroll-behavior:none}
 html.app.fit body{min-height:var(--app-h)}
 html.app.fit nav{top:var(--app-h);bottom:auto;transform:translateY(-100%)}
 html.app.fit #board{width:min(100%,max(288px,calc(var(--app-h) - 330px - var(--sab) - var(--sat) - var(--lift))))}
-/* Opening screen: the launch image's pawn at the same size and place, gone once the first screen has drawn */
-#splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:#000;transition:opacity .32s var(--e-out),visibility 0s .32s}
-#splash svg{width:96px;height:120px}
+/* The opening. It begins as the iOS launch image: the pawn at the same size and place, on black. Then a light comes on behind it, its shadow grows up the
+   wall and opens a crown, and the name appears. Only transform and opacity move, so it runs smoothly while the app loads. js/opening.js ends it. */
+#splash{--u:min(1vw,4.4px);--base:calc(50% + 60px);--t:1.5s var(--at,0s) both;position:fixed;inset:0;z-index:200;overflow:hidden;background:#000;transition:opacity .3s var(--e-out),visibility 0s .3s}
 #splash.out{opacity:0;visibility:hidden}
+#splash :is(div,i,svg){position:absolute;left:50%}
+#splash .room{inset:0;animation:s-room var(--t)}
+#splash .wall{inset:0 0 auto;height:var(--base);overflow:hidden;background:linear-gradient(180deg,#12151d,#161a26)}
+#splash .glow{bottom:calc(var(--u)*-9);width:calc(var(--u)*85);height:calc(var(--u)*85);margin-left:calc(var(--u)*-42.5);border-radius:50%;background:linear-gradient(180deg,#949df6,#4a5292 80%);box-shadow:0 0 calc(var(--u)*24) #8790ec3d;transform-origin:50% calc(100% - var(--u)*9);animation:s-glow var(--t)}
+#splash .floor{inset:var(--base) 0 0;background:radial-gradient(calc(var(--u)*44) calc(var(--u)*22) at 50% 0,#8790ec2e,#8790ec00),linear-gradient(180deg,#191d2a,#0f1117 calc(var(--u)*34))}
+#splash .cast{top:var(--base);width:0;height:0;animation:s-room var(--t),s-cast var(--t)}
+#splash .cast svg{left:calc(var(--u)*-18.5);top:calc(var(--u)*-59.5);width:calc(var(--u)*37);height:calc(var(--u)*59.5);overflow:visible;fill:#10121a}
+#splash .cast .leaf{transform-origin:50% 40.67%;transform:rotate(var(--a));animation:s-leaf var(--t)}
+#splash .piece{top:calc(50% - 60px);width:96px;height:120px;margin-left:-48px}
+#splash .mirror{top:calc(var(--base) + 3px);transform:scaleY(-1);opacity:.22;-webkit-mask-image:linear-gradient(0deg,#000,transparent 60%);mask-image:linear-gradient(0deg,#000,transparent 60%)}
+#splash .title{top:calc(var(--base) + var(--u)*24);width:calc(var(--u)*62);height:calc(var(--u)*6.6);margin-left:calc(var(--u)*-31);fill:var(--ink);animation:s-title var(--t)}
+#splash.plain{background:inherit}#splash.plain>*{display:none}
+@keyframes s-room{0%,5%{opacity:0;animation-timing-function:var(--e-move)}25%{opacity:1}}
+@keyframes s-glow{0%,5%{transform:scale(.36);animation-timing-function:var(--e-move)}45%{transform:none}}
+@keyframes s-cast{0%,8%{transform:scale(.55,.46);animation-timing-function:var(--e-move)}50%{transform:none}}
+@keyframes s-leaf{0%,38%{transform:rotate(0) scale(.6);animation-timing-function:var(--e-out)}72%{transform:rotate(var(--a)) scale(1)}}
+@keyframes s-title{0%,50%{opacity:0;transform:translateY(8px);animation-timing-function:var(--e-out)}80%{opacity:1;transform:none}}
 /* Game rows: a soft tint and a Material icon per result. The icon tells results apart without color too. */
 .ic{width:22px;height:22px;flex:none;fill:currentColor}
 .row>span{flex:1 1 auto}
@@ -468,7 +485,7 @@ nav a[aria-current] svg{animation:tabpop .36s var(--e-out)}
 .try{display:grid;gap:10px;padding:6px 0 8px}.try>span{font-weight:600}.try>span small{display:block;font-size:13px;font-weight:450;color:var(--soft);margin-top:2px}
 .pills{display:flex;flex-wrap:wrap;gap:8px}.pills button:not(.sq){min-height:40px;padding:0 15px;border-radius:999px;border:0;background:var(--raise);font-weight:650;transition:background-color .18s var(--e-out),color .18s var(--e-out)}
 .pills button:not(.sq):active{background:var(--go);color:var(--pen);transition-duration:0s}
-@media(prefers-reduced-motion:reduce){#splash,button:not(.sq),nav a{transition:none}button:not(.sq):active:not(:disabled),nav a:active{transform:none}}
+@media(prefers-reduced-motion:reduce){#splash,button:not(.sq),nav a{transition:none}#splash>:not(.piece){display:none}button:not(.sq):active:not(:disabled),nav a:active{transform:none}}
 @media(min-width:860px){#sheet{margin:auto;border-radius:22px;padding:26px}}
 #panel .small+.acts{margin-top:10px}
 /* On a phone the card after an answer is tight: the sentence over the board stays clear of the clock while the buttons clear the tabs (see bring() in stage.js) */
@@ -480,7 +497,19 @@ details.paste>:is(.two,.wide,#pstate:not(:empty)){margin-top:14px}
 </style>
 </head>
 <body data-tab="train">
-<div id="splash" aria-hidden="true"><svg viewBox="126 92 260 326"><defs><clipPath id="splash-r"><rect x="256" y="0" width="512" height="512"/></clipPath></defs><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#aab2ff"/><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#8790ec" clip-path="url(#splash-r)"/></svg></div>
+<div id="splash" aria-hidden="true">
+<div class="room"><div class="wall"><i class="glow"></i></div><i class="floor"></i><svg class="piece mirror" viewBox="126 92 260 326"><use href="#splash-pawn"/></svg></div>
+<div class="cast"><svg viewBox="126 0 260 418"><path d="M256 22a52 52 0 0 1 34.6 91h10.4a12 12 0 0 1 0 24h-13c4 80 24 146 66 185.5h-196c42-39.5 62-105.5 66-185.5h-13a12 12 0 0 1 0-24h10.4a52 52 0 0 1 34.6-91zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z"/></svg><svg class="leaf" style="--a:-28deg" viewBox="126 0 260 418"><path d="M252 170c0-20-1-35-4.5-62c-4.5-18-15.5-33-15.5-66c0-30 14-58 19-88a11.5 11.5 0 1 1 10 0c5 30 19 58 19 88c0 33-11 48-15.5 66c-3.5 27-4.5 42-4.5 62z"/></svg><svg class="leaf" style="--a:-14deg" viewBox="126 0 260 418"><path d="M252 170c0-20-1-35-4.5-62c-4.5-18-15.5-33-15.5-66c0-30 14-58 19-88a11.5 11.5 0 1 1 10 0c5 30 19 58 19 88c0 33-11 48-15.5 66c-3.5 27-4.5 42-4.5 62z"/></svg><svg class="leaf" style="--a:0deg" viewBox="126 0 260 418"><path d="M252 170c0-20-1-35-4.5-62c-4.5-18-15.5-33-15.5-66c0-30 14-58 19-88a11.5 11.5 0 1 1 10 0c5 30 19 58 19 88c0 33-11 48-15.5 66c-3.5 27-4.5 42-4.5 62z"/></svg><svg class="leaf" style="--a:14deg" viewBox="126 0 260 418"><path d="M252 170c0-20-1-35-4.5-62c-4.5-18-15.5-33-15.5-66c0-30 14-58 19-88a11.5 11.5 0 1 1 10 0c5 30 19 58 19 88c0 33-11 48-15.5 66c-3.5 27-4.5 42-4.5 62z"/></svg><svg class="leaf" style="--a:28deg" viewBox="126 0 260 418"><path d="M252 170c0-20-1-35-4.5-62c-4.5-18-15.5-33-15.5-66c0-30 14-58 19-88a11.5 11.5 0 1 1 10 0c5 30 19 58 19 88c0 33-11 48-15.5 66c-3.5 27-4.5 42-4.5 62z"/></svg></div>
+<svg class="piece" viewBox="126 92 260 326"><defs><clipPath id="splash-r"><rect x="256" y="0" width="512" height="512"/></clipPath></defs><g id="splash-pawn"><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#aab2ff"/><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z" fill="#8790ec" clip-path="url(#splash-r)"/></g></svg>
+<svg class="title" viewBox="10 -145 1437 147"><path d="M87 2q-25 0-42-8q-18-7-26-23q-9-16-9-40q0-35 20-53q20-18 58-18q21 0 37 7q16 6 25 19q9 13 9 31h-37q0-9-5-15q-4-6-12-9q-7-4-18-4q-13 0-21 5q-8 5-13 13q-4 9-4 21v7q0 12 4 20q5 9 13 14q8 4 21 4q11 0 19-3q8-3 13-9q4-6 4-15h36q0 18-9 30q-9 13-25 20q-16 6-38 6zM181 0v-145h35v52h2q4-5 10-8q5-4 12-5q7-2 14-2q13 0 22 5q9 4 14 13q4 9 4 23v67h-35v-62q0-5-1-8q-1-4-4-6q-2-3-6-4q-3-1-8-1q-7 0-12 3q-6 3-9 8q-3 5-3 12v58zM378 2q-20 0-34-5q-14-6-22-19q-7-12-7-31q0-18 7-31q8-12 22-18q14-6 33-6q19 0 33 6q14 6 21 18q7 12 7 30v8h-88q1 9 4 14q3 6 9 9q6 2 15 2q5 0 10-1q4-1 8-3q3-2 5-5q2-3 2-7h35q0 9-5 16q-4 8-12 13q-8 5-18 8q-11 2-25 2zM351-65h51q0-5-2-8q-2-4-5-7q-3-2-7-3q-5-2-10-2q-8 0-14 3q-6 2-9 7q-4 4-4 10zM510 2q-11 0-22-2q-10-2-18-6q-8-4-12-10q-5-6-5-15q0 0 0-1q0-1 0-2h35q0 1 0 1q0 1 0 1q0 5 3 7q3 3 8 4q5 2 11 2q5 0 10-1q5-1 9-3q4-2 4-6q0-4-5-6q-5-2-13-4q-7-1-17-2q-8-2-15-4q-8-2-14-5q-6-4-9-10q-4-5-4-14q0-9 4-16q5-6 12-10q8-4 18-6q10-2 21-2q10 0 20 2q9 2 17 5q7 4 11 10q5 5 5 13q0 1 0 2q0 1-1 1h-34v-1q0-3-2-6q-3-2-7-3q-4-1-9-1q-3 0-6 0q-4 1-7 1q-3 1-6 3q-2 2-2 4q0 4 4 5q4 2 10 3q6 1 13 2q9 2 18 4q8 1 16 5q7 3 11 9q5 6 5 16q0 11-5 18q-4 7-12 11q-7 4-18 6q-10 1-22 1zM638 2q-11 0-21-2q-10-2-18-6q-8-4-13-10q-4-6-4-15q0 0 0-1q0-1 0-2h34q0 1 0 1q0 1 0 1q0 5 3 7q3 3 8 4q5 2 11 2q5 0 10-1q6-1 9-3q4-2 4-6q0-4-5-6q-4-2-12-4q-8-1-17-2q-8-2-16-4q-7-2-13-5q-6-4-10-10q-4-5-4-14q0-9 5-16q4-6 12-10q7-4 17-6q10-2 22-2q10 0 19 2q10 2 17 5q7 4 12 10q4 5 4 13q0 1 0 2q0 1 0 1h-34v-1q0-3-3-6q-2-2-7-3q-4-1-9-1q-3 0-6 0q-3 1-7 1q-3 1-5 3q-2 2-2 4q0 4 3 5q4 2 10 3q6 1 14 2q8 2 17 4q9 1 16 5q7 3 12 9q4 6 4 16q0 11-4 18q-4 7-12 11q-8 4-18 6q-11 1-23 1zM809 0v-118h-54v-19h130v19h-54v118zM890 0v-105h17l1 18h2q1-5 5-10q3-4 9-8q5-3 13-3q3 0 6 1q3 0 5 1v18h-9q-8 0-13 3q-6 3-9 7q-3 5-5 11q-1 6-1 12v55zM995 2q-7 0-14-1q-7-1-12-5q-6-3-9-9q-3-6-3-14q0-12 6-19q6-7 17-11q11-3 26-5q14-1 32-1v-8q0-7-3-12q-2-4-9-6q-6-2-17-2q-9 0-15 2q-6 1-9 5q-3 3-3 7v3h-20q0-1 0-2q0-1 0-2q0-9 5-16q6-7 17-10q11-4 27-4q16 0 26 4q10 4 16 11q5 7 5 19v53q0 3 2 5q1 2 5 2h8v13q-2 1-6 2q-5 1-9 1q-7 0-11-2q-4-2-5-6q-2-4-3-9h-1q-5 6-11 10q-7 3-15 5q-8 2-17 2zM1000-14q7 0 13-2q7-2 13-5q5-4 8-9q4-5 4-11v-7q-20 0-33 1q-14 2-20 6q-7 4-7 13q0 5 3 8q3 3 8 4q5 2 11 2zM1088-125v-20h21v20zM1088 0v-105h21v105zM1137 0v-105h16l2 17h2q5-7 11-12q6-4 14-6q7-2 14-2q13 0 21 4q9 4 13 12q5 9 5 22v70h-20v-66q0-7-2-12q-2-5-5-7q-4-3-8-4q-5-1-11-1q-8 0-15 4q-8 3-12 10q-5 7-5 16v60zM1313 2q-18 0-30-6q-13-5-19-18q-6-12-6-31q0-18 6-30q6-13 19-19q12-6 30-6q17 0 29 6q12 6 17 18q6 11 6 28v9h-86q0 11 4 19q4 7 12 11q8 3 18 3q7 0 12-2q6-1 10-4q4-3 7-7q2-4 3-9h20q0 8-4 15q-3 7-10 12q-6 5-16 8q-10 3-22 3zM1279-62h65q0-8-2-14q-3-5-7-9q-5-3-10-5q-6-1-13-1q-9 0-17 3q-7 3-11 9q-4 7-5 17zM1389 0v-105h17l1 18h2q1-5 5-10q3-4 8-8q6-3 14-3q3 0 6 1q3 0 5 1v18h-9q-8 0-13 3q-6 3-9 7q-4 5-5 11q-2 6-2 12v55z"/></svg>
+</div>
+<script>
+try { // before the first paint
+  const el = document.getElementById('splash'), at = sessionStorage.opening, short = screen.height - innerHeight; delete sessionStorage.opening;
+  if (at === 'over') el.className = 'plain'; else if (at) el.style.setProperty('--at', `-${at}ms`); // back from the reload for a new version: see keep() in js/opening.js
+  if (navigator.standalone && short > 30 && short <= 100) el.style.height = screen.height + 'px'; // iOS laid the app out short (see fit() in js/app.js): stay where the launch image is
+} catch { }
+</script>
 <header class="top"><span id="brand">Chess Trainer</span><span id="now"></span></header>
 <nav aria-label="Sections">
   <span class="ind" aria-hidden="true"></span>

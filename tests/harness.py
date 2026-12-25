@@ -83,16 +83,18 @@ ANDROID_VIBRATE = "Object.defineProperty(Navigator.prototype, 'vibrate', { value
 # engine for this share of the work, so a review takes a second here instead of half a minute.
 WORK = 0.01
 HOOKS = f"window.__feel = []; window.__buzz = []; window.__ticks = []; window.__vib = []; window.__work = {WORK};"
+# The opening plays for a second and a half. Tests start without it, like the app after its reload for a new version.
+NO_OPENING = "try { sessionStorage.opening = 'over'; } catch { }"
 QUIET_ERRORS = ('ERR_', '404')  # the mock's 404s are expected
 
 
 class Phone:
-    """One page on the phone. app=False is the same phone in Safari's page area; haptics='iphone' or 'android'."""
-    def __init__(self, w=W, h=H, app=True, motion=True, haptics=None, mock=True, dpr=3, sw=False):
+    """One page on the phone. app=False is the same phone in Safari's page area; haptics='iphone' or 'android'; opening=True plays the opening."""
+    def __init__(self, w=W, h=H, app=True, motion=True, haptics=None, mock=True, dpr=3, sw=False, opening=False):
         self.pw = sync_playwright().start(); self.br = launch(self.pw); self.hits = []; self.errors = []
         self.cx = self.br.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, is_mobile=True, has_touch=True,
                                       service_workers='allow' if sw else 'block', reduced_motion='no-preference' if motion else 'reduce')
-        init = HOOKS + (HOME_SCREEN if app else '') + {'iphone': IPHONE_TAPS, 'android': ANDROID_VIBRATE}.get(haptics, '')
+        init = HOOKS + ('' if opening else NO_OPENING) + (HOME_SCREEN if app else '') + {'iphone': IPHONE_TAPS, 'android': ANDROID_VIBRATE}.get(haptics, '')
         self.cx.add_init_script(init)
         if app: self.cx.add_init_script(SAFE_AREAS)
         self.cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), font)

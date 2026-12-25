@@ -8,6 +8,7 @@ import { play } from './play.js';
 import { review } from './review.js';
 import { sync } from './sync.js';
 import { climb } from './climb.js';
+import { keep } from './opening.js';
 
 // Opened from the Home Screen: the CSS then clears the status bar's blur and fills the screen.
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) document.documentElement.classList.add('app');
@@ -62,19 +63,9 @@ function gap() { const de = document.documentElement; if (innerWidth < 860) de.s
 fit(); gap(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { fit(); gap(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { fit(); sync.start(); } }); setTimeout(fit, 400);
 // On its own site (not inside Claude): keeps working offline. The Home Screen tags are in index.html, so iOS sees them before it lays out the app.
 if (window.top === window && !window.claude) {
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) addEventListener('load', () => { const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } }); navigator.serviceWorker.register('sw.js').catch(() => { }); }); // a new version takes over on the next open, with one reload
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) addEventListener('load', () => { const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; keep(); location.reload(); } }); navigator.serviceWorker.register('sw.js').catch(() => { }); }); // a new version takes over on the next open, with one reload
   // Coming back to the app (not only reopening it) also checks for a new version, at most once a minute.
   let checked = Date.now(); document.addEventListener('visibilitychange', () => { if (document.hidden || !navigator.serviceWorker?.controller || Date.now() - checked < 60e3) return; checked = Date.now(); navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { }); });
 }
 window.claude?.hot?.snapshot?.(() => ({ tab: here(), draft: review.draft }));
 window.claude?.hot?.ready?.(d => { if (d && d.draft && !review.draft) { review.draft = d.draft; if ($('#pgn')) $('#pgn').value = d.draft; } });
-// Opening screen: matches the iOS launch image, then fades once the first screen has drawn.
-const splash = document.getElementById('splash');
-if (splash) {
-  if (window.claude || window.top !== window) splash.remove();
-  else {
-    const t0 = performance.now(), drawn = () => document.querySelector('#stage:not([hidden]) #board .man') || document.querySelector('main > section:not([hidden]):not(#stage) h1');
-    const tick = () => { const ms = performance.now() - t0; if ((drawn() && ms > 300) || ms > 4000) { splash.classList.add('out'); setTimeout(() => splash.remove(), 400); } else requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-  }
-}
