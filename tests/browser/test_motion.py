@@ -23,8 +23,7 @@ steady = lambda d: all(d[i + 1] <= d[i] + .6 for i in range(len(d) - 1))
 
 # 1. a reviewed game: step forward through 40 moves
 ph = Phone(); p = ph.p; ph.set_user(); ph.go('review', 400)
-k = ph.until("() => { const i = [...document.querySelectorAll('#cclist .row')].findIndex(r => /accuracy/.test(r.querySelector('small').textContent)); return i >= 0 ? i + 1 : 0; }", 40000, 250)
-p.locator('#cclist .row').nth(k - 1).click(); ph.wait(800)
+ph.reviewed(800)
 fwd = p.locator('#panel button.nav').last; slides, caps = [], []
 for i in range(40):
     if fwd.is_disabled(): break
@@ -33,13 +32,18 @@ for i in range(40):
     ph.wait(250)
 check(len(slides) >= 30 and sum(1 for s in slides if s in (1, 2)) >= len(slides) - 1, 'each step slides just the piece that moved (two when castling)', slides)
 check(caps and all(a >= 1 and b == 0 for a, b in caps), 'a captured piece fades out under the capturer, then is gone', caps)
-b = p.locator('svg.eval').bounding_box(); p.mouse.click(b['x'] + 2, b['y'] + b['height'] / 2); ph.wait(20)
+b = p.locator('#panel .graph').bounding_box(); p.mouse.click(b['x'] + 1, b['y'] + b['height'] / 2); ph.wait(20)
 j = ph.js("() => ({ moving: document.querySelectorAll('#board .man.moving').length, fading: [...document.querySelectorAll('#board .man')].filter(e => e.getAnimations().length).length })")
 check(j['moving'] == 0 and j['fading'] > 0, 'jumping back to the start cross-fades instead of sliding everything', j)
 ph.wait(520); check(p.locator('#board .ghost').count() == 0, 'and leaves no ghost pieces behind', p.locator('#board .ghost').count())
-fm = p.locator('#panel .acts button', has_text='First mistake')
+fm = p.locator('#panel .acts button', has_text='Next key move')
 if fm.count():
-    fm.click(); ph.wait(40); a1 = ph.js("() => [...document.querySelectorAll('#board svg g')].map(g => +getComputedStyle(g).opacity)"); ph.wait(420)
+    # the first key move that shows an arrow
+    for _ in range(12):
+        fm.click(); ph.wait(40)
+        if p.locator('#board svg g').count() or not fm.count(): break
+        ph.wait(300)
+    a1 = ph.js("() => [...document.querySelectorAll('#board svg g')].map(g => +getComputedStyle(g).opacity)"); ph.wait(420)
     a2 = ph.js("() => [...document.querySelectorAll('#board svg g')].map(g => +getComputedStyle(g).opacity)")
     check(a1 and a2 and max(a1) < .5 and min(a2) > .8, 'arrows fade in', [a1, a2])
 check(not ph.errors, 'no errors in the game view', ph.errors); ph.close()

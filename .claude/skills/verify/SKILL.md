@@ -6,7 +6,8 @@ description: Stamp the build and run the Chess Trainer test suite at iPhone size
 # Verify
 
 Runs every test the way the owner uses the app: an iPhone 17 Pro Max Home Screen app, 440x956 CSS pixels at 3x,
-62px status bar, 34px home indicator. The games and answers are saved and made up, so nothing touches the network. Work from
+62px status bar, 34px home indicator. The games and answers are saved and made up, so nothing touches the network. Reviews run the real Stockfish
+from `engine/` with a hundredth of the work. Work from
 the repo root.
 
 ## 1. Tools (once per session)
@@ -37,7 +38,7 @@ in the background and wait for it to finish. It can also run in parts: `-k unit`
 `-k feel`, `-k motion`, `-k review`, `-k sw`, `-k webkit`. While iterating, `python3 tests/run.py --quick` takes under
 a minute, but a ship needs the full run.
 
-`-k screens` goes through every screen of the five tabs, about 175 of them, in 40 seconds. After a change to one tab,
+`-k screens` goes through every screen of the five tabs, about 200 of them, in under a minute. After a change to one tab,
 `python3 tests/browser/test_screens.py climb` looks at that tab alone.
 
 ## 4. Read the result

@@ -1,12 +1,11 @@
-// Ask the engine a question. Each asker has its own worker thread, so background reviews never hold up a move
-// on the board. The main asker falls back to the page if a worker cannot start; the background one just stops.
+// Ask the app's own small engine a question, for Train, Plans and Play. It has a worker thread of its own, so the screen
+// never waits for it, and falls back to the page if a worker cannot start. Reviews use a stronger one (fish.js).
 let local = null;
 const here = async () => { if (!local) { const { Engine } = await import('./engine.js'); local = new Engine(); } return local; };
 
-function asker(fallback) {
+function asker() {
   let W = null, seq = 0, broken = false; const wait = new Map();
   async function inPage(j) {
-    if (!fallback) return j.no(new Error('no worker'));
     try { const e = await here(); await new Promise(r => setTimeout(r, 0)); j.ok(e.search(j.start, j.moves, { ...j.opts, ms: Math.min(j.opts.ms || 400, 500) })); } catch (x) { j.no(x); }
   }
   function fail() { broken = true; try { W && W.terminate(); } catch { } W = null; for (const [, j] of wait) { clearTimeout(j.t); inPage(j); } wait.clear(); }
@@ -26,6 +25,5 @@ function asker(fallback) {
   ask.mode = () => broken ? 'page' : 'worker';
   return ask;
 }
-export const think = asker(true);
-export const thinkBg = asker(false);
+export const think = asker();
 export const engineMode = () => think.mode();

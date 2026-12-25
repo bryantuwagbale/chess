@@ -33,8 +33,8 @@ export class Story {
     trail.addEventListener('click', e => { const t = e.target.closest('[data-i]'); if (t) this.go(+t.dataset.i); });
     this.el = { back, fwd, trail, title: h('h2', {}, o.title), mat: h('span', { class: 'mat', role: 'img' }), detail: h('p', { class: 'detail' }), count: h('span', { class: 'vh' }) };
     p.dataset.tone = o.tone || ''; p.dataset.card = 1; p.classList.add('story');
-    p.replaceChildren(h('div', { class: 'sh' }, this.el.title, h('span', { class: 'shr' }, this.el.mat, info('mat'))), h('div', { class: 'ctl' }, back, trail, fwd, this.el.count), this.el.detail,
-      o.small && h('p', { class: 'small' }, o.small), o.buttons && o.buttons.length && h('div', { class: 'acts' }, o.buttons.map(actBtn)));
+    p.replaceChildren(...[h('div', { class: 'sh' }, this.el.title, h('span', { class: 'shr' }, this.el.mat, info('mat'))), h('div', { class: 'ctl' }, back, trail, fwd, this.el.count), this.el.detail,
+      o.small && h('p', { class: 'small' }, o.small), o.buttons && o.buttons.length && h('div', { class: 'acts' }, o.buttons.map(actBtn))].filter(Boolean));
   }
   go(i, force) {
     const S = this.o.steps, n = S.length - 1; i = Math.max(0, Math.min(n, i));

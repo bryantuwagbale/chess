@@ -12,20 +12,23 @@ and phones that installed the app fetch the new files the next time it opens.
 import argparse, hashlib, json, os, re, sys
 
 # Everything the app ships. Anything else in the repo (tools, tests, notes) is never cached on the phone.
-APP = ['index.html', 'manifest.webmanifest', 'pieces.css', 'js', 'data', 'icons', 'splash']
-NOT_OFFLINE = ('splash/',)  # iOS fetches the launch images itself, so the offline copy skips them
+APP = ['index.html', 'manifest.webmanifest', 'pieces.css', 'js', 'data', 'engine', 'icons', 'splash']
+# iOS fetches the launch images itself. The review engine's big file is stored the first time a game is reviewed, in a
+# place of its own, so an app update doesn't download it again.
+NOT_OFFLINE = ('splash/', 'engine/stockfish.wasm', 'engine/LICENSE.txt')
 TAG = re.compile(r'<meta name="app-version" content="[^"]*">')
 DEV = '<meta name="app-version" content="dev">'
 
 SW = """// Keeps the app working with no connection. tools/build.py writes the list and the version.
-const V = 'climb-{ver}', FILES = {files};
+const V = 'climb-{ver}', E = 'chess-engine-{engine}', FILES = {files};
 // Fresh copies only. GitHub Pages lets browsers reuse a file for ten minutes, so a plain fetch here could store the
 // previous version's files under the new version's name. cache: 'reload' skips the browser's copy, ?v= skips the CDN's.
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(f => fetch(new Request(f + '?v=' + V.slice(6), {{ cache: 'reload' }})).then(r => {{ if (!r.ok) throw new Error(f); return c.put(f, r); }})))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('climb-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^(climb|chess-engine)-/.test(x) && x !== V && x !== E).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {{
   const r = e.request; if (r.method !== 'GET') return; const u = new URL(r.url);
-  if (u.origin === location.origin) e.respondWith(caches.match(r, {{ ignoreSearch: true }}).then(hit => hit || fetch(r)));
+  if (u.origin === location.origin && u.pathname.endsWith('/engine/stockfish.wasm')) e.respondWith(caches.open(E).then(c => c.match(r, {{ ignoreSearch: true }}).then(hit => hit || fetch(r).then(async res => {{ if (res.ok) await c.put(r, res.clone()).catch(() => {{ }}); return res; }}))));
+  else if (u.origin === location.origin) e.respondWith(caches.match(r, {{ ignoreSearch: true }}).then(hit => hit || fetch(r)));
   else if (/^fonts\\.(googleapis|gstatic)\\.com$/.test(u.hostname)) e.respondWith(caches.open('chess-fonts').then(c => c.match(r).then(hit => hit || fetch(r).then(res => {{ c.put(r, res.clone()); return res; }}))));
 }});
 """
@@ -63,7 +66,8 @@ def main():
     o = a.parse_args(); root = os.path.abspath(o.root)
     files = shipped(root); ver = version(root, files)
     offline = ['./'] + [f for f in files if not f.startswith(NOT_OFFLINE)]
-    sw = SW.format(ver=ver, files=json.dumps(offline))
+    engine = version(root, [f for f in files if f.startswith('engine/')])
+    sw = SW.format(ver=ver, engine=engine, files=json.dumps(offline))
     ix_path, sw_path = os.path.join(root, 'index.html'), os.path.join(root, 'sw.js')
     ix = open(ix_path, encoding='utf-8').read()
     if not TAG.search(ix): sys.exit('index.html has no <meta name="app-version"> tag')

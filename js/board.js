@@ -51,12 +51,13 @@ export class BoardView {
   dist(a, b) { return Math.hypot((a & 7) - (b & 7), (a >> 4) - (b >> 4)); }
 
   // Show a position. last = [from,to] squares to tint.
-  show(b, { flip = this.flip, last = [], who = -1 } = {}) {
+  // tone: a label's colour group; the two squares of the last move take that colour.
+  show(b, { flip = this.flip, last = [], who = -1, tone = '' } = {}) {
     this.closePromo(); this.epoch++; this.cancelDrag();
     const turned = flip !== this.flip, silent = this.fresh || this.still, quiet = silent || calm(); this.fresh = false; this.later();
     if (quiet && !this.hush) { this.hush = true; requestAnimationFrame(() => { this.hush = false; }); } // arrows drawn with a still position appear with it
     if (turned) { this.flip = flip; this.order(); }
-    this.b = b; this.who = who; this.sel = -1; this.lastSq = last;
+    this.b = b; this.who = who; this.sel = -1; this.lastSq = last; this.root.dataset.k = tone; this.sticker(-1);
     const want = new Map(); for (let s = 0; s < 120; s++) { if (s & 0x88) { s += 7; continue; } if (b.b[s]) want.set(s, b.b[s]); }
     // Pieces already right stay put. On a flip every square moves, so nothing stays.
     const stay = new Map(), spare = [];
@@ -141,6 +142,12 @@ export class BoardView {
     if (calm()) return setTimeout(() => t.remove(), 1800);
     t.animate([{ opacity: 0, transform: 'translate(-50%, -10px) scale(.86)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1.04)', offset: .12 }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)', offset: .2 }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)', offset: .86 }, { opacity: 0, transform: 'translate(-50%, -6px) scale(.96)' }],
       { duration: 1900, delay: delay * 1000, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }).onfinish = () => t.remove();
+  }
+  // A move's label, stuck to the corner of its square. It pops in as the piece lands.
+  sticker(s, node) {
+    this.fx.querySelector('.sticker')?.remove(); if (s < 0 || !node) return; const [x, y] = this.xy(s), near = v => Math.max(3.9, Math.min(96.1, v));
+    node.classList.add('sticker'); node.style.left = `${near((x + 1) * 12.5 - 1.2)}%`; node.style.top = `${near(y * 12.5 + 1.2)}%`; this.fx.append(node);
+    if (!this.still && !calm()) node.animate({ opacity: [0, 1], scale: [.4, 1] }, { duration: 240, delay: this.lands() * 1000, easing: EASE.out, fill: 'backwards' });
   }
   paint() {
     const t = new Set(), k = new Set(); if (this.sel >= 0) for (const m of this.b.legal(this.sel)) (mCap(m) ? k : t).add(mTo(m));

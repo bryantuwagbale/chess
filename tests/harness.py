@@ -58,6 +58,7 @@ def month(key, n):
     for i in range(n):
         g = copy.deepcopy(FIX[i % len(FIX)]); g['url'] = f'https://www.chess.com/game/live/{y}{m:02d}{i:03d}'
         g['end_time'] = 1767225600 + (m * 31 + (n - i)) * 86400 // 3 + i; out.append(g)
+        if i % 4 == 1: g['accuracies'] = {'white': 81.4, 'black': 60.27}  # only games reviewed on Chess.com have these
     return {'games': out}
 
 
@@ -78,8 +79,10 @@ SAFE_AREAS = ("addEventListener('DOMContentLoaded', () => { const s = document.c
 IPHONE_TAPS = ("Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); delete Navigator.prototype.vibrate;"
                "Object.defineProperty(HTMLInputElement.prototype, 'switch', { get() { return this.hasAttribute('switch'); }, set(v) {}, configurable: true });")
 ANDROID_VIBRATE = "Object.defineProperty(Navigator.prototype, 'vibrate', { value: function (p) { (window.__vib ||= []).push(JSON.stringify(p)); return true; }, configurable: true });"
-# Test hooks read by js/feel.js: sounds played, haptic kinds, and the extra iPhone taps.
-HOOKS = "window.__feel = []; window.__buzz = []; window.__ticks = []; window.__vib = [];"
+# Test hooks. js/feel.js notes the sounds played, haptic kinds and extra iPhone taps in them; js/fish.js asks the review
+# engine for this share of the work, so a review takes a second here instead of half a minute.
+WORK = 0.01
+HOOKS = f"window.__feel = []; window.__buzz = []; window.__ticks = []; window.__vib = []; window.__work = {WORK};"
 QUIET_ERRORS = ('ERR_', '404')  # the mock's 404s are expected
 
 
@@ -93,7 +96,7 @@ class Phone:
         self.cx.add_init_script(init)
         if app: self.cx.add_init_script(SAFE_AREAS)
         self.cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), font)
-        if mock: self.cx.route('https://api.chess.com/**', self._api)
+        if mock: self.cx.route('https://api.chess.com/**', self._api); self.cx.route('https://images.chesscomfiles.com/**', lambda r: r.fulfill(path=str(ROOT / 'icons' / 'icon-192.png')))
         self.p = self.cx.new_page()
         self.p.on('pageerror', lambda e: self.errors.append('page: ' + str(e)[:400]))
         self.p.on('console', lambda m: m.type == 'error' and not any(q in m.text for q in QUIET_ERRORS) and self.errors.append(m.text[:400]))
@@ -104,7 +107,7 @@ class Phone:
         if u == API + '/games/archives': return ok({'archives': [API + '/games/' + k for k in MONTHS]})
         for k, n in MONTHS.items():
             if u == API + '/games/' + k: return ok(month(k, n))
-        if u == API: return ok({'username': USER})
+        if u == API: return ok({'username': USER, 'avatar': 'https://images.chesscomfiles.com/uploads/v1/user/1.png'})
         if u == API + '/stats': return ok({'chess_rapid': {'last': {'rating': 441}, 'best': {'rating': 591}}})
         route.fulfill(status=404, body='{}')
 
@@ -115,6 +118,10 @@ class Phone:
     def wait(self, ms): self.p.wait_for_timeout(ms)
     def text(self, sel): return self.p.inner_text(sel) if self.p.locator(sel).count() else ''
     def ask(self): return self.text('#ask')
+    def reviewed(self, wait=900):
+        """Wait until a game in the list is reviewed, open it, and go on to its first move."""
+        k = self.until("() => 1 + [...document.querySelectorAll('#cclist .row')].findIndex(r => /accuracy/.test(r.querySelector('small').textContent))", 40000, 250)
+        self.tap_el(self.p.locator('#cclist .row').nth(k - 1), wait); self.tap_el(self.p.locator('#review button', has_text='Start review'), wait)
     def shot(self, name, full=False): self.p.screenshot(path=str(OUT / f'{name}.png'), full_page=full)
     def until(self, code, timeout=15000, step=200):
         """Poll a page expression until it's truthy; returns its last value."""

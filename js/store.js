@@ -28,7 +28,14 @@ function apply(S, e) {
 const M = { base: fresh(), pend: [], docs: { ratings: {}, results: {}, reviews: {}, app: {} }, ops: [] };
 let S = fresh(), db = null, ready = false, busy = false, where = 'device'; const subs = new Set();
 const load = () => { try { const j = JSON.parse(localStorage.getItem(LS)); if (j && j.base) { M.base = { ...fresh(), ...j.base }; M.pend = j.pend || []; M.docs = { ...M.docs, ...j.docs }; M.ops = j.ops || []; } } catch { } S = M.pend.reduce(apply, copy(M.base)); };
-let lt = 0; const keep = () => { clearTimeout(lt); lt = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify(M)); } catch { } }, 120); };
+// One character outside Latin-1 would make Safari store all of it at twice the size, so those are written as escapes.
+const write = () => localStorage.setItem(LS, JSON.stringify(M).replace(/[^\0-\xff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')));
+function save() {
+  try { write(); } catch { // the phone's storage is full: the oldest reviews give up their lines of play, so your progress still gets saved
+    const R = Object.values(M.docs.reviews).filter(r => r.rp || r.bl).sort((a, b) => (a.t || 0) - (b.t || 0)); for (const r of R.slice(0, Math.max(10, R.length >> 1))) { delete r.rp; delete r.bl; delete r.tk; } try { write(); } catch { }
+  }
+}
+let lt = 0; const keep = () => { clearTimeout(lt); lt = setTimeout(save, 120); };
 const tell = w => subs.forEach(f => f(w));
 
 export const store = {
@@ -51,7 +58,8 @@ export const store = {
   },
   wipe() { M.base = fresh(); M.base.rev = S.rev + 1; M.pend = [{ k: 'pref', key: 'user', val: S.prefs.user, ts: Date.now() }]; S = M.pend.reduce(apply, copy(M.base)); for (const c of ['reviews', 'app']) for (const id in M.docs[c]) this.del(c, id); keep(); flushSoon(); tell('state'); }
 };
-function op(c, id, d) { M.ops = M.ops.filter(o => !(o.c === c && o.id === id)); M.ops.push({ c, id, d }); keep(); flushSoon(); tell(c); }
+const cloud = () => !!(window.claude && window.claude.use); // only there is anything left to send; on its own site the app would just keep every review twice
+function op(c, id, d) { if (cloud()) { M.ops = M.ops.filter(o => !(o.c === c && o.id === id)); M.ops.push({ c, id, d }); } keep(); flushSoon(); tell(c); }
 let ft = 0; const flushSoon = () => { clearTimeout(ft); ft = setTimeout(flush, 700); };
 async function flush() {
   if (!db || !ready || busy) return; busy = true;
@@ -65,7 +73,7 @@ async function flush() {
 const waiting = (c, id) => M.ops.find(o => o.c === c && o.id === id);
 
 export async function boot() {
-  load();
+  load(); if (!cloud()) { M.ops = []; M.base = copy(S); M.pend = []; } // nothing waits to be sent: keep the result, not every step that led to it
   (async () => {
     const use = window.claude && window.claude.use; if (!use) return; let d = null; try { d = await window.claude.use('db'); } catch { } if (!d) return; db = d;
     const dead = () => { db = null; where = 'device'; tell('sync'); };

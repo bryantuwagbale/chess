@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="45549670b0">
+<meta name="app-version" content="8f76795f0c">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -302,30 +302,74 @@ button.info .ic{width:24px;height:24px}
 .board>svg .alt path{fill:#f1f3ff}
 .board>svg .bad :is(polyline,path){stroke:#ff7a68}
 .board>svg .bad path{fill:#ff7a68}
-/* Review: one game, move by move. Mistake and blunder colours checked for colour-blind separation on the panel. */
-.kb{display:inline-grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;color:#11151c;font-size:13px;font-weight:800;letter-spacing:-.04em;line-height:1}
+/* Move labels: one colour each, wherever the label shows up. The three that cost something also differ in lightness, and the
+   good ones carry a white ring in the graph, so nobody has to tell them apart by hue alone. */
+[data-k=brilliant]{--k:#2ad1b0}[data-k=great]{--k:#5a93e6}[data-k=tricky]{--k:#a873ea}[data-k=best]{--k:#86d9a3}[data-k=good]{--k:#a9b8ad}[data-k=book]{--k:#a88b6c}
+[data-k=inacc]{--k:#e8d36a}[data-k=mistake]{--k:#f7b860}[data-k=miss]{--k:#ef86a2}[data-k=blunder]{--k:#d93636}
+.kb{display:inline-grid;place-items:center;width:28px;height:28px;flex:none;border-radius:50%;background:var(--k);color:#11151c;font-size:14px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.kb[data-k=blunder]{color:#fff}
 .kb .ic{width:18px;height:18px;fill:currentColor}
-.kb[data-k=best]{background:#86d9a3}
-.kb[data-k=good]{background:#a9b8ad}
-.kb[data-k=book]{background:#c4a079}
-.kb[data-k=inacc]{background:#d8c45a}
-.kb[data-k=mistake]{background:#c88a2c}
-.kb[data-k=blunder]{background:#e24f7d}
-#panel.game .sh h2{display:flex;align-items:center;gap:10px}
-#panel.game .detail{min-height:4.4em}
-.tally{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
-.tally span{display:inline-flex;align-items:center;gap:6px;padding:3px 11px 3px 3px;border-radius:999px;background:rgb(255 255 255/.06);font-size:16px}
-.tally b{font-variant-numeric:tabular-nums}
-svg.eval{height:46px;cursor:pointer;touch-action:none;border-radius:8px;background:rgb(0 0 0/.18)}
-svg.eval .area{fill:var(--cink);opacity:.16}
-svg.eval .line{fill:none;stroke:var(--cink);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-svg.eval .mid{stroke:var(--cline,rgb(255 255 255/.22));stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
-svg.eval .mark{stroke-width:3;vector-effect:non-scaling-stroke}
-svg.eval .mark.mistake{stroke:#c88a2c}
-svg.eval .mark.blunder{stroke:#e24f7d}
-svg.eval .cur{stroke:var(--go);stroke-width:2.5;vector-effect:non-scaling-stroke;transition:transform .24s var(--e-move)}
-svg.eval.scrub .cur{transition:none}
-svg.eval:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+/* The graph of a game: White's share from below, a dot on every key move */
+.graph{position:relative;height:88px;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.graph svg{display:block;width:100%;height:100%;border-radius:10px;background:#3b4351}
+.graph .lead{fill:#e9edf5}
+.graph .mid{stroke:#8a93a5;stroke-width:1;vector-effect:non-scaling-stroke}
+.graph .pts,.graph .cur{position:absolute;inset:0;pointer-events:none}
+.graph .pt{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--k);translate:-50% -50%;box-shadow:0 0 0 1.5px #1b1f27}
+.graph .pt:is([data-k=brilliant],[data-k=great],[data-k=tricky]){width:13px;height:13px;border:2.5px solid #fff}
+.graph .cur{transition:transform .24s var(--e-move)}
+.graph .cur::before{content:"";position:absolute;left:-1.5px;width:3px;top:-4px;bottom:-4px;border-radius:2px;background:var(--go);box-shadow:0 0 0 1.5px #1b1f27}
+.graph.scrub .cur{transition:none}
+.graph:focus-visible{outline:3px solid var(--go);outline-offset:3px;border-radius:10px}
+/* The summary of one game, in the order Chess.com shows it */
+#review.sum{gap:12px;padding:0 16px 24px;max-width:592px}
+.rhead{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;text-align:center}
+.rhead h1{font-size:20px;line-height:1.2;font-stretch:106%}
+.rhead .back{width:46px;padding:0!important;display:grid;place-items:center}.rhead .back .ic{width:26px;height:26px}
+.coach{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:center}
+.pawn{width:62px;height:62px;border-radius:16px;background:var(--raise);display:grid;place-items:center}
+.pawn svg{height:44px;fill:var(--go)}
+.bubble{position:relative;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--pen);font-size:16px;line-height:1.35;font-weight:550}
+.bubble::before{content:"";position:absolute;left:-5px;top:50%;width:14px;height:14px;border-radius:3px;background:inherit;transform:translateY(-50%) rotate(45deg)}
+.duel,.lab{display:grid;grid-template-columns:92px 1fr 30px 1fr;gap:12px;align-items:center;font-weight:600}
+.duel>:nth-child(3){grid-column:4}
+.duel>*,.lab b{justify-self:center}.duel>span,.lab>span:first-child{justify-self:start}
+.pl{display:grid;gap:6px;justify-items:center;align-self:end}
+.pl .who{font-size:14px;line-height:1.2;text-align:center}
+.face{width:54px;height:54px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:#8a94a6}
+.face svg{height:36px;fill:#f4f6fa}.face[data-side=b]{background:#5a6478}.face[data-side=b] svg{fill:#171b22}
+.face img{width:100%;height:100%;object-fit:cover}
+.face[data-won]{box-shadow:0 0 0 2px var(--ground),0 0 0 5px #86d9a3}
+.acc{width:100%;max-width:104px;padding:5px 0;border-radius:9px;text-align:center;font-size:22px;line-height:1.25;font-weight:750;font-variant-numeric:tabular-nums;background:var(--ink);color:var(--pen)}
+.acc[data-side=b]{background:#3b4351;color:var(--ink)}
+.labs{display:grid;padding-top:8px;border-top:1px solid var(--line)}
+.lab{min-height:37px}.lab b{font-size:20px;font-weight:750;color:var(--k);font-variant-numeric:tabular-nums}
+.more-labs>.labs{border:0;padding:0}.more-labs .lab{color:var(--ink)}.more-labs .small{padding-top:8px}
+.sum section h2{margin-top:10px}
+.row.key{justify-content:flex-start;gap:12px;padding:8px 14px;min-height:60px}.row.key .kb{flex:none}
+.row.key .tt small{white-space:normal}
+.work .ask{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;font-size:18px;line-height:1.35;font-weight:650}
+.work .ask .ic{width:28px;height:28px;fill:var(--go)}
+/* Move by move. The first row belongs to the move: its label, the move in words, the score */
+#stage:has(#panel.game) .rail{display:none}
+@media(max-width:859px){#stage:has(#panel.game){padding:0 0 6px}} /* so that board, text and graph fit on one screen */
+#ask .mv{display:grid;gap:1px;flex:1}
+#ask:has(.mv){align-items:center;gap:12px}
+#ask .mv b{display:flex;align-items:center;gap:8px;line-height:1.25}
+#ask .mv .kb{width:24px;height:24px;font-size:12px}#ask .mv .kb .ic{width:15px;height:15px}
+#ask .mv small{font-size:15px;line-height:1.3;font-weight:500;color:var(--soft)}
+#panel.game:not(.story) .detail{min-height:110px;line-height:22px}
+#panel.game .like{color:var(--csoft)}
+#panel.game .graph{height:42px;margin:0 4px}
+#panel.game .graph .pt{width:8px;height:8px}#panel.game .graph .pt:is([data-k=brilliant],[data-k=great],[data-k=tricky]){width:11px;height:11px;border-width:2px}
+#panel.game:not(.story) .acts{display:grid;grid-template-columns:50px 1fr 1.3fr;gap:10px;margin-top:10px}
+#panel.game:not(.story) .acts .home{padding:0;display:grid;place-items:center}
+#panel.game:not(.story) .acts button[hidden]+.main{grid-column:2/4}
+/* On the board, a key move's label sits on the corner of its square, and the two squares of the move take its colour */
+.sticker{position:absolute;width:6.8%;height:6.8%;translate:-50% -50%;box-shadow:0 1px 5px #000a}
+.sticker .ic{width:64%;height:64%}
+.board[data-k]:not([data-k=""]) .sq.l.last{background:color-mix(in srgb,var(--k) 62%,var(--sqL))}
+.board[data-k]:not([data-k=""]) .sq.d.last{background:color-mix(in srgb,var(--k) 50%,var(--sqD))}
 /* Climb: learning measures */
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:640px}
 .stat{display:grid;gap:2px;padding:14px 16px;border-radius:16px;background:var(--raise)}
@@ -382,10 +426,10 @@ nav .ind::before{content:"";display:block;width:40px;height:100%;margin:0 auto;b
 nav a[aria-current]{border-top-color:transparent}
 @media(min-width:860px){nav .ind{display:none}}
 /* Review: more games, in thumb reach just above the tab bar */
-#cclist .more{position:sticky;bottom:calc(var(--navgap,calc(57px + var(--sab))) + 10px);z-index:2;display:flex;gap:8px;margin-top:10px;padding:8px;border-radius:18px;background:rgb(29 34 43/.86);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:1px solid #ffffff14;box-shadow:0 10px 30px #00000059}
-#cclist .more button{flex:1 1 0;min-height:50px!important;font-size:16px}
+:is(#cclist,.sum) .more{position:sticky;bottom:calc(var(--navgap,calc(57px + var(--sab))) + 10px);z-index:2;display:flex;gap:8px;margin-top:10px;padding:8px;border-radius:18px;background:rgb(29 34 43/.86);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:1px solid #ffffff14;box-shadow:0 10px 30px #00000059}
+:is(#cclist,.sum) .more button{flex:1 1 0;min-height:50px!important;font-size:16px}.sum .more button{font-size:19px}
 #cclist .more button[hidden]{display:none!important}
-@media(min-width:860px){#cclist .more{bottom:16px;max-width:640px}}
+@media(min-width:860px){:is(#cclist,.sum) .more{bottom:16px;max-width:640px}}
 /* ---- Feel: taps you can feel, sounds, celebrations (js/feel.js) */
 /* iPhone plays its system tap only when a finger lands on a switch control: tappable things carry an invisible one */
 :where(.hx-host){position:relative}
