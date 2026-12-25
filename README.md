@@ -30,6 +30,6 @@ The repo root is the app that GitHub Pages serves. How to build, test and ship i
 
 - Positions and puzzles: the [Lichess open database](https://database.lichess.org/), CC0.
 - Chess pieces: Colin M.L. Burnett, CC BY-SA 3.0.
-- Font: Archivo, SIL Open Font License, loaded from Google Fonts.
+- Font: Archivo, SIL Open Font License, loaded from Google Fonts. The tests use a copy in `tests/fixtures/`.
 - Icons: [Material Symbols](https://github.com/google/material-design-icons) by Google, Apache License 2.0 (paths in `js/icons.js`).
 - Rating points per hour in Review: Southwick et al., *Psychological Science*, 2026.

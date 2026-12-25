@@ -130,7 +130,20 @@ class Stage {
     p.replaceChildren(...[title && h('h2', {}, title), ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)), rows && h('ol', { class: 'rows' }, rows.map(r => h('li', { class: r.flag ? 'flag' : '' }, h('b', {}, r.k), h('span', {}, r.t)))), small && h('p', { class: 'small' }, small),
       buttons.length && h('div', { class: 'acts' }, buttons.map(actBtn))].filter(Boolean));
     if (p.dataset.card && was !== tone) rise(p); // a card arrives, or its verdict changes; the same card updating stays still
-    if (p.dataset.card && title) { const q = p.getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight; if (innerWidth < 860 && q.bottom > innerHeight - nav) scrollBy({ top: q.bottom - innerHeight + nav + 10, behavior: calm() ? 'auto' : 'smooth' }); } else if (innerWidth < 860 && scrollY) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+    if (p.dataset.card && title) this.bring(); else { clearTimeout(this.up); if (innerWidth < 860 && scrollY) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); }
+  }
+  // On phones the card comes up until it is clear of the tabs, or until the sentence over the board is right under the clock. The empty
+  // line above a short sentence keeps it out of the band iOS blurs there, so only the buttons may push it higher: up to the edge of the
+  // screen, or with act as far as it takes to have them above the tabs.
+  // With Reduce Motion the page jumps, so it waits for the tap to be over: the click would land on what slid under the finger.
+  bring(act = true) {
+    clearTimeout(this.up); if (innerWidth >= 860) return;
+    this.up = setTimeout(() => {
+      if (this.el.hidden) return; const box = e => e.getBoundingClientRect(), p = $('#panel'), acts = p.querySelector('.acts'), text = document.createRange(); text.selectNodeContents($('#ask'));
+      const tabs = box($('nav')).top + new DOMMatrix(getComputedStyle(p).transform).f, clock = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 4, top = box(text).top; // a card that is still rising is measured where it ends up
+      const card = Math.min(Math.max(0, Math.min(box(p).bottom + 10 - tabs, box($('#ask')).top - clock)), top - clock), need = acts ? box(acts).bottom + 4 - tabs : card, by = Math.max(card, act ? need : Math.min(need, top - 4));
+      if (Math.abs(by) > 1) scrollBy({ top: by, behavior: calm() ? 'auto' : 'smooth' });
+    }, calm() ? 60 : 0);
   }
 }
 export const stage = new Stage();

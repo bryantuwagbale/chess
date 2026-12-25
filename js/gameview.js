@@ -4,7 +4,7 @@ import { Board, BLACK, START, say, mFrom, mTo, uci } from './core.js';
 import { winPct, lossText } from './coach.js';
 import { stage, h, $, cap, toolBtn, actBtn, count, who } from './stage.js';
 import { icon } from './icons.js';
-import { calm, countUp } from './motion.js';
+import { countUp } from './motion.js';
 import { tactile } from './feel.js';
 import { KIND, tally, myAcc } from './analysis.js';
 
@@ -44,10 +44,6 @@ export class GameView {
     this.el = { back: nav(true), fwd: nav(false), graph: this.graph(), title: h('h2', {}), chip: h('span', { class: 'mat' }), detail: h('div', { class: 'detail' }), acts: h('div', { class: 'acts' }) };
     p.replaceChildren(h('div', { class: 'sh' }, this.el.title, h('span', { class: 'shr' }, this.el.chip)), h('div', { class: 'ctl' }, this.el.back, this.el.graph, this.el.fwd), this.el.detail, this.el.acts);
   }
-  // Smaller phones: scroll so the whole panel, buttons included, sits above the tab bar.
-  reveal() {
-    requestAnimationFrame(() => { const q = $('#panel').getBoundingClientRect(), nav = document.querySelector('nav').offsetHeight; if (innerWidth < 860 && q.bottom > innerHeight - nav) scrollBy({ top: q.bottom - innerHeight + nav + 10, behavior: calm() ? 'auto' : 'smooth' }); });
-  }
   // Your winning chances across the game. Ticks along the top mark your mistakes (short) and blunders (tall).
   // The cursor glides when you step with the buttons and follows your finger exactly when you drag along the graph.
   graph() {
@@ -79,11 +75,11 @@ export class GameView {
     if (i === 0) { // the summary
       const acc = myAcc(this.r), them = this.r.acc ? this.r.acc[this.me ? 0 : 1] : null, t = tally(this.r), th = tally(this.r, false), s = this.slip(0);
       stage.ask(`You had ${this.me ? 'Black' : 'White'}${this.r.vs ? ` against ${this.r.bot ? this.r.vs : who(this.r.vs)}` : ''}.`);
-      if (acc == null) E.title.replaceChildren('Game review'); else { const n = h('span', {}); E.title.replaceChildren(n, '% accuracy'); if (this.counted) n.textContent = acc; else { this.counted = true; countUp(n, acc, { dur: 900 }); } } // counts up the first time
+      if (acc == null) E.title.replaceChildren('Game review'); else { const n = h('span', {}); E.title.replaceChildren(h('span', {}, n, '% accuracy')); if (this.counted) n.textContent = acc; else { this.counted = true; countUp(n, acc, { dur: 900 }); } } // counts up the first time
       E.chip.hidden = them == null; E.chip.textContent = them == null ? '' : `Them ${them}%`;
       E.detail.replaceChildren(h('div', { class: 'tally', role: 'list', 'aria-label': 'Your moves by label' }, [...ORDER].filter(q => t[q]).map(q => h('span', { role: 'listitem', title: KIND[q][0], 'aria-label': `${t[q]} ${KIND[q][0]}` }, badge(q), h('b', {}, String(t[q]))))),
         h('p', { class: 'small' }, th.X || th.M ? `They made ${[th.X && count(th.X, 'blunder'), th.M && count(th.M, 'mistake')].filter(Boolean).join(' and ')}.` : 'They made no big mistakes.'));
-      this.reveal();
+      stage.bring();
       return btns([s >= 0 && { t: 'First mistake', main: true, act: () => this.go(s + 1) }, { t: 'Step through', main: s < 0, act: () => this.go(1) }]);
     }
     const mine = this.mine(k), name = KIND[c][0];

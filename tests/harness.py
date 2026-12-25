@@ -2,8 +2,8 @@
 
 The app's one real device is an iPhone 17 Pro Max running it as a Home Screen app (iOS 27): 440x956 CSS pixels at 3x,
 a 62px status bar and a 34px home indicator. Phone() reproduces that: touch input, navigator.standalone, the safe areas.
-Chess.com is answered from tests/fixtures/games.json (made-up games), and web fonts are blocked, so no test touches
-the network.
+Chess.com is answered from tests/fixtures/games.json (made-up games) and Google Fonts from tests/fixtures/archivo.woff2,
+so text is as wide as on the phone and no test touches the network.
 
 Every test file is a plain script: build a Phone, act, record results with check(), finish with done().
 """
@@ -61,6 +61,15 @@ def month(key, n):
     return {'games': out}
 
 
+# ---- the app's font, answered locally: the same file Google sends to an iPhone, in one variable font
+FONT = (ROOT / 'tests' / 'fixtures' / 'archivo.woff2').read_bytes()
+FONT_CSS = "@font-face{font-family:Archivo;font-weight:400 800;font-stretch:75% 125%;font-display:swap;src:url(https://fonts.gstatic.com/archivo.woff2) format('woff2')}"
+
+def font(route):
+    css = 'googleapis' in route.request.url
+    route.fulfill(content_type='text/css' if css else 'font/woff2', body=FONT_CSS if css else FONT, headers={'Access-Control-Allow-Origin': '*'})
+
+
 # ---- what the phone looks like to the page
 HOME_SCREEN = "Object.defineProperty(navigator, 'standalone', { get: () => true });"  # what iOS reports in a Home Screen app
 SAFE_AREAS = ("addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
@@ -71,7 +80,7 @@ IPHONE_TAPS = ("Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 
 ANDROID_VIBRATE = "Object.defineProperty(Navigator.prototype, 'vibrate', { value: function (p) { (window.__vib ||= []).push(JSON.stringify(p)); return true; }, configurable: true });"
 # Test hooks read by js/feel.js: sounds played, haptic kinds, and the extra iPhone taps.
 HOOKS = "window.__feel = []; window.__buzz = []; window.__ticks = []; window.__vib = [];"
-QUIET_ERRORS = ('fonts.g', 'ERR_', '404')  # blocked fonts and the mock's 404s are expected
+QUIET_ERRORS = ('ERR_', '404')  # the mock's 404s are expected
 
 
 class Phone:
@@ -83,7 +92,7 @@ class Phone:
         init = HOOKS + (HOME_SCREEN if app else '') + {'iphone': IPHONE_TAPS, 'android': ANDROID_VIBRATE}.get(haptics, '')
         self.cx.add_init_script(init)
         if app: self.cx.add_init_script(SAFE_AREAS)
-        self.cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), lambda r: r.abort())
+        self.cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), font)
         if mock: self.cx.route('https://api.chess.com/**', self._api)
         self.p = self.cx.new_page()
         self.p.on('pageerror', lambda e: self.errors.append('page: ' + str(e)[:400]))
@@ -141,11 +150,11 @@ class Phone:
             for (let s = 0; s < 128; s++) { if (s & 0x88 || !b.mine(s)) continue; for (const x of b.b.legal(s)) if (!k.mPro(x)) out.push([N(s), N(k.mTo(x))]); } return out; })""")
 
     # -- set up positions
-    def force(self, rep):
+    def force(self, rep, wait=900):
         """Show one Train position: its id from data/*.json, or a whole position as a dict."""
         self.js("""r => Promise.all([import('./js/train.js'), ...['free', 'safe', 'hang', 'force', 'plan'].map(n => fetch('data/' + n + '.json').then(x => x.json()))]).then(([m, ...D]) => {
             const e = typeof r === 'string' ? D.flat().find(x => x.id === r) : r; if (m.train.cur) m.train.cur.leave();
-            m.train.cur = new m.Rep(e, { done: v => m.train.next(v) }); m.train.cur.start(); })""", rep); self.wait(900)
+            m.train.cur = new m.Rep(e, { done: v => m.train.next(v) }); m.train.cur.start(); })""", rep); self.wait(wait)
     def play_from(self, fen):
         """Start a Play game from a position, you as White, the hang guard off."""
         self.js("""fen => Promise.all([import('./js/play.js'), import('./js/store.js')]).then(([m, s]) => { s.store.pref('guard', false);
