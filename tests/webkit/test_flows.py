@@ -1,7 +1,7 @@
 """The main flows in WebKit, Safari's engine, at iPhone size: answer and step through, a wrong answer, promotion,
-a bot game, reviewing a pasted game, a rating on Climb."""
+a bot game, reviewing a pasted game, a rating on Climb, the opening."""
 import json, sys, time; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent)); sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from wk import phone, shot, ROOT
+from wk import phone, shot, OUT, ROOT
 from results import check, done
 from selenium.webdriver.common.by import By
 
@@ -54,4 +54,14 @@ tap(d.find_element(By.CSS_SELECTOR, '#climb form:has(#rnow) button[type=submit]'
 check(J("return document.querySelector('#climb h1').textContent") == '345 points to go' and J("return !!document.querySelector('.chart svg')"), 'Climb: a rating shows the points to go and the chart', None)
 shot(d, 'webkit_climb'); errs = J("return window.__errs")
 check(not errs, 'no errors on the page', errs)
+
+# the opening: not shown inside the frame above, so on a page of its own, without the app that would end it, and held at two moments
+home = J("return location.origin"); d.switch_to.default_content(); d.get(home + '/manifest.webmanifest')
+d.execute_async_script("""const done = arguments[0]; fetch('/index.html').then(r => r.text()).then(t => { document.open(); document.write(t.replace(/<script type="module".*?<.script>/, '')); document.close(); setTimeout(done, 300); });""")
+def held(t):
+    v = J("""for (const a of document.getAnimations()) { a.pause(); a.currentTime = arguments[0]; }
+      const wide = s => { const r = [...document.querySelectorAll('#splash ' + s)].map(e => e.getBoundingClientRect()); return Math.round(Math.max(...r.map(x => x.right)) - Math.min(...r.map(x => x.left))); };
+      return { crown: wide('.leaf path'), shadow: wide('.cast svg:not(.leaf) path'), light: wide('.glow'), name: +getComputedStyle(document.querySelector('#splash .title')).opacity };""", t); time.sleep(.2); d.save_screenshot(str(OUT / f'webkit_opening_{t}.png')); return v
+a, b = held(570), held(1500)
+check(a['crown'] < a['shadow'] / 3 and a['name'] == 0 and b['crown'] > a['crown'] * 3 and b['crown'] < b['light'] and b['name'] == 1, 'Opening: the shadow is a pawn, then opens a crown inside the light', [a, b])
 d.quit(); done()

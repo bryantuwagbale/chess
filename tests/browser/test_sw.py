@@ -10,11 +10,14 @@ base = serve(site, {'Cache-Control': 'max-age=600'})
 stamp = lambda: subprocess.run([sys.executable, str(ROOT / 'tools' / 'build.py'), '--root', str(site)], check=True, capture_output=True, text=True).stdout
 stamp()
 pw = sync_playwright().start()
-args = dict(viewport={'width': W, 'height': H}, device_scale_factor=3, is_mobile=True, has_touch=True, args=['--no-sandbox'])
+# The font's servers don't exist here. Playwright's own route() would do it too, but it makes Chromium install the offline copy anew on every load.
+args = dict(viewport={'width': W, 'height': H}, device_scale_factor=3, is_mobile=True, has_touch=True,
+            args=['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND'])
 try: cx = pw.chromium.launch_persistent_context(str(tmp / 'profile'), **args)
 except Exception:
     exe = os.environ.get('CHROME') or '/usr/bin/google-chrome'; cx = pw.chromium.launch_persistent_context(str(tmp / 'profile'), executable_path=exe, **args)
-cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), lambda r: r.abort())
+# every page load leaves its version and how the opening started: '' in full, 'plain' not at all, '-600ms' from there on
+cx.add_init_script("""addEventListener('DOMContentLoaded', () => { const s = document.getElementById('splash'); localStorage.loads = JSON.stringify([...JSON.parse(localStorage.loads || '[]'), [document.querySelector('meta[name=app-version]').content, s.className || s.style.getPropertyValue('--at')]]); });""")
 p = cx.new_page(); errors = []; p.on('pageerror', lambda e: errors.append(str(e)[:300]))
 ver = lambda: p.evaluate("() => document.querySelector('meta[name=app-version]').content")
 def settle(want, timeout=20):
@@ -32,6 +35,13 @@ e1 = p.evaluate(ENGINE); check(e1[0] == (ROOT / 'engine' / 'stockfish.wasm').sta
 (site / 'js' / 'stage.js').write_text((site / 'js' / 'stage.js').read_text() + f'\n// shipped at {time.time()}\n')
 stamp(); v2 = (site / 'index.html').read_text().split('name="app-version" content="')[1].split('"')[0]
 check(v2 != v1, 'a changed file gives the build a new version', [v1, v2])
+p.reload()  # one launch, still on the old version; the new one then arrives by itself
+try: p.wait_for_function("v => document.querySelector('meta[name=app-version]')?.content === v", arg=v2, timeout=20000)
+except Exception: pass  # the check below says so
+p.wait_for_load_state(); p.wait_for_timeout(1500)
+loads = lambda v: p.evaluate("v => JSON.parse(localStorage.loads).filter(l => l[0] === v)", v)
+new = loads(v2); check(len(new) == 1 and new[0][1], "a new version reloads the page once, and the opening doesn't start over", new)
+p.reload(); p.wait_for_timeout(1500); new = loads(v2); check(len(new) == 2 and not new[1][1], 'from then on a launch loads the page once, and the opening plays in full', new)
 check(settle(v2), 'next launch: the phone ends up on the new version', [ver(), p.evaluate("() => caches.keys()")])
 check(p.evaluate("() => caches.keys().then(k => k.filter(x => x.startsWith('climb-')))") == ['climb-' + v2], 'the old offline copy is deleted', p.evaluate("() => caches.keys()"))
 check(p.evaluate("() => fetch('js/stage.js').then(r => r.text()).then(t => t.includes('// shipped at'))"), 'the new copy holds the new files, not stale ones from the browser cache', None)

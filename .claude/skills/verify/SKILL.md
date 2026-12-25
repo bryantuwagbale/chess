@@ -34,8 +34,8 @@ an edit and must be committed with it.
 `python3 tests/run.py`
 
 The full run takes about 5 minutes (longer on a slow machine), so give the command a 10-minute timeout, or start it
-in the background and wait for it to finish. It can also run in parts: `-k unit`, `-k flows`, `-k screens`, `-k touch`,
-`-k feel`, `-k motion`, `-k review`, `-k sw`, `-k webkit`. While iterating, `python3 tests/run.py --quick` takes under
+in the background and wait for it to finish. It can also run in parts: `-k unit`, `-k flows`, `-k screens`, `-k opening`,
+`-k touch`, `-k feel`, `-k motion`, `-k review`, `-k sw`, `-k webkit`. While iterating, `python3 tests/run.py --quick` takes under
 a minute, but a ship needs the full run.
 
 `-k screens` goes through every screen of the five tabs, about 200 of them, in under a minute. After a change to one tab,

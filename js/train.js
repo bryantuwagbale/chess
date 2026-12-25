@@ -8,6 +8,7 @@ import { store } from './store.js';
 import { stage, h, pause, cap, num, $, info, who } from './stage.js';
 import { sfx, haptic, celebrate, floatUp } from './feel.js';
 import { icon } from './icons.js';
+import { opened } from './opening.js';
 let streak = 0; // positions solved on the first try in a row, this session
 const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // Days in a row with a finished set, counting today.
@@ -74,7 +75,7 @@ export class Rep {
     const lm = r.l ? b.find(r.l) : 0, hero = lm ? b.turn ^ 8 : b.turn; this.hero = hero; this.them = hero === BLACK ? 'White' : 'Black';
     this.intro = lm ? told(b, lm) : ''; this.lead = (this.title ? this.title + ' ' : '') + this.intro; this.last = lm ? [mFrom(lm), mTo(lm)] : []; this.now = { last: this.last, head: this.intro };
     stage.loop(null); stage.board.show(b, { flip: hero === BLACK }); stage.board.allow(-1); stage.ask(this.lead || this.tail); this.idle();
-    if (lm) { await pause(420); if (!this.live) return; b.make(lm); } this.b = b; this.home = b.fen(); stage.board.show(b, { last: this.last }); this.turn();
+    if (lm) { await opened; await pause(420); if (!this.live) return; b.make(lm); } this.b = b; this.home = b.fen(); stage.board.show(b, { last: this.last }); this.turn();
   }
   turn(t) { stage.ask(t || `${this.lead} ${this.tail}`.trim()); stage.board.allow(this.hero); this.busy = false; }
   idle() { stage.panel({ small: !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : '', buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
