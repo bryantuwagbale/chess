@@ -15,8 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT / 'tests' / 'out'; OUT.mkdir(parents=True, exist_ok=True)
 # Files the repo needs to build, test and ship itself. If a deploy ever wiped them, this fails first.
 KEEP = ['CLAUDE.md', 'README.md', 'package.json', '.nojekyll', 'tools/build.py', 'tests/run.py', 'tests/harness.py', 'tests/results.py',
-        'tests/cut_text.js', 'tests/fixtures/games.json', 'tests/fixtures/sample.pgn', 'tests/fixtures/archivo.woff2', '.claude/skills/verify/SKILL.md', 'index.html', 'sw.js', 'manifest.webmanifest']
-QUICK = {'repo', 'build', 'unit/perft', 'unit/motif', 'unit/audit', 'browser/flows'}
+        'tests/cut_text.js', 'tests/fixtures/games.json', 'tests/fixtures/sample.pgn', 'tests/fixtures/archivo.woff2', '.claude/skills/verify/SKILL.md', 'engine/stockfish.js', 'engine/stockfish.wasm', 'engine/LICENSE.txt', 'index.html', 'sw.js', 'manifest.webmanifest']
+QUICK = {'repo', 'build', 'unit/perft', 'unit/motif', 'unit/audit', 'unit/labels', 'unit/explain', 'browser/flows'}
 
 
 def plan():

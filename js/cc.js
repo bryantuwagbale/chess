@@ -11,6 +11,18 @@ export function ccSaved(u) {
 }
 export const ccStale = u => { const x = ccSaved(u); return !x || Date.now() - x.at > FRESH; };
 
+// A player's profile picture, or '' if there is none. Kept on this phone for two weeks.
+let faces = null;
+export function ccFace(user) {
+  const n = ccName(user); if (!n || window.claude || window.top !== window) return Promise.resolve('');
+  if (!faces) { try { faces = JSON.parse(localStorage.getItem(KEY + '-faces')) || {}; } catch { faces = {}; } }
+  const f = faces[n]; if (f && Date.now() - f[1] < 14 * 864e5) return Promise.resolve(f[0]);
+  return fetch(API + encodeURIComponent(n)).then(r => { if (!r.ok && r.status !== 404) throw new Error('offline'); return r.ok ? r.json() : {}; }).then(x => {
+    const u = /^https:\/\//.test(x.avatar || '') ? x.avatar : ''; faces[n] = [u, Date.now()]; const all = Object.entries(faces).sort((a, b) => b[1][1] - a[1][1]).slice(0, 300); faces = Object.fromEntries(all);
+    try { localStorage.setItem(KEY + '-faces', JSON.stringify(faces)); } catch { } return u;
+  }).catch(() => f ? f[0] : '');
+}
+
 let job = null;
 // Resolves with the saved record, or rejects with Error('nouser') or Error('offline').
 export function ccLoad(user) {

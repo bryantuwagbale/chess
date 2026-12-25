@@ -1,101 +1,77 @@
-// One reviewed game, move by move: what was played, its label, the engine's best move as a blue arrow,
-// and a graph of your winning chances that you can tap to jump anywhere in the game.
-import { Board, BLACK, START, say, mFrom, mTo, uci } from './core.js';
-import { winPct, lossText } from './coach.js';
-import { stage, h, $, cap, toolBtn, actBtn, count, who } from './stage.js';
+// One reviewed game, move by move. Over the board: the move and its label. On the board: the label as a sticker on the
+// square, the better move as a blue arrow, what it allowed as a red one. Under it: what happened in plain words, a
+// picture from everyday life, and the graph to jump anywhere. "See why" plays out what follows.
+import { Board, BLACK, mFrom, mTo, uci } from './core.js';
+import { stage, h, $, cap } from './stage.js';
 import { icon } from './icons.js';
-import { countUp } from './motion.js';
 import { tactile } from './feel.js';
-import { KIND, tally, myAcc } from './analysis.js';
+import { KIND } from './labels.js';
+import { reader, told, HARM } from './explain.js';
+import { graph, badge } from './graph.js';
+import { buildSteps, settle } from './line.js';
+import { Story } from './story.js';
 
-const NS = 'http://www.w3.org/2000/svg';
-const el = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
-export const badge = k => { const [, ic, tone] = KIND[k] || KIND.G; return h('span', { class: 'kb', 'data-k': tone, 'aria-hidden': 'true' }, ic[0] === '?' ? ic : icon(ic)); };
-const evalText = cp => { const m = 30000 - Math.abs(cp); return m < 1000 ? (m < 1 ? 'Mate' : `${cp > 0 ? '+' : '\u2212'}M${Math.ceil(m / 2)}`) : Math.abs(cp) < 15 ? 'Even' : `${cp > 0 ? '+' : '\u2212'}${(Math.abs(cp) / 100).toFixed(1)}`; };
-const ORDER = 'BEGKFIMX';
+export const evalText = cp => { const m = 30000 - Math.abs(cp); return m < 1000 ? (m < 1 ? 'Mate' : `${cp > 0 ? '+' : '\u2212'}M${Math.ceil(m / 2)}`) : Math.abs(cp) < 15 ? 'Even' : `${cp > 0 ? '+' : '\u2212'}${(Math.abs(cp) / 100).toFixed(1)}`; };
+const btn = (t, act, ic, main) => { const e = h('button', { type: 'button', class: [main ? 'main' : '', ic ? 'ib' : ''].filter(Boolean).join(' '), onclick: act }, ic ? icon(ic) : null, t); return main ? tactile(e) : e; };
 
 export class GameView {
-  constructor(rec, { back, practice }) {
-    this.r = rec; this.back = back; this.practice = practice; this.me = rec.me === 'b' ? BLACK : 0; this.i = 0; this.key = e => this.onKey(e);
-    const b = new Board(rec.st || START); this.fen = [b.fen()]; this.turn = [b.turn]; this.full = [b.full]; this.mo = []; this.word = [];
-    for (const u of (rec.mv || '').split(' ').filter(Boolean)) { const m = b.find(u); if (!m) break; this.word.push(say(b, m)); this.mo.push(m); b.make(m); this.fen.push(b.fen()); this.turn.push(b.turn); this.full.push(b.full); }
-    this.n = this.mo.length; this.sc = rec.sc || []; this.bm = (rec.bm || '').split(' ').map(x => x === '-' ? '' : x); this.cl = rec.cl || ''; this.rp = rec.rp || {};
-  }
-  mine(k) { return this.turn[k] === this.me; } // move k was yours
-  cp(i) { const s = this.sc[i] ?? 0; return this.turn[i] === this.me ? s : -s; } // engine score at position i, from your side
-  win(i) { return winPct(this.cp(i)); } // your winning chances at position i
-  slip(from) { for (let k = from; k < this.n; k++) if (this.mine(k) && 'MX'.includes(this.cl[k])) return k; return -1; }
-  words(fen, u) { if (!u) return ''; const b = new Board(fen), m = b.find(u); return m ? say(b, m) : ''; }
-
+  // o: back() to the summary, practice() the positions made from this game, at: where to start
+  constructor(rec, { back, practice, at = 1 }) { this.r = rec; this.back = back; this.practice = practice; this.g = reader(rec); this.n = this.g.n; this.i = Math.max(0, Math.min(this.n, at)); this.key = e => this.onKey(e); }
   show() {
-    document.removeEventListener('keydown', this.key); document.addEventListener('keydown', this.key);
-    stage.loop(null, false); stage.walk(null); stage.board.allow(-1); // the four questions are for solving, not for reading a game
-    stage.tools([toolBtn('All games', 'arrow_back', this.back), (this.r.tp || []).length ? toolBtn(`Practice ${this.r.tp.length}`, 'build', this.practice) : null].filter(Boolean));
-    this.build(); this.go(this.i, true); stage.scrub(d => this.go(this.i + d));
+    this.hush(); document.addEventListener('keydown', this.key);
+    stage.loop(null, false); stage.walk(null); stage.tools([]); stage.board.allow(-1); this.build(); this.go(this.i, true); stage.scrub(d => this.go(this.i + d));
   }
-  stop() { document.removeEventListener('keydown', this.key); $('#panel').classList.remove('game'); stage.scrub(null); }
+  hush() { document.removeEventListener('keydown', this.key); if (this.story) { this.story.stop(); this.story = null; } }
+  stop() { this.hush(); $('#panel').classList.remove('game', 'story'); stage.scrub(null); stage.board.sticker(-1); }
   onKey(e) {
-    if (e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+    if (this.story || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.i - 1); }
   }
   build() {
-    const p = $('#panel'); p.classList.add('story', 'game'); p.dataset.card = 1; p.dataset.tone = '';
+    const p = $('#panel'); p.classList.remove('story'); p.classList.add('game'); p.dataset.card = 1; p.dataset.tone = '';
     const nav = back => tactile(h('button', { type: 'button', class: 'nav', 'aria-label': back ? 'Back one move' : 'Forward one move', onclick: () => this.go(this.i + (back ? -1 : 1)) }, icon(back ? 'chevron_left' : 'chevron_right')));
-    this.el = { back: nav(true), fwd: nav(false), graph: this.graph(), title: h('h2', {}), chip: h('span', { class: 'mat' }), detail: h('div', { class: 'detail' }), acts: h('div', { class: 'acts' }) };
-    p.replaceChildren(h('div', { class: 'sh' }, this.el.title, h('span', { class: 'shr' }, this.el.chip)), h('div', { class: 'ctl' }, this.el.back, this.el.graph, this.el.fwd), this.el.detail, this.el.acts);
+    const why = btn('See why', () => this.why()), next = btn('Next key move', () => this.jump(), '', true);
+    this.el = { back: nav(true), fwd: nav(false), graph: graph(this.g, i => this.go(i), { cursor: true }), detail: h('div', { class: 'detail' }), why, next };
+    p.replaceChildren(this.el.detail, h('div', { class: 'ctl' }, this.el.back, this.el.graph, this.el.fwd), h('div', { class: 'acts' }, h('button', { type: 'button', class: 'home', 'aria-label': 'Back to the summary', onclick: this.back }, icon('query_stats')), why, next));
   }
-  // Your winning chances across the game. Ticks along the top mark your mistakes (short) and blunders (tall).
-  // The cursor glides when you step with the buttons and follows your finger exactly when you drag along the graph.
-  graph() {
-    const n = Math.max(1, this.n), X = i => +(i / n * 100).toFixed(2), Y = i => +(40 - this.win(i) * .4).toFixed(2), pts = [];
-    for (let i = 0; i <= this.n; i++) pts.push(`${X(i)},${Y(i)}`);
-    const svg = el('svg', { class: 'trail eval', viewBox: '0 0 100 40', preserveAspectRatio: 'none', role: 'slider', tabindex: '0', 'aria-label': 'Your winning chances, move by move', 'aria-valuemin': '0', 'aria-valuemax': String(this.n) });
-    svg.append(el('path', { class: 'area', d: `M0,40L${pts.join('L')}L${X(this.n)},40Z` }), el('line', { class: 'mid', x1: 0, x2: 100, y1: 20, y2: 20 }), el('polyline', { class: 'line', points: pts.join(' ') }));
-    for (let k = 0; k < this.n; k++) if (this.mine(k) && 'MX'.includes(this.cl[k])) svg.append(el('line', { class: 'mark ' + (this.cl[k] === 'X' ? 'blunder' : 'mistake'), x1: X(k + 1), x2: X(k + 1), y1: 0, y2: this.cl[k] === 'X' ? 13 : 7 }));
-    this.cur = el('line', { class: 'cur', x1: 0, x2: 0, y1: 0, y2: 40 }); svg.append(this.cur);
-    const seek = e => { const r = svg.getBoundingClientRect(); this.go(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * this.n)); }, done = () => svg.classList.remove('scrub');
-    svg.addEventListener('pointerdown', e => { try { svg.setPointerCapture(e.pointerId); } catch { } svg.classList.add('scrub'); seek(e); });
-    svg.addEventListener('pointermove', e => { if (e.buttons) seek(e); });
-    svg.addEventListener('pointerup', done); svg.addEventListener('pointercancel', done);
-    return svg;
-  }
+  // The next move worth stopping at: your slips and your best finds, and a Brilliant by them.
+  ahead(from) { const { cl } = this.g; for (let k = from; k < this.n; k++) if (this.g.mine(k) ? 'MSX!RT'.includes(cl[k]) : cl[k] === '!') return k; return -1; }
+  jump() { const k = this.ahead(this.i); if (k >= 0) this.go(k + 1); else if ((this.r.tp || []).length) this.practice(); else this.back(); }
 
   go(i, force) {
-    i = Math.max(0, Math.min(this.n, i)); if (i === this.i && !force) return; this.i = i; const E = this.el, k = i - 1;
-    stage.board.show(new Board(this.fen[i]), { flip: this.me === BLACK, last: k >= 0 ? [mFrom(this.mo[k]), mTo(this.mo[k])] : [] });
-    const arrows = [], c = k >= 0 ? (this.cl[k] || 'G') : '';
-    if (k >= 0 && this.mine(k) && 'GIMX'.includes(c) && this.bm[k] && this.bm[k] !== uci(this.mo[k])) {
-      const m = new Board(this.fen[k]).find(this.bm[k]); if (m) arrows.push([mFrom(m), mTo(m), 'best']); if ('MX'.includes(c)) arrows.push([mFrom(this.mo[k]), mTo(this.mo[k]), 'bad']);
-    } else if (k >= 0 && !this.mine(k) && 'MX'.includes(c) && this.bm[i]) { const m = new Board(this.fen[i]).find(this.bm[i]); if (m) arrows.push([mFrom(m), mTo(m), 'best']); }
-    stage.board.arrows(arrows);
-    this.cur.style.transform = `translateX(${this.n ? (i / this.n * 100).toFixed(2) : 0}px)`; // viewBox units
-    E.graph.setAttribute('aria-valuenow', String(i)); E.graph.setAttribute('aria-valuetext', i ? `Move ${this.full[k]}, ${Math.round(this.win(i))}% winning chances` : 'Start');
-    E.back.disabled = i === 0; E.fwd.disabled = i === this.n;
-    const say1 = (...t) => E.detail.replaceChildren(h('p', {}, t.filter(Boolean).join(' '))), btns = b => E.acts.replaceChildren(...b.filter(Boolean).map(actBtn));
-    if (i === 0) { // the summary
-      const acc = myAcc(this.r), them = this.r.acc ? this.r.acc[this.me ? 0 : 1] : null, t = tally(this.r), th = tally(this.r, false), s = this.slip(0);
-      stage.ask(`You had ${this.me ? 'Black' : 'White'}${this.r.vs ? ` against ${this.r.bot ? this.r.vs : who(this.r.vs)}` : ''}.`);
-      if (acc == null) E.title.replaceChildren('Game review'); else { const n = h('span', {}); E.title.replaceChildren(h('span', {}, n, '% accuracy')); if (this.counted) n.textContent = acc; else { this.counted = true; countUp(n, acc, { dur: 900 }); } } // counts up the first time
-      E.chip.hidden = them == null; E.chip.textContent = them == null ? '' : `Them ${them}%`;
-      E.detail.replaceChildren(h('div', { class: 'tally', role: 'list', 'aria-label': 'Your moves by label' }, [...ORDER].filter(q => t[q]).map(q => h('span', { role: 'listitem', title: KIND[q][0], 'aria-label': `${t[q]} ${KIND[q][0]}` }, badge(q), h('b', {}, String(t[q]))))),
-        h('p', { class: 'small' }, th.X || th.M ? `They made ${[th.X && count(th.X, 'blunder'), th.M && count(th.M, 'mistake')].filter(Boolean).join(' and ')}.` : 'They made no big mistakes.'));
-      stage.bring();
-      return btns([s >= 0 && { t: 'First mistake', main: true, act: () => this.go(s + 1) }, { t: 'Step through', main: s < 0, act: () => this.go(1) }]);
+    i = Math.max(0, Math.min(this.n, i)); if (i === this.i && !force) return; this.i = i; const E = this.el, g = this.g, k = i - 1, ask = $('#ask');
+    const m = k >= 0 ? g.mo[k] : 0, c = k >= 0 ? g.cl[k] || 'G' : '', mine = k >= 0 && g.mine(k), s = k >= 0 ? g.at(k) : null;
+    stage.board.show(new Board(g.fen[i]), { flip: g.me === BLACK, last: m ? [mFrom(m), mTo(m)] : [], tone: 'MSX!RT'.includes(c) && c ? KIND[c][2] : '' });
+    const arrows = [], find = (f, u) => { const x = u && new Board(f).find(u); return x ? [mFrom(x), mTo(x)] : null; };
+    if (m && s.q) { // your slip: what to play instead, and what it let them do. Theirs: your best answer.
+      const better = find(g.fen[k], g.bm[k]), answer = HARM.includes(s.kind) ? find(g.fen[i], g.bm[i]) : null;
+      if (mine) { if (answer) arrows.push([...answer, 'bad']); if (better && g.bm[k] !== uci(m)) arrows.push([...better, 'best']); } else if (answer) arrows.push([...answer, 'best']);
     }
-    const mine = this.mine(k), name = KIND[c][0];
-    stage.ask(`Move ${this.full[k]}. ${mine ? 'You' : 'They'} played ${this.word[k]}.`);
-    E.title.replaceChildren(badge(c), mine ? name : `Them: ${name}`); E.chip.hidden = false; E.chip.textContent = evalText(this.cp(i)); E.chip.setAttribute('aria-label', `Engine score from your side: ${evalText(this.cp(i))}`);
-    if (mine) {
-      const best = this.words(this.fen[k], this.bm[k]), w0 = Math.round(this.win(k)), w1 = Math.round(this.win(i));
-      let loss = ''; try { const rp = (this.rp[k] || '').split(' ').filter(Boolean); if (rp.length) loss = lossText(new Board(this.fen[k]), this.mo[k], rp, this.cp(i)); } catch { }
-      if (c === 'K') say1('A standard opening move.'); else if (c === 'B') say1("The engine's top choice."); else if (c === 'E') say1("Nearly as good as the engine's top choice."); else if (c === 'F') say1('Your only legal move.');
-      else if (c === 'G') say1(best ? `Fine. ${cap(best)} was a little better.` : 'Fine.');
-      else say1(best ? `Better was ${best} (blue arrow).` : '', loss, w0 !== w1 ? `Your winning chances went from ${w0}% to ${w1}%.` : '');
-    } else if ('MX'.includes(c)) {
-      const reply = this.words(this.fen[i], this.bm[i]), next = k + 1 < this.n ? (uci(this.mo[k + 1]) === this.bm[i] ? 'You found it.' : `You played ${this.word[k + 1]}.`) : '';
-      say1(`${c === 'X' ? 'A blunder' : 'A mistake'} by them.`, reply ? `Your best reply was ${reply} (blue arrow).` : '', next);
-    } else say1(c === 'I' ? 'A small slip by them.' : c === 'K' ? 'A standard opening move.' : 'A solid move by them.');
-    const s = this.slip(i);
-    btns([s >= 0 ? { t: 'Next mistake', main: true, act: () => this.go(s + 1) } : (this.r.tp || []).length ? { t: 'Practice them', main: true, act: this.practice } : i === this.n ? { t: 'Back to start', act: () => this.go(0) } : null]);
+    stage.board.arrows(arrows); stage.board.sticker(m && c !== 'F' ? mTo(m) : -1, m ? badge(c) : null);
+    const cp = g.score(i, g.me), chip = h('span', { class: 'mat', 'aria-label': `Engine score from your side: ${evalText(cp)}` }, evalText(cp));
+    ask.replaceChildren(h('span', { class: 'mv' }, m ? [h('b', {}, badge(c), KIND[c][0]), h('small', {}, `${g.full[k]}${g.turn[k] === BLACK ? '\u2026' : '.'} ${mine ? 'You' : 'They'}: ${told(new Board(g.fen[k]), m)}`)] : [h('b', {}, 'The start'), h('small', {}, `You have the ${g.me === BLACK ? 'black' : 'white'} pieces.`)]), chip);
+    E.detail.replaceChildren(...(m ? [h('p', {}, s.why, g.like(k) && [' ', h('span', { class: 'like' }, g.like(k))], s.better && ' ' + s.better)] : [h('p', {}, 'Tap \u203a to go through the game, or drag along the graph.')]));
+    E.graph.at(i); E.back.disabled = i === 0; E.fwd.disabled = i === this.n; E.why.hidden = !(m && 'IMSX!RT'.includes(c) && this.lines(k).length);
+    const next = this.ahead(i), t = next >= 0 ? 'Next key move' : (this.r.tp || []).length ? `Practice ${this.r.tp.length}` : 'Done'; if (E.next.dataset.t !== t) { E.next.dataset.t = t; E.next.replaceChildren(t, ...[...E.next.children].filter(x => x.classList.contains('hx'))); }
+    if (force) stage.bring();
+  }
+
+  // The lines behind a move worth explaining. A slip: what it led to, and how it could have gone. A good one: why it works.
+  lines(k) {
+    const g = this.g, c = g.cl[k], m = uci(g.mo[k]), fen = g.fen[k], you = g.mine(k), out = [];
+    if (c === '!' && g.taken(k).length) { // a sacrifice: what happens when it is taken
+      const [take, ...then] = g.taken(k), b = new Board(fen); b.play(m); b.play(take); return [{ line: [m, take, ...settle(b.fen(), then, 9)], title: you ? 'If they take it' : 'If you take it', tone: you ? 'good' : 'bad' }];
+    }
+    const real = settle(fen, [m, ...g.reply(k)], 9); if ('!RT'.includes(c)) return real.length > 1 ? [{ line: real, title: 'How it goes on', tone: you ? 'good' : 'bad' }] : [];
+    const better = settle(fen, g.line(k), 9); if (!g.at(k).q) return out;
+    if (real.length > 1) out.push({ line: real, title: 'What it leads to', back: you ? 'What it led to' : 'What they played', tone: you ? 'bad' : 'good' });
+    if (better.length && better[0] !== m) out.push({ line: better, title: you ? 'The better move' : 'Their better move', back: 'The better move', tone: you ? 'good' : 'bad' });
+    return HARM.includes(g.at(k).kind) ? out : out.reverse(); // a missed chance shows the chance first
+  }
+  why() {
+    const g = this.g, k = this.i - 1, L = this.lines(k); if (!L.length) return; document.removeEventListener('keydown', this.key); stage.board.sticker(-1);
+    const last = k ? [mFrom(g.mo[k - 1]), mTo(g.mo[k - 1])] : [], lead = `Move ${g.full[k]}, before ${g.mine(k) ? 'your' : 'their'} move.`;
+    const part = j => { const S = buildSteps(g.fen[k], L[j].line, g.me, { lead, last }), n = S.steps.length - 1; if (S.sum.text && n > 1) S.steps[n].bold = S.sum.text; return { steps: S.steps, at: 1, title: L[j].title + '.', tone: L[j].tone, flip: g.me === BLACK, buttons: [L[1 - j] ? { t: L[1 - j].back, act: () => this.story.set(part(1 - j)) } : null, { t: 'Back to the game', main: true, act: () => this.show() }].filter(Boolean) }; };
+    this.story = new Story(part(0)); this.story.show();
   }
 }

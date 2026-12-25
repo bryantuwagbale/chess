@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { Q } from './train.js';
 import { ccSaved, ccStale, ccLoad, ccName } from './cc.js';
 import { sync } from './sync.js';
-import { tally, myAcc } from './analysis.js';
+import { tally, myAcc, V } from './analysis.js';
 import { countUp } from './motion.js';
 import { celebrate, canBuzz, preview, tactile } from './feel.js';
 const FEELS = [['move', 'Move'], ['capture', 'Capture'], ['castle', 'Castle'], ['promote', 'Promote'], ['check', 'Check'], ['pin', 'Pin'], ['fork', 'Fork'], ['mate', 'Mate']];
@@ -57,7 +57,7 @@ const ccForm = P => h('form', { class: 'two', onsubmit: e => { e.preventDefault(
       h('button', { type: 'submit', class: 'main ib' }, icon('download'), 'Load'));
 // Your real games, from full reviews: the test of whether training carries over.
 function games() {
-  const G = store.list('reviews').filter(r => r.fv && !r.bot).sort((a, b) => (b.t || 0) - (a.t || 0)), now = form(G.slice(0, 10)), was = form(G.slice(10, 20));
+  const G = store.list('reviews').filter(r => r.fv >= V && !r.bot).sort((a, b) => (b.t || 0) - (a.t || 0)), now = form(G.slice(0, 10)), was = form(G.slice(10, 20));
   if (now.n < 3) return null;
   const cmp = (a, b, unit) => was.n < 3 || a == null || b == null || Math.abs(a - b) < (unit === '%' ? 1 : .1) ? '' : `${a > b ? 'up' : 'down'} ${unit === '%' ? count(Math.round(Math.abs(a - b)), 'point') : Math.abs(a - b).toFixed(1)} from the 10 before`;
   return h('section', {}, h('h2', {}, 'Your games'), h('div', { class: 'stats' },
@@ -107,7 +107,7 @@ export const climb = {
           h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ib', onclick: () => saveBackup() }, icon('download'), 'Save a backup'), h('label', { class: 'filebtn ib' }, icon('upload'), h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
           h('div', { id: 'bmsg', role: 'status' }, note ? h('p', { class: 'small' }, note) : null)),
         h('p', { class: 'small', id: 'where' }, store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'),
-        h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. The opponent and the game review run on a small engine written for this page. It is strong enough to catch dropped pieces and short tactics, and weaker than Stockfish on deep ones. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('p', { class: 'small', id: 'ver' }, `Version ${document.querySelector('meta[name=app-version]')?.content || 'dev'}`), h('claude-share', {}))].filter(Boolean));
+        h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. Your games are reviewed by Stockfish 18 (GPLv3), right on this phone. The bot you play against runs on a small engine written for this app. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('p', { class: 'small', id: 'ver' }, `Version ${document.querySelector('meta[name=app-version]')?.content || 'dev'}`), h('claude-share', {}))].filter(Boolean));
     const c = box.querySelector('.chart'); if (c) chart(c, R, P.goal, P.by);
     // Arriving on the tab, the numbers count up; later redraws just show them.
     if (this.fresh) { this.fresh = false; for (const e of box.querySelectorAll('[data-count]')) { const dp = +(e.dataset.dp || 0), u = e.dataset.unit || ''; countUp(e, +e.dataset.count, { dur: 900, fmt: n => n.toFixed(dp) + u }); } }

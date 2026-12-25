@@ -130,7 +130,7 @@ function rayTo(b, s, q, ignore = -1) { // clear diagonal from s to q (q itself m
 }
 
 // ---- what went wrong with a move, from the engine's reply line
-const worth = v => v >= 850 ? 'a queen' : v >= 480 ? 'a rook' : v >= 280 ? 'a piece' : v >= 180 ? 'two pawns' : v >= 90 ? 'a pawn' : '';
+export const worth = v => v >= 850 ? 'a queen' : v >= 480 ? 'a rook' : v >= 280 ? 'a piece' : v >= 180 ? 'two pawns' : v >= 90 ? 'a pawn' : '';
 export function lossText(b, m, reply, score) { // b before the move; reply = uci line after it; score = result for the mover
   const us = b.turn, them = us ? 'White' : 'Black'; const s0 = b.material(us);
   b.make(m); const done = []; let txt = '', first = '';
@@ -148,7 +148,7 @@ export function lossText(b, m, reply, score) { // b before the move; reply = uci
 }
 
 // Material the side to move nets along a line, measured once the captures stop.
-function swing(b, pv) {
+export function swing(b, pv) {
   const us = b.turn, m0 = b.material(us); let n = 0, v = 0; for (const u of pv.slice(0, 8)) { const x = b.find(u); if (!x) break; const c = mCap(x) || mPro(x); b.make(x); n++; if (!c || b.turn === us) v = b.material(us) - m0; } while (n--) b.unmake(); return v;
 }
 export const CAUSES = {

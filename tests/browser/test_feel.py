@@ -57,15 +57,15 @@ check(not ph.errors, 'no errors on the page', ph.errors); ph.close()
 
 # swiping across the board steps through a reviewed game; a vertical swipe scrolls instead
 ph = Phone(); p = ph.p; ph.set_user(); ph.go('review', 400)
-k = ph.until("() => { const i = [...document.querySelectorAll('#cclist .row')].findIndex(r => /accuracy/.test(r.querySelector('small').textContent)); return i >= 0 ? i + 1 : 0; }", 40000, 250)
-ph.tap_el(p.locator('#cclist .row').nth(k - 1), 1200); cdp = ph.cx.new_cdp_session(p)
+ph.reviewed(1000); cdp = ph.cx.new_cdp_session(p)
 def swipe(x0, y0, dx, dy, n=16):
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x0, 'y': y0}]})
     for i in range(1, n + 1): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x0 + dx * i / n, 'y': y0 + dy * i / n}]}); ph.wait(16)
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); ph.wait(350)
 q = p.locator('#board').bounding_box(); cx, cy = q['x'] + q['width'] / 2, q['y'] + q['height'] / 2
 a0 = ph.ask(); swipe(cx + 150, cy, -300, 0); a1 = ph.ask(); swipe(cx - 150, cy, 132, 0); a2 = ph.ask(); swipe(cx, cy + 100, 0, -200)
-check(a0.startswith('You had') and a1.startswith('Move ') and a1 != a2 and a2.startswith('Move '), 'swiping left steps forward, swiping right steps back', [a0[:30], a1[:40], a2[:40]])
+at = lambda s: (re.search(r'(\d+)(\.|\u2026) (You|They):', s) or [''])[0]
+check(at(a0) and at(a1) not in ('', at(a0)) and at(a2) not in ('', at(a1)), 'swiping left steps forward, swiping right steps back', [a0[:60], a1[:60], a2[:60]])
 check(ph.ask() == a2, 'a vertical swipe does not step', ph.ask()[:40])
 check(not ph.errors, 'no errors on the page', ph.errors); ph.close()
 

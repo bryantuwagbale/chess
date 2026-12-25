@@ -11,4 +11,4 @@ def check(ok, what, got=None):
 
 def done():
     print(f'{_count[0] - len(_fails)}/{_count[0]} checks passed' + (f'; failed: {"; ".join(_fails)}' if _fails else ''))
-    sys.exit(1 if _fails else 0)
+    sys.exit(1 if _fails or not _count[0] else 0)  # a script that checked nothing has not passed

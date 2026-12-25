@@ -13,6 +13,11 @@ export function points(b, hero) {
   return v;
 }
 
+// A line of moves is kept short: two characters per move, one for each square, and a third for a new piece.
+const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', NEW = { n: '!', b: '#', r: '$', q: '%' }, OLD = { '!': 'n', '#': 'b', $: 'r', '%': 'q' };
+export const pack = line => line.map(u => A64[(u.charCodeAt(0) - 97) + 8 * (u[1] - 1)] + A64[(u.charCodeAt(2) - 97) + 8 * (u[3] - 1)] + (u[4] ? NEW[u[4]] : '')).join('');
+export const unpack = s => ((s || '').match(/[\w-]{2}[!#$%]?/g) || []).map(x => { const at = c => { const i = A64.indexOf(c); return 'abcdefgh'[i % 8] + (1 + (i >> 3)); }; return at(x[0]) + at(x[1]) + (x[2] ? OLD[x[2]] : ''); });
+
 // Cut a line where the position goes quiet: nobody in check, nothing to win, nothing left hanging.
 export function settle(fen, line, max = 10) {
   const b = new Board(fen), out = [];
@@ -55,7 +60,7 @@ export function facts(b) {
 // Pieces of the other side that the piece on s attacks and that matter: the king, anything worth more, anything unguarded.
 
 // One move in words. b is the board before the move. x: material at the start, after this move, at the end.
-function narrate(b, m, hero, prev, x) {
+export function narrate(b, m, hero, prev, x) {
   const f = mFrom(m), t = mTo(m), p = b.b[f] & 7, c = mCap(m) & 7, pro = mPro(m), us = b.turn, me = us === hero;
   const Own = me ? 'Your' : 'Their', own = me ? 'your' : 'their', opp = me ? 'their' : 'your', Who = me ? 'You' : 'They', name = NAMES[p];
   const chk0 = b.inCheck(), checkers = chk0 ? b.attackers(b.kg[us >> 3], us ^ 8) : [];

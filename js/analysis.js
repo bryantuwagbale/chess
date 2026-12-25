@@ -1,88 +1,104 @@
-// Read a game: score every position, label every move the way a full review does, work out accuracy for both
-// sides, and keep the two or three turning points as practice positions.
-import { Board, BLACK, START, say } from './core.js';
-import { causeOf, winPct, lossText } from './coach.js';
+// Read a game: the engine looks at every position, labels.js turns the scores into a label for every move of both
+// players, and the two or three moves that cost you most become practice positions.
+import { Board, BLACK, START, say, uci, parsePGN } from './core.js';
+import { causeOf, lossText } from './coach.js';
 import { think } from './think.js';
+import { fish } from './fish.js';
+import { labels, accuracy, chance, sacrifice, WON } from './labels.js';
 import { store, today } from './store.js';
-import { settle } from './line.js';
+import { settle, lineTally, pack } from './line.js';
 import { bookKey } from './bot.js';
 
+export const V = 2; // the version of a full review. Games with an older one are read again.
+export const opens = r => !!r && r.fv > V - 1; // a review in today's form, by Stockfish or by the app's own engine
+// How much the engine looks at per position: once at every move, again at the ones that matter or are a close call. Against
+// the big Stockfish this finds 97% of the mistakes, and 95% of what it calls a mistake is one (the app's own engine: 67% and 75%).
+const QUICK = 1e5, DEEP = 3e5, SURE = 8e5; // SURE: before a move is called Brilliant
 export const TYPE = { mate: 'safe', missmate: 'force', square: 'safe', threat: 'safe', guard: 'safe', free: 'free', fork: 'safe', combo: 'safe', missed: 'force', drift: 'plan' };
 export const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
-
-// Move labels, one letter each so a whole game fits in a short string: [name, icon or chess glyph, colour group].
-export const KIND = {
-  K: ['Book', 'menu_book', 'book'], B: ['Best', 'star', 'best'], E: ['Excellent', 'thumb_up', 'best'], G: ['Good', 'check', 'good'],
-  F: ['Only move', 'arrow_forward', 'good'], I: ['Inaccuracy', '?!', 'inacc'], M: ['Mistake', '?', 'mistake'], X: ['Blunder', '??', 'blunder']
-};
-// Thresholds are lost winning chances, in percentage points, the same bands Chess.com uses for expected points.
-export const kindOf = (drop, played, best, legal) => legal === 1 ? 'F' : played === best ? 'B' : drop < 2 ? 'E' : drop < 5 ? 'G' : drop < 10 ? 'I' : drop < 20 ? 'M' : 'X';
-const moveAcc = d => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * d) - 3.1669)); // Lichess's accuracy curve
-export function accuracy(drops) {
-  if (!drops.length) return null;
-  const a = drops.map(moveAcc), mean = a.reduce((x, y) => x + y, 0) / a.length, harm = a.length / a.reduce((x, y) => x + 1 / Math.max(y, 1), 0);
-  return Math.round((mean + harm) / 2); // the harmonic mean makes one blunder count, as it does in a real game
-}
+// The app's own engine answers the same questions where Stockfish can't run: weaker, and with no second best move to
+// compare, so it never hands out a Brilliant, a Great or a Tricky. These reviews are done again once Stockfish is there.
+export const plain = (start, moves, o) => o.pv > 2 ? think(start, moves, { depth: 5, ms: 1500, all: true })
+  : think(start, moves, o.nodes > QUICK ? { depth: 7, ms: 900 } : { depth: 6, ms: 280 }).then(r => ({ ...r, lines: r.lines.slice(0, 1) }));
 
 let BOOK = null;
 const loadBook = () => BOOK || (BOOK = fetch('data/book.json').then(r => r.ok ? r.json() : {}).catch(() => ({})));
 
 // Read the tags: which side, how it ended, rating, date
+const ENDED = [['checkmate', /checkmate/], ['resignation', /resign/], ['abandoned', /abandon/], ['stalemate', /stalemate/], ['repetition', /repetition/], ['agreement', /agree/], ['insufficient', /insufficient/], ['fifty', /50/], ['time', /time/]];
+export const howEnded = t => (ENDED.find(x => x[1].test(String(t).toLowerCase())) || [''])[0];
 export function facts(g, user, side) {
   const t = g.tags, w = (t.White || '').toLowerCase(), b = (t.Black || '').toLowerCase(), u = user.trim().toLowerCase(); const me = side === 'w' ? 0 : side === 'b' ? BLACK : u && w === u ? 0 : u && b === u ? BLACK : -1; if (me < 0) return null;
   const won = t.Result === '1-0' ? 0 : t.Result === '0-1' ? BLACK : -1, end = t.Termination || '', mine = g.moves.filter((_, i) => (i % 2 ? BLACK : 0) === (g.start.split(' ')[1] === 'b' ? me ^ 8 : me));
   const time = /time|abandon/i.test(end) && won >= 0 && won !== me; const left = mine.length ? mine[mine.length - 1].clk : undefined;
   const base = parseInt(t.TimeControl, 10); const d = (t.UTCDate || t.Date || t.EndDate || '').replace(/\./g, '-');
-  return { me, res: won < 0 ? (/1\/2/.test(t.Result || '') ? 'd' : '?') : won === me ? 'w' : time ? 't' : 'l', end, left, rating: parseInt(me ? t.BlackElo : t.WhiteElo, 10) || 0, vs: (me ? t.White : t.Black) || '', d: /^\d{4}-\d\d-\d\d$/.test(d) ? d : today(), rapid: base >= 600, open: (t.ECOUrl || '').split('/').pop().replace(/-/g, ' ').split(/\d/)[0].trim() || t.Opening || '', id: 'g' + hash((t.Link || t.Site || '') + (t.UTCTime || '') + g.moves.map(m => m.uci).join('')) };
+  return { me, res: won < 0 ? (/1\/2/.test(t.Result || '') ? 'd' : '?') : won === me ? 'w' : time ? 't' : 'l', end, left, rating: parseInt(me ? t.BlackElo : t.WhiteElo, 10) || 0, elo: [parseInt(t.WhiteElo, 10) || 0, parseInt(t.BlackElo, 10) || 0], vs: (me ? t.White : t.Black) || '', d: /^\d{4}-\d\d-\d\d$/.test(d) ? d : today(), rapid: base >= 600, open: (t.ECOUrl || '').split('/').pop().replace(/-/g, ' ').split(/\d/)[0].trim() || t.Opening || '', id: 'g' + hash((t.Link || t.Site || '') + (t.UTCTime || '') + g.moves.map(m => m.uci).join('')) };
 }
 
-// Walk one game. ask picks the engine thread. Returns the turning points and, under full, the whole review.
-export async function analyse(start, moves, me, { onStep = () => { }, stop = () => false, src = {}, ask = think } = {}) {
-  const book = await loadBook(), b = new Board(start), sc = [], bm = [], pv = [], legal = [], fens = [], full = [];
-  let n = moves.length;
-  for (let i = 0; i <= n; i++) { // one look at every position, the one before each move and the last
-    if (i) { const m = b.find(moves[i - 1]); if (!m) { n = i - 1; break; } b.make(m); }
-    fens.push(b.fen()); full.push(b.full); const L = b.legal().length; legal.push(L);
-    const r = L ? await ask(start, moves.slice(0, i), { depth: 6, ms: 280 }) : { lines: [] }; if (stop()) return null;
-    const top = r.lines[0];
-    if (top) { sc.push(top.score); bm.push(top.uci); pv.push(top.pv || [top.uci]); } else { sc.push(!L && b.inCheck() ? -30000 : 0); bm.push(''); pv.push([]); }
-    onStep(.85 * i / Math.max(1, n));
+// Walk one game. ask: the engine. elo: [White, Black]. Returns the turning points and, under full, the whole review.
+export async function analyse(start, moves, me, { onStep = () => { }, stop = () => false, src = {}, elo = [0, 0], ask = fish.ask } = {}) {
+  const book = await loadBook(), b = new Board(start), look = [], fens = [], full = [], known = []; let n = moves.length, inBook = true;
+  const at = (i, nodes, o = {}) => ask(start, moves.slice(0, i), { nodes, pv: 2, ...o });
+  for (let i = 0; i <= n; i++) { // a look at every position: the one before each move, and the last
+    if (i) {
+      const m = b.find(moves[i - 1]); if (!m) { n = i - 1; break; }
+      if (inBook) { const e = book[bookKey(b)]; inBook = !!e && e.split(' ').some(x => { const [u, c] = x.split(':'); return u === moves[i - 1] && +c >= 30; }); } known.push(inBook); b.make(m);
+    }
+    fens.push(b.fen()); full.push(b.full); look.push(b.legal().length ? await at(i, QUICK, { fresh: !i }) : { lines: [], over: b.inCheck() ? 30000 : 0 }); if (stop()) return null;
+    onStep(.6 * i / Math.max(1, n));
   }
-  const turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, cl = [], drop = [], bb = new Board(start); let inBook = true;
-  for (let i = 0; i < n; i++) {
-    const mv = moves[i];
-    if (inBook) { const e = book[bookKey(bb)]; inBook = !!e && e.split(' ').some(x => { const [u, c] = x.split(':'); return u === mv && +c >= 30; }); }
-    if (inBook) { cl.push('K'); drop.push(0); } else { const d = mv === bm[i] ? 0 : Math.max(0, winPct(sc[i]) - winPct(-sc[i + 1])); drop.push(d); cl.push(kindOf(d, mv, bm[i], legal[i])); }
-    bb.make(bb.find(mv));
+  const mv = moves.slice(0, n), all = () => labels({ start, moves: mv, look, elo, book: known }); let L = all();
+  // The moves that cost something, the special ones and the close calls are looked at again, harder, before and after the move. A label has to survive that.
+  const done = new Map(), todo = () => { const o = new Map(); for (let k = 0; k < n; k++) { const need = L.cl[k] === '!' ? SURE : 'MSXRT'.includes(L.cl[k]) || L.loss[k] > .06 ? DEEP : 0; for (const i of [k, k + 1]) if (need > (done.get(i) || 0) && look[i].lines.length) o.set(i, Math.max(need, o.get(i) || 0)); } return [...o].sort((x, y) => x[0] - y[0]); };
+  for (let round = 0, list = todo(); list.length && round < 4; round++, list = todo()) {
+    for (const [j, [i, nodes]] of list.entries()) { look[i] = await at(i, nodes); done.set(i, nodes); if (stop()) return null; if (!round) onStep(.6 + .3 * (j + 1) / list.length); }
+    L = all();
   }
-  for (let i = 0; i < n; i++) { // your bigger slips get a second, deeper look that compares the two moves directly
-    if (side(i) !== me || !'MX'.includes(cl[i]) || !bm[i]) continue;
-    const r = await ask(start, moves.slice(0, i), { depth: 7, ms: 900, all: true, only: [moves[i], bm[i]] }); if (stop()) return null;
-    const best = r.lines.find(l => l.uci === bm[i]), mine = r.lines.find(l => l.uci === moves[i]);
-    if (best && mine) { drop[i] = Math.max(0, winPct(best.score) - winPct(mine.score)); cl[i] = kindOf(drop[i], moves[i], bm[i], legal[i]); }
-    onStep(.85 + .05 * i / Math.max(1, n));
+  const { cl, loss } = L, turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0], cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8));
+  const rp = {}, bl = {}, s2 = {}, tk = {};
+  for (let k = 0; k < n; k++) { // what the explanations need: how it goes on after the move, and how it could have gone
+    if ('IMSX!RT'.includes(cl[k]) && best(k + 1)) rp[k] = cut(best(k + 1)); if ('IMSX'.includes(cl[k]) && best(k)) bl[k] = cut(best(k));
+    if (cl[k] === 'R' && look[k].lines[1]) s2[k] = look[k].lines[1].score;
+    if (cl[k] !== '!') continue;
+    const x = new Board(fens[k]), m = x.find(mv[k]), s = sacrifice(x, m); if (!s) continue; // a sacrifice is explained by what happens when it is taken
+    x.make(m); const t = x.legal(s.by).find(y => x.see(y) >= s.net && ((y >> 7) & 127) === s.at); if (!t) continue; const r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1 }); if (stop()) return null;
+    x.make(t); if (r.lines[0]) { const w = lineTally(x.fen(), settle(x.fen(), r.lines[0].pv), x.turn); tk[k] = { s: r.lines[0].score, won: w.net > 0 && w.net * 100 >= s.net - 50 ? w.s.replace(/^you've won /, '') : '', l: pack([uci(t), ...r.lines[0].pv.slice(0, 9)]) }; }
   }
-  const dW = [], dB = []; for (let i = 0; i < n; i++) if (!'KF'.includes(cl[i])) (side(i) === BLACK ? dB : dW).push(drop[i]);
-  const R = i => ({ lines: bm[i] ? [{ uci: bm[i], score: sc[i], pv: pv[i] }] : [] }), found = [];
-  for (let i = 0; i < n; i++) if (side(i) === me && full[i] >= 3 && cl[i] !== 'K' && moves[i] !== bm[i] && drop[i] >= 15 && winPct(sc[i]) > 14) found.push({ i, n: full[i], drop: drop[i], r0: R(i), r1: R(i + 1), fen: fens[i] });
+  const lost = [[], []]; for (let i = 0; i < n; i++) if (!'KF'.includes(cl[i])) lost[side(i) === BLACK ? 1 : 0].push(loss[i]);
+  // Your turning points: the costliest moves that had a clearly better answer, as positions to solve.
+  const S = me === BLACK ? 1 : 0, E = cp => chance(cp, elo[S]), found = []; for (let i = 0; i < n; i++) if (side(i) === me && full[i] >= 3 && 'MSX'.includes(cl[i]) && loss[i] >= .12 && E(best(i).score) > .2) found.push(i);
   const tp = [];
-  for (const f of found.sort((x, y) => y.drop - x.drop)) {
+  for (const i of [...found].sort((x, y) => loss[y] - loss[x])) {
     if (tp.length === 3) break;
-    const x = new Board(f.fen), m = x.find(moves[f.i]), cause = causeOf(x, m, f.r0, f.r1), all = await ask(f.fen, [], { depth: 5, ms: 1500, all: true }); if (stop()) return null;
-    const best = all.lines[0], mine = all.lines.find(l => l.uci === moves[f.i]); if (!mine || winPct(best.score) - winPct(mine.score) < 12) continue; // the two looks must agree
-    const why = f.r1.lines[0] ? lossText(x, m, f.r1.lines[0].pv, -f.r1.lines[0].score) : '', ok = all.lines.filter(l => best.score - l.score <= 80 && winPct(f.r0.lines[0].score) - winPct(l.score) < 12).map(l => l.uci); const c = new Board(start); for (let k = 0; k < f.i - 1; k++) c.play(moves[k]);
-    tp.push({ i: f.i, n: f.n, played: say(x, m), best: say(x, x.find(best.uci)), cause, drop: Math.round(f.drop), rep: { id: 'm' + hash(f.fen + moves[f.i]), t: TYPE[cause], cause, f: f.i ? c.fen() : f.fen, l: f.i ? moves[f.i - 1] : '', best: best.uci, miss: moves[f.i], ok: (ok.length ? ok : [best.uci]).join(' '), r: 620, why, bl: settle(f.fen, best.pv).join(' '), ml: settle(f.fen, [moves[f.i], ...(f.r1.lines[0] ? f.r1.lines[0].pv : [])]).join(' '), src: { ...src, n: f.n } } });
+    const x = new Board(fens[i]), m = x.find(mv[i]), a = await ask(fens[i], [], { nodes: DEEP, pv: 8 }); if (stop()) return null;
+    const top = a.lines[0], mine = a.lines.find(l => l.uci === mv[i]), after = best(i + 1); if (!top || (mine && E(top.score) - E(mine.score) < .1)) continue; // the two looks must agree
+    const ok = a.lines.filter(l => top.score - l.score <= 80 && E(top.score) - E(l.score) < .08).map(l => l.uci); if (ok.length > 5) continue; // too many good answers to make a question of it
+    const cause = causeOf(x, m, { lines: [top] }, { lines: after ? [after] : [] }), c = new Board(start); for (let k = 0; k < i - 1; k++) c.play(mv[k]);
+    tp.push({ i, n: full[i], played: say(x, m), best: say(x, x.find(top.uci)), cause, drop: Math.round(100 * loss[i]), rep: { id: 'm' + hash(fens[i] + mv[i]), t: TYPE[cause], cause, f: i ? c.fen() : fens[i], l: i ? mv[i - 1] : '', best: top.uci, miss: mv[i], ok: ok.join(' '), r: 620, why: after ? lossText(x, m, after.pv, -after.score) : '', bl: settle(fens[i], top.pv).join(' '), ml: settle(fens[i], [mv[i], ...(after ? after.pv : [])]).join(' '), src: { ...src, n: full[i] } } });
+    onStep(.9 + .03 * tp.length);
   }
   tp.sort((x, y) => x.i - y.i); onStep(1);
-  const rp = {}; for (let i = 0; i < n; i++) if (side(i) === me && 'IMX'.includes(cl[i]) && pv[i + 1] && pv[i + 1].length) rp[i] = pv[i + 1].slice(0, 6).join(' ');
-  return { tp, first: found.length ? Math.min(...found.map(f => f.n)) : 0, count: found.length, full: { fv: 1, mv: moves.slice(0, n).join(' '), st: start === START ? undefined : start, sc, bm: bm.map(x => x || '-').join(' '), cl: cl.join(''), acc: [accuracy(dW), accuracy(dB)], rp } };
+  const sc = look.map(l => l.lines[0] ? l.lines[0].score : -(l.over || 0)), bm = mv.map((u, i) => !best(i) ? '-' : best(i).uci === u ? '=' : best(i).uci);
+  return { tp, first: found.length ? full[found[0]] : 0, count: found.length, full: { fv: ask === plain ? V - .5 : V, mv: mv.join(' '), st: start === START ? undefined : start, sc, bm: bm.join(' '), cl, acc: [accuracy(lost[0]), accuracy(lost[1])], elo, rp, bl, s2, tk } };
+}
+
+// A game to read: from its text or, when an older version has read it before, from the moves in that review.
+export function source(pgn, old, user) {
+  let g = null, f = null; try { g = pgn && parsePGN(pgn)[0]; f = g && facts(g, user); } catch { } if (f) return { g, f }; if (!old || !old.mv) return null;
+  const f0 = { me: old.me === 'b' ? BLACK : 0, vs: old.bot ? 'the bot' : old.vs, d: old.d, elo: old.elo || (old.bot ? [old.bot, old.bot] : [0, 0]) };
+  return { g: { start: old.st || START, moves: old.mv.split(' ').map(u => ({ uci: u })) }, f: f0, old };
+}
+// Save what came out of it.
+export function keep({ g, f, old }, a, id) {
+  if (!old) return saveReview(g, f, a); const { id: _, ...o } = old, rec = { ...o, ...a.full, tp: a.tp, first: a.first };
+  store.put('reviews', id, rec); return { id, ...rec };
 }
 
 // Save a read game: the review itself, its rating and result for Climb, and its turning points for practice.
 export function saveReview(g, f, a, extra = {}) {
   const t0 = Date.parse(f.d + 'T' + (g.tags.UTCTime || '12:00:00') + 'Z') || Date.now();
   if (f.rating && f.rapid) store.put('ratings', f.id, { d: f.d, t: t0, r: f.rating }); if (f.res !== '?') store.put('results', f.id, { d: f.d, t: t0, res: f.res });
-  const rec = { t: t0, d: f.d, vs: f.vs, me: f.me ? 'b' : 'w', res: f.res, left: f.left ?? null, open: f.open, moves: g.moves.length, first: a.first, tp: a.tp, bad: g.bad ? 1 : 0, ...a.full, ...extra };
+  const rec = { t: t0, d: f.d, vs: f.vs, me: f.me ? 'b' : 'w', res: f.res, left: f.left ?? null, how: howEnded(f.end), open: f.open, elo: f.elo, moves: g.moves.length, first: a.first, tp: a.tp, bad: g.bad ? 1 : 0, ...a.full, ...extra };
   store.put('reviews', f.id, rec); for (const t of a.tp) store.act({ k: 'mine', rep: t.rep });
   return { id: f.id, ...rec };
 }

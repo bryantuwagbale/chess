@@ -59,7 +59,7 @@ function fit() {
 }
 // How far the tab bar's top edge sits above the bottom of the viewport: things that stick to the bottom stop just above it.
 function gap() { const de = document.documentElement; if (innerWidth < 860) de.style.setProperty('--navgap', Math.max(0, Math.round(innerHeight - NAV.getBoundingClientRect().top)) + 'px'); else de.style.removeProperty('--navgap'); }
-fit(); gap(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { fit(); gap(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) fit(); }); setTimeout(fit, 400);
+fit(); gap(); for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, () => { fit(); gap(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden) { fit(); sync.start(); } }); setTimeout(fit, 400);
 // On its own site (not inside Claude): keeps working offline. The Home Screen tags are in index.html, so iOS sees them before it lays out the app.
 if (window.top === window && !window.claude) {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) addEventListener('load', () => { const had = !!navigator.serviceWorker.controller; let once = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } }); navigator.serviceWorker.register('sw.js').catch(() => { }); }); // a new version takes over on the next open, with one reload

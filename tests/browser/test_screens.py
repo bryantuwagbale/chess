@@ -45,6 +45,8 @@ FAST = """window.fast = async go => { const later = setTimeout, out = []; window
 # Every step of the line after an answer, forward and back. Every move of a reviewed game.
 STEPS = """() => fast(async look => { const { train } = await import('./js/train.js'), s = train.cur.story, n = s.o.steps.length; for (let i = 0; i < 2 * n; i++) { s.go(i < n ? i : 2 * n - 1 - i); await look(); } })"""
 MOVES = """() => fast(async look => { const { review } = await import('./js/review.js'), g = review.game; for (let i = 0; i <= g.n; i++) { g.go(i); await look(); } })"""
+# "See why" for every move that has it: both of its lines, step by step
+WHY = """() => fast(async look => { const { review } = await import('./js/review.js'), g = review.game; for (let i = 1; i <= g.n; i++) { g.go(i); if (g.el.why.hidden) continue; for (let turn = 0; turn < 2; turn++) { if (!turn) g.why(); else { const b = document.querySelector('#panel .acts button:not(.main)'); if (!b) break; b.click(); } for (let k = 0; k < g.story.o.steps.length; k++) { g.story.go(k); await look(); } } g.show(); } })"""
 # Every move of every game in Plans: what they played, then what the winner played. No waiting between them.
 ALONG = """() => fast(async look => { const { plans } = await import('./js/plans.js'), games = await fetch('data/games.json').then(r => r.json()), Along = plans.cur.constructor; plans.cur.leave();
   for (const g of games) { const x = plans.cur = new Along(g, () => plans.home()); for (x.i = x.firstPly; x.i < x.mv.length;) { await x.turn(x.i === x.firstPly); await look(); x.tell('same'); await look(); } x.end(x.b.over()); await look(); } })"""
@@ -54,14 +56,16 @@ CHARTS = """() => fast(async look => { const { store } = await import('./js/stor
     store.pref('goal', fit(r + pick(900) - 300)); store.pref('by', day(pick(200) - 60)); await look(); } })"""
 # A finished review for each of the games: every label in turn for both sides, scores from winning to lost and mate, three positions to practice
 REVIEWS = """async ([games, me]) => {
-  const { store } = await import('./js/store.js'), { Board, parsePGN, uci } = await import('./js/core.js'), { facts, saveReview } = await import('./js/analysis.js'), { CAUSES } = await import('./js/coach.js');
+  const { store } = await import('./js/store.js'), { Board, parsePGN, uci, mCap } = await import('./js/core.js'), { facts, saveReview } = await import('./js/analysis.js'), { CAUSES } = await import('./js/coach.js');
   const safe = await fetch('data/safe.json').then(r => r.json()), why = Object.keys(CAUSES), led = ['White plays knight takes bishop on g7 and comes out ahead by two pawns.', 'White plays queen takes pawn on f7, with checkmate to follow.', 'White answers knight to d5 and takes over.'];
+  const { pack } = await import('./js/line.js');
   games.forEach((pgn, n) => {
-    const g = parsePGN(pgn)[0], f = facts(g, me), b = new Board(g.start), mv = g.moves.map(m => m.uci), sc = [], bm = [], rp = {}; let cl = '';
-    mv.forEach((u, i) => { const k = 'KBEGFIMX'[(i >> 1) % 8], other = b.legal().map(uci).find(x => x !== u); cl += k; bm.push('BF'.includes(k) || !other ? u : other); sc.push([20, -90, 340, -1240, 29990, -29975, 0][i % 7]); b.play(u); rp[i] = mv.slice(i + 1, i + 5).join(' '); });
+    const g = parsePGN(pgn)[0], f = facts(g, me), b = new Board(g.start), mv = g.moves.map(m => m.uci), sc = [], bm = [], rp = {}, bl = {}, s2 = {}, tk = {}; let cl = '';
+    mv.forEach((u, i) => { const k = 'KBEGFIMSX!RT'[(i >> 1) % 12], all = b.legal(), other = all.map(uci).find(x => x !== u), take = all.find(x => mCap(x)); cl += k; bm.push(!other || 'BFR!'.includes(k) ? '=' : other); sc.push([20, -90, 340, -1240, 29990, -29975, 0][i % 7]);
+      if (other) { b.play(other); bl[i] = pack([other, ...b.legal().slice(0, 1).map(uci)]); b.unmake(); } b.play(u); rp[i] = pack(mv.slice(i + 1, i + 9)); if (k === 'R') s2[i] = -200; if (k === '!') tk[i] = { s: [29990, 400, -20][n % 3], won: ['', 'two knights for a rook', ''][n % 3], l: pack(mv.slice(i + 1, i + 9)) }; });
     const tp = [0, 1, 2].map(k => { const e = safe[n * 3 + k], x = new Board(e.f), cause = why[(n * 3 + k) % why.length]; if (e.l) x.play(e.l); const miss = x.legal().map(uci).find(u => u !== e.best);
       return { i: 20 + k, n: 24 + k, played: 'knight takes queen on f6', best: '', cause, drop: 30, rep: { ...e, id: 'm' + n + k, cause, why: led[k], miss, ml: miss, src: { vs: f.vs, d: f.d, n: 24 + k } } }; });
-    saveReview(g, f, { tp, first: 12, full: { fv: 1, mv: mv.join(' '), sc: [...sc, 0], bm: bm.join(' '), cl, acc: [100, 88 - n], rp } });
+    saveReview(g, f, { tp, first: 12, full: { fv: 2, mv: mv.join(' '), sc: [...sc, 0], bm: bm.join(' '), cl, acc: [100, 88.8 - n], elo: [1998, 2104], rp, bl, s2, tk } });
   });
 }"""
 
@@ -182,7 +186,7 @@ def plans(w):
 def play(w):
     p = w.p; fen = "r => import('./js/core.js').then(({ Board }) => { const b = new Board(r.f); if (r.l) b.play(r.l); return b.fen(); })"
     def game(start, **g): w.js("""([start, g]) => Promise.all([import('./js/play.js'), import('./js/core.js')]).then(([{ play }, { Board }]) => { play.save({ id: 'made', set: 'london', lv: 1600, me: new Board(start).turn, mv: [], over: '', kept: 0, raid: 0, d: '2026-05-13', start, ...g }); play.resume(); })""", [start, g])
-    def mine(start, a, b, **g): game(start, **g); w.ready(); w.move(a, b)
+    def mine(start, a, b, **g): game(start, **g); w.ready(); w.js("() => import('./js/play.js').then(m => m.play.ready)"); w.move(a, b)  # moves once the engine has looked at the position
     w.screen('two doors', lambda: w.go('play', 0), 'Got 20 quiet minutes?'); w.about('bot', 'Each level makes mistakes'); w.pick('bot', 1600)
     for k in ('d4', 'e4', 'queen', 'rook'): w.screen(f'start from {k}', lambda: w.pick('set', k), 'Start')
     for v, t in {'w': 'Go again only if', 'l': 'Review it while', 't': 'Saved as a timeout', 'd': 'Review it while'}.items():
@@ -203,12 +207,13 @@ def play(w):
     w.screen('a queen mate', lambda: mine('7k/8/6K1/8/8/8/8/Q7 w - - 0 1', 'a1', 'a8', set='queen'), 'Again')
     game('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', mv=data('games')[0]['mv'].split()[:14]); w.ready()
     w.screen('end and review', lambda: w.press('End game'), 'End and review'); w.screen('reading the game', lambda: w.press('End and review'), 'Reading the game')
-    w.screen('the review of a practice game', lambda: w.until("() => document.querySelector('#panel').textContent.includes('accuracy')", 40000, 100), 'against the 1600 bot', MOVES)
+    w.screen('the review of a practice game', lambda: w.until("() => !!document.querySelector('#review .acc')", 40000, 100), 'Game review'); w.screen('its moves', lambda: w.press('Start review'), 'You: pawn to d4', MOVES)
 
 
 def review(w):
     p = w.p; name = lambda who: (p.fill('#user', who), p.press('#user', 'Enter')); again = lambda: p.locator('.cc .two button').click(); sync = lambda code: w.js(f"() => import('./js/sync.js').then(({{ sync }}) => {{ {code} }})")
     w.screen('no name yet', lambda: w.go('review', 0), 'Type your Chess.com username')
+    w.js('() => { window.__work = 2; }')  # a slow engine, so the screens that wait for it can be seen
     w.screen('how to copy a game', lambda: (w.unfold('Paste a game'), w.unfold('How to copy')), 'tap Share')
     w.screen('nothing pasted', lambda: w.press('Review it'), 'Paste a game first')
     w.screen('not a game', lambda: (p.fill('#pgn', 'This is not a game'), w.press('Review it')), 'does not read as a game')
@@ -221,21 +226,26 @@ def review(w):
     w.net = 'fine'; w.screen('the first game is read', again, 'Reviewing 45 games')
     w.screen('another one first', lambda: p.locator('#cclist .row').nth(5).click(), 'Reviewing 45 games')
     w.js("() => Promise.all([import('./js/sync.js'), import('./js/review.js')]).then(([{ sync }, { review }]) => { review.want = ''; sync.stop(); })"); w.screen('waiting', lambda: None, '45 games waiting')
-    w.screen('no background reviews', lambda: sync("sync.st.err = 'noworker'; sync.tell()"), 'Reviews cannot run'); sync("sync.st.err = ''")
+    w.screen('no background reviews', lambda: sync("sync.st.err = 'noengine'; sync.tell()"), 'did not load'); sync("sync.st.err = ''")
     w.js(REVIEWS, [[g['pgn'] for g in harness.FIX], ME]); w.screen('all reviewed', lambda: None, 'All 45 games reviewed')
     w.net = 'down'; w.screen('offline', again, 'list saved on your phone'); w.net = 'fine'; again()
     w.screen('ten more', lambda: w.press('Show 10 more'), 'Show all 45'); w.screen('every game', lambda: w.press('Show all'), 'Load older games')
     w.net = 'slow'; w.screen('loading older games', lambda: w.press('Load older'), 'Loading older games')
     w.screen('older games did not load', lambda: w.answer('down'), 'Try again'); w.net = 'fine'; w.screen('older games', lambda: w.press('Try again'), 'All 59 games reviewed')
-    for i, (*_, end, _, _) in enumerate(ENDS): w.screen(f'a game, {end}', lambda: p.locator('#cclist .row').nth(i).click(), 'You had', MOVES); w.press('All games')
+    home = lambda: p.locator('#review button[aria-label="All games"]').click()
+    for i, (*_, end, _, _) in enumerate(ENDS):
+        w.screen(f'summary, {end}', lambda: p.locator('#cclist .row').nth(i).click(), 'Game review'); w.screen(f'more labels, {end}', lambda: w.unfold('More labels'), 'Inaccuracy')
+        w.screen(f'every move, {end}', lambda: w.press('Start review'), 'Next key move', MOVES)
+        if not i: w.screen(f'why, {end}', lambda: (w.js("() => import('./js/review.js').then(({ review: { game: g } }) => g.go(g.g.cl.search(/[MSX]/) + 1))"), w.press('See why')), 'Back to the game'); w.screen(f'why, every move, {end}', lambda: w.press('Back to the game'), 'Next key move', WHY)
+        p.locator('#panel button[aria-label="Back to the summary"]').click(); home()
     # its three positions: solved, missed, shown
-    w.screen('practice', lambda: (p.locator('#cclist .row').first.click(), w.press('Practice 3')), 'Find better'); best = "() => import('./js/review.js').then(m => m.review.fix.rep.rep.best)"
+    w.screen('practice', lambda: (p.locator('#cclist .row').first.click(), w.press('Practice 3 positions')), 'Find better'); best = "() => import('./js/review.js').then(m => m.review.fix.rep.rep.best)"
     w.ready(); w.screen('fixed', lambda: w.play(w.js(best)), 'In the game you played'); w.press('Next position'); w.ready()
     w.screen('not fixed', lambda: w.move(*next(m for m in w.legal() if ''.join(m) != w.js(best))), 'Show me'); w.press('Show me'); w.press('Next position'); w.ready()
     w.screen('a hint', lambda: w.press('Hint'), 'Show me'); w.press('Show me'); w.screen('practiced', lambda: w.press('Next position'), 'fixed first try')
-    w.keep("""store.put('reviews', 'bot', { t: 9, d: '2026-05-13', bot: 1600, vs: 'the 1600 bot', me: 'w', res: 'w', tp: [], fv: 1, mv: 'd2d4', sc: [0, 0], bm: 'd2d4', cl: 'K', acc: [null, 88] });
+    w.keep("""store.put('reviews', 'bot', { t: 9, d: '2026-05-13', bot: 1600, vs: 'the 1600 bot', me: 'w', res: 'w', tp: [], fv: 2, mv: 'd2d4', sc: [0, 0], bm: '=', cl: 'K', acc: [null, 88] });
         for (const [id, vs, res, tp] of [['p1', x, 't', store.list('reviews')[0].tp], ['p2', x, 'a', []], ['p3', '', '?', []]]) store.put('reviews', id, { t: 8, d: '2026-05-13', vs, me: 'w', res, tp, left: 90 })""", WIDE)
-    w.screen('other games', lambda: w.press('Back to games'), '3 to fix')
+    w.press('Back to the review'); w.screen('other games', home, '3 to fix'); w.screen('a game of one move', lambda: p.locator('.games:not(#cclist .games) .row', has_text='1600 bot').click(), 'over before it started')
 
 
 def climb(w):
@@ -257,7 +267,7 @@ def climb(w):
     w.about('gap', 'A game lost on time')
     # your games: twenty reviews, better than before and worse than before; the four questions and your levels
     for what, a in (('better', [71, 58]), ('worse', [58, 71])):
-        w.screen(f'your games, {what}', lambda: w.keep("for (let i = 0; i < 20; i++) store.put('reviews', 'v' + i, { t: 1e12 - i, d: '2026-05-13', vs: 'opp1', me: 'w', res: 'l', tp: [], fv: 1, cl: i < 10 ? (x[0] > x[1] ? 'X' : 'XGXGXGXGXGXGXGXGXGXGXGX') : 'XGXGXGX', acc: [x[i < 10 ? 0 : 1], 70] }); store.pref('seenBest', x[0])", a), 'compared with the 10 before')
+        w.screen(f'your games, {what}', lambda: w.keep("for (let i = 0; i < 20; i++) store.put('reviews', 'v' + i, { t: 1e12 - i, d: '2026-05-13', vs: 'opp1', me: 'w', res: 'l', tp: [], fv: 2, cl: i < 10 ? (x[0] > x[1] ? 'X' : 'XGXGXGXGXGXGXGXGXGXGXGX') : 'XGXGXGX', acc: [x[i < 10 ? 0 : 1], 70] }); store.pref('seenBest', x[0])", a), 'compared with the 10 before')
     w.screen('the four questions', lambda: w.keep("for (let i = 0; i < 24; i++) ['safe', 'free', 'force', 'plan'].forEach((t, k) => store.act({ k: 'rep', id: 'made' + i, t, r: 1800, ok: k > 1 ? 1 : i % 3 ? 0 : 1 }))"), 'since you started')
     w.about('scores', 'How often you solved'); w.about('level', 'The difficulty you work at')
     # backup
@@ -273,11 +283,13 @@ def climb(w):
 
 TABS = {f.__name__: f for f in (train, plans, play, review, climb)}
 def walk(tab):
-    for old in OUT.glob(f'screens_{tab}_*.png'): old.unlink()
-    w = Walk(tab); t0 = time.time()
-    try: TABS[tab](w)
+    w = None; t0 = time.time()
+    try:
+        for old in OUT.glob(f'screens_{tab}_*.png'): old.unlink(missing_ok=True)
+        w = Walk(tab); TABS[tab](w)
     except Exception as e: check(False, f'{tab.capitalize()}: got through every screen', ' '.join(str(e).split())[:400])
-    finally: w.close(); print(f'{tab}: {w.n} screens in {time.time() - t0:.0f} s', flush=True)
+    finally:
+        if w: w.close(); print(f'{tab}: {w.n} screens in {time.time() - t0:.0f} s', flush=True)
 
 if __name__ == '__main__':
     each = [threading.Thread(target=walk, args=(t,)) for t in ([a for a in sys.argv[1:] if a in TABS] or TABS)]

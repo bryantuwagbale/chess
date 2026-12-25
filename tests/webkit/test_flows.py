@@ -42,12 +42,13 @@ for a, b in (('d2', 'd4'), ('g1', 'f3')):
     t0 = time.time(); move(a, b); until("return document.querySelector('#ask').textContent.includes('Your move')", 10); secs.append(round(time.time() - t0, 1))
 check(all(s < 6 for s in secs), 'Play: the 1600 bot answers in under 6 s', secs)
 pgn = '[Event' + (ROOT / 'tests' / 'fixtures' / 'sample.pgn').read_text().split('[Event')[1]
-J("location.hash = 'review'"); time.sleep(1)
+J("window.__work = .01; location.hash = 'review'"); time.sleep(1)
 opener = d.find_elements(By.XPATH, "//section[@id='review']//summary[contains(., 'Paste a game')]")  # folded away only when Chess.com is reachable
 if opener: tap(opener[0]); time.sleep(.4)
 J("const t = document.getElementById('pgn'); t.value = arguments[0]; t.dispatchEvent(new Event('input', { bubbles: true }))", pgn); tap(d.find_element(By.ID, 'rgo')); time.sleep(.8)
 J("[...document.querySelectorAll('#pstate button')].find(b => b.textContent.trim() === 'White').click()")
-check(until("return !document.getElementById('stage').hidden", 90) and ask().startswith('You had White'), 'Review: a pasted game gets a full review', ask()[:60])
+check(until("return document.querySelectorAll('#review .acc').length === 2", 90), 'Review: a pasted game gets a full review', J("return document.querySelector('#review').textContent.slice(0, 80)"))
+J("[...document.querySelectorAll('#review button')].find(b => b.textContent === 'Start review').click()"); time.sleep(.8); check('1. You:' in ask(), 'Review: Start review goes to the first move', ask()[:60])
 J("location.hash = 'climb'"); time.sleep(.8); d.find_element(By.ID, 'rnow').send_keys('455')
 tap(d.find_element(By.CSS_SELECTOR, '#climb form:has(#rnow) button[type=submit]')); time.sleep(.6)
 check(J("return document.querySelector('#climb h1').textContent") == '345 points to go' and J("return !!document.querySelector('.chart svg')"), 'Climb: a rating shows the points to go and the chart', None)
