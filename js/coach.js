@@ -56,6 +56,7 @@ const JOBS = {
 export const jobName = k => JOBS[k][0], jobTier = k => JOBS[k][1];
 const job = (k, why) => ({ k, name: JOBS[k][0], tier: JOBS[k][1], why });
 
+const squares = n => n === 1 ? '1 square' : `${n || 'no'} squares`;
 const kingZone = k => { const o = []; for (const d of [-17, -16, -15, -1, 0, 1, 15, 16, 17]) if (!((k + d) & 0x88)) o.push(k + d); return o; };
 function zoneHits(b, s, z) { let n = 0; for (const q of z) if (b.hits(s, q)) n++; return n; }
 const pawnsOn = (b, f, c) => { for (let r = 1; r < 7; r++) if (b.b[(r << 4) | f] === (c | P)) return true; return false; };
@@ -91,7 +92,7 @@ export function planOf(b, m) {
       const cover = [t + (us ? -15 : 15), t + (us ? -17 : 17)].filter(q => !(q & 0x88));
       const held = cover.find(q => b.b[q] === (us | P) && (q & 7) > 1 && (q & 7) < 5 && [3, 4].includes(q >> 4));
       if (held !== undefined) return job('support', `It guards your pawn on ${sqName(held)}.`);
-      if ((pf === 3 || pf === 4) && rel >= 3) return job('space', `A center pawn on ${sqName(t)} keeps their pieces off ${list(cover.map(sqName))}.`);
+      if ((pf === 3 || pf === 4) && rel >= 3 && cover.length) return job('space', `A center pawn on ${sqName(t)} keeps their pieces off ${list(cover.map(sqName))}.`);
       if (rel === 2 && (pf === 0 || pf === 7)) {
         const q = cover[0], x = b; let who = -1; for (const a of x.attackers(q, them)) if ([N, B].includes(b.b[a] & 7)) who = a;
         if (who >= 0 && !b.b[q]) return job('guard', `Their ${on(b, who)} can no longer use ${sqName(q)}.`);
@@ -118,9 +119,9 @@ export function planOf(b, m) {
     if ((p === Q || p === B) && z1 >= z0 + 2 || (p === N && z1 >= 2 && z1 > z0)) return job('aim', `It now covers ${z1} squares around their king.`);
     if (p === B) for (const q of us ? [0x17, 0x16] : [0x67, 0x66]) if (Math.abs((ek & 7) - (q & 7)) <= 1 && (ek >> 4) === (us ? 0 : 7) && rayTo(b, t, q) && !rayTo(b, f, q, t)) return job('aim', `It points straight at ${sqName(q)}, next to their king.`);
     if (p === Q && relF === 0 && rel > 0) { const r0 = us ? 0x70 : 0; let c = [], clear = true; for (let x = 0; x < 8; x++) if (b.b[r0 | x] === (us | R)) c.push(x); if (c.length === 2) { for (let x = c[0] + 1; x < c[1]; x++) if (b.b[r0 | x]) clear = false; if (clear) return job('connect', 'Nothing stands between your rooks now, so they protect each other.'); } }
-    if ((p === N || p === B) && relF === 0) return job('develop', now > had ? `Your ${NAMES[p]} covered ${had} squares at home. From ${sqName(t)} it covers ${now}.` : `Your ${NAMES[p]} is off the back row, so your rooks are one step closer to working together.`);
-    if (now - had >= 3) return job('upgrade', `Your ${NAMES[p]} covered ${had} squares from ${sqName(f)}. From ${sqName(t)} it covers ${now}.`);
-    if (now - had >= 1) return job('nudge', `Your ${NAMES[p]} goes from ${had} squares to ${now}.`);
+    if ((p === N || p === B) && relF === 0) return job('develop', now > had ? `Your ${NAMES[p]} covered ${squares(had)} at home. From ${sqName(t)} it covers ${now}.` : `Your ${NAMES[p]} is off the back row, so your rooks are one step closer to working together.`);
+    if (now - had >= 3) return job('upgrade', `Your ${NAMES[p]} covered ${squares(had)} from ${sqName(f)}. From ${sqName(t)} it covers ${now}.`);
+    if (now - had >= 1) return job('nudge', `Your ${NAMES[p]} goes from ${squares(had)} to ${now}.`);
     return null;
   } finally { b.unmake(); }
 }
