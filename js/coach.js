@@ -32,6 +32,22 @@ export function threats(b, min = 90) {
   for (const m of x.legal()) { x.make(m); const mate = x.inCheck() && !x.legal().length; x.unmake(); if (mate) { out.unshift({ m, uci: uci(m), from: mFrom(m), to: mTo(m), gain: 9999, mate: true }); break; } }
   return out;
 }
+// What a capture wins in the end if both sides keep taking on that square, with moves they can really make: a pinned guard guards nothing.
+function nets(b, m) {
+  const s = mTo(m), v = VAL[mCap(m) & 7] + (mPro(m) ? VAL[mPro(m)] - VAL[P] : 0); let back = 0;
+  b.make(m); for (const r of b.legal()) if (mCap(r) && mTo(r) === s) back = Math.max(back, nets(b, r)); b.unmake(); return v - back;
+}
+// Is there anything the side to move can win by taking it?
+export const free = b => b.legal().some(m => mCap(m) && nets(b, m) >= 90);
+// Everything of the side to move that is attacked, the most valuable first. lost: it can be won. held: it can't, because a guard takes back.
+export function attacked(b) {
+  const us = b.turn, x = flipped(b), out = []; if (!x) return out; const caps = x.legal().filter(m => mCap(m));
+  for (let s = 0; s < 120; s++) {
+    if (s & 0x88) { s += 7; continue; } const p = b.b[s]; if (!p || (p & 8) !== us || (p & 7) === K || !b.attackers(s, us ^ 8).length) continue;
+    const bad = caps.find(m => mTo(m) === s && nets(x, m) >= 90); out.push({ to: s, from: bad ? mFrom(bad) : -1, lost: !!bad, held: !bad && b.attackers(s, us).length > 0 });
+  }
+  return out.sort((a, z) => VAL[b.b[z.to] & 7] - VAL[b.b[a.to] & 7]);
+}
 // Why a piece on `to` can be won by the piece on `from`.
 const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
 export function whyWinnable(b, from, to, past) {
@@ -157,7 +173,7 @@ export const CAUSES = {
   square: ['Moved onto an attacked square', 'Check what already covers the square you are moving to.'], threat: ['Ignored a threat', 'Ask what their last move attacks before you plan anything.'],
   guard: ['Left a piece unguarded', 'Ask what the piece you are moving was protecting.'], free: ['Missed a free piece', 'Scan for anything of theirs with no guard.'],
   combo: ['Allowed a short tactic', 'After you pick a move, look one step further: what check or capture does it give them?'], missed: ['Missed a strong move', 'Try every check and capture before you settle on a quiet move.'],
-  fork: ['Walked into a fork', 'Look for squares where one of their pieces could hit two of yours.'], drift: ['Drifted', 'Nothing was hanging. The move just had no job. Pick a plan and play toward it.']
+  fork: ['Walked into a fork', 'Look for squares where one of their pieces could hit two of yours.'], drift: ['Drifted', 'Nothing was lost on the spot, but another move did more. Pick a plan and play toward it.']
 };
 // before/after: engine results for the position and for the position after the move (other side to move)
 export function causeOf(b, m, before, after) {

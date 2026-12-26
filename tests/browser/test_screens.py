@@ -146,7 +146,7 @@ def train(w):
     w.screen('no mistakes waiting', lambda: p.select_option('#filter', 'mine'), 'No mistakes waiting'); w.press('Back to the mix')
     for k in ('safe', 'free', 'force', 'plan'): w.screen(f'only {k}', lambda: p.select_option('#filter', k), 'Hint'); w.ready(); w.screen(f'a hint, {k}', lambda: w.press('Hint'), 'Show me')
     # the longest sentences and explanations there are, every step of the line that follows, and a promotion
-    for i in ('f5Ld93FC328', 'fOndDlzP632', 'fpBtZQaIR39', 'sUXjxmjV829', 'seIjvDFgL29', 'l0b2ii', 'l0ZBda', 'l0hLtj', 'l0te5g', 'l0trVd', 'p4eK8QZdx14', 'pr3bOP3Td21'): w.screen(f'a right answer, {i}', lambda: solve(by[i]), 'Next position', STEPS)
+    for i in ('f5Ld93FC328', 'fOndDlzP632', 'fpBtZQaIR39', 'sUXjxmjV829', 'seIjvDFgL29', 'l0b2ii', 'l0ZBda', 'l0hLtj', 'l0te5g', 'l0trVd', 'p4eK8QZdx14', 'p4sHxARNY20', 'pr3bOP3Td21'): w.screen(f'a right answer, {i}', lambda: solve(by[i]), 'Next position', STEPS)
     for i in ('f65ib6o2c29', 'fhD8JXDdV34', 'sUXjxmjV829', 'l0hLtj', 'p4eK8QZdx14'):
         w.screen(f'a wrong answer, {i}', lambda: miss(by[i]), 'Try again', STEPS); w.screen(f'the answer, {i}', lambda: w.press('Show me'), 'This one comes back later', STEPS)
     w.about('mat', 'How many points you are up or down')
