@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; OUT = ROOT / 'tests' / 'out'; OUT.mkdir(parents=True, exist_ok=True)
 # Files the repo needs to build, test and ship itself. If a deploy ever wiped them, this fails first.
 KEEP = ['CLAUDE.md', 'README.md', 'package.json', '.nojekyll', 'tools/build.py', 'tests/run.py', 'tests/harness.py', 'tests/results.py',
-        'tests/cut_text.js', 'tests/fixtures/games.json', 'tests/fixtures/sample.pgn', 'tests/fixtures/archivo.woff2', '.claude/skills/verify/SKILL.md', 'engine/stockfish.js', 'engine/stockfish.wasm', 'engine/LICENSE.txt', 'index.html', 'sw.js', 'manifest.webmanifest']
+        'tests/cut_text.js', 'tests/still.js', 'tests/fixtures/games.json', 'tests/fixtures/sample.pgn', 'tests/fixtures/archivo.woff2', '.claude/skills/verify/SKILL.md', 'engine/stockfish.js', 'engine/stockfish.wasm', 'engine/LICENSE.txt', 'index.html', 'sw.js', 'manifest.webmanifest']
 QUICK = {'repo', 'build', 'unit/perft', 'unit/motif', 'unit/audit', 'unit/labels', 'unit/explain', 'unit/facts', 'unit/review', 'browser/flows'}
 
 
@@ -23,7 +23,7 @@ def plan():
     py, node = [sys.executable], [shutil.which('node') or 'node']
     t = [('repo', None), ('build', py + [str(ROOT / 'tools' / 'build.py'), '--check'])]
     t += [(f'unit/{f.stem}', node + [str(f)]) for f in sorted((ROOT / 'tests' / 'unit').glob('*.mjs'))]
-    order = ['flows', 'screens', 'opening', 'touch', 'feel', 'motion', 'review', 'sw']  # fastest feedback first
+    order = ['flows', 'screens', 'opening', 'touch', 'feel', 'motion', 'still', 'review', 'sw']  # fastest feedback first
     for f in sorted((ROOT / 'tests' / 'browser').glob('test_*.py'), key=lambda f: (order.index(f.stem[5:]) if f.stem[5:] in order else 99, f.stem)):
         t.append((f'browser/{f.stem[5:]}', py + [str(f)]))
     t += [(f'webkit/{f.stem[5:]}', py + [str(f)]) for f in sorted((ROOT / 'tests' / 'webkit').glob('test_*.py'))]

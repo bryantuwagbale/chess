@@ -1,5 +1,5 @@
 """The main flows in WebKit, Safari's engine, at iPhone size: answer and step through, a wrong answer, promotion,
-a bot game, reviewing a pasted game, a rating on Climb, the opening."""
+a bot game, reviewing a pasted game, a rating and a switch on Climb, the opening."""
 import json, sys, time; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent)); sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from wk import phone, shot, OUT, ROOT
 from results import check, done
@@ -52,6 +52,9 @@ J("[...document.querySelectorAll('#review button')].find(b => b.textContent === 
 J("location.hash = 'climb'"); time.sleep(.8); d.find_element(By.ID, 'rnow').send_keys('455')
 tap(d.find_element(By.CSS_SELECTOR, '#climb form:has(#rnow) button[type=submit]')); time.sleep(.6)
 check(J("return document.querySelector('#climb h1').textContent") == '345 points to go' and J("return !!document.querySelector('.chart svg')"), 'Climb: a rating shows the points to go and the chart', None)
+J((ROOT / 'tests' / 'still.js').read_text()); J("document.querySelector('#snd').scrollIntoView({ block: 'center' })"); time.sleep(.3)
+J("still.start(document.querySelector('#snd'))"); d.find_element(By.ID, 'snd').click(); time.sleep(.6); r = J('return still.stop()')
+check(r['bad'] == [] and r['frames'] > 10 and not J("return document.querySelector('#snd').checked"), 'Climb: a switch turns off, and nothing on the page jumps in any frame', r)
 shot(d, 'webkit_climb'); errs = J("return window.__errs")
 check(not errs, 'no errors on the page', errs)
 

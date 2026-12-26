@@ -13,6 +13,7 @@ export const opens = r => !!r && r.fv > V - 1; // a review in today's form, by S
 // How much the engine looks at per position: once at every move, again at the ones that matter or are a close call. Against
 // the big Stockfish this finds 97% of the mistakes, and 95% of what it calls a mistake is one (the app's own engine: 67% and 75%).
 const QUICK = 1e5, DEEP = 3e5, SURE = 8e5; // SURE: before a move is called Brilliant
+const STRETCH = 12; // how many positions in a row one engine takes
 export const TYPE = { mate: 'safe', missmate: 'force', square: 'safe', threat: 'safe', guard: 'safe', free: 'free', fork: 'safe', combo: 'safe', missed: 'force', drift: 'plan' };
 export const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
 // The app's own engine answers the same questions where Stockfish can't run: weaker, and with no second best move to
@@ -38,30 +39,33 @@ export function facts(g, user, side) {
   return { me, res: won < 0 ? (/1\/2/.test(t.Result || '') ? 'd' : '?') : won === me ? 'w' : time ? 't' : 'l', end, left, rating: parseInt(me ? t.BlackElo : t.WhiteElo, 10) || 0, elo: [parseInt(t.WhiteElo, 10) || 0, parseInt(t.BlackElo, 10) || 0], vs: (me ? t.White : t.Black) || '', d: /^\d{4}-\d\d-\d\d$/.test(d) ? d : today(), rapid: base >= 600, open: (t.ECOUrl || '').split('/').pop().replace(/-/g, ' ').split(/\d/)[0].trim() || t.Opening || '', id: 'g' + hash((t.Link || t.Site || '') + (t.UTCTime || '') + g.moves.map(m => m.uci).join('')) };
 }
 
-// Walk one game. ask: the engine. elo: [White, Black]. Returns the turning points and, under full, the whole review.
-export async function analyse(start, moves, me, { onStep = () => { }, stop = () => false, src = {}, elo = [0, 0], ask = fish.ask } = {}) {
+// Walk one game. ask: the engine, crew: how many can work at once. elo: [White, Black]. Returns the turning points and, under full, the whole review.
+export async function analyse(start, moves, me, { onStep = () => { }, stop = () => false, src = {}, elo = [0, 0], ask = fish.ask, crew = ask === fish.ask ? fish.crew : 1 } = {}) {
   const book = await loadBook(), b = new Board(start), look = [], fens = [], full = [], known = []; let n = moves.length, inBook = true;
-  const at = (i, nodes, o = {}) => ask(start, moves.slice(0, i), { nodes, pv: 2, ...o });
-  for (let i = 0; i <= n; i++) { // a look at every position: the one before each move, and the last
+  const at = (i, nodes, o) => ask(start, moves.slice(0, i), { nodes, pv: 2, ...o });
+  // The engines share a list: whoever is free takes the next few positions, and forgets the ones before. So it doesn't matter
+  // how many there are or who did what: the same game always gets the same review.
+  const team = (L, size, f) => { let next = 0; return Promise.all(Array.from({ length: crew }, async (_, who) => { while (next < L.length) for (const [k, x] of L.slice(next, next += size).entries()) { await f(x, { who, fresh: !k }); if (stop()) return; } })); };
+  for (let i = 0; i <= n; i++) {
     if (i) {
       const m = b.find(moves[i - 1]); if (!m) { n = i - 1; break; }
       b.make(m); inBook = inBook && book.has(spot(b)); known.push(inBook);
     }
-    fens.push(b.fen()); full.push(b.full); look.push(b.legal().length ? await at(i, QUICK, { fresh: !i }) : { lines: [], over: b.inCheck() ? 30000 : 0 }); if (stop()) return null;
-    onStep(.6 * i / Math.max(1, n));
+    fens.push(b.fen()); full.push(b.full); look.push(b.legal().length ? null : { lines: [], over: b.inCheck() ? 30000 : 0 });
   }
+  let seen = 0; await team(look.map((_, i) => i).filter(i => !look[i]), STRETCH, async (i, o) => { look[i] = await at(i, QUICK, o); onStep(.6 * ++seen / (n + 1)); }); if (stop()) return null; // a look at every position: the one before each move, and the last
   const mv = moves.slice(0, n), not = new Set(), all = () => labels({ start, moves: mv, look, elo, book: known, not }); let L = all();
   // The moves that cost something, the special ones and the close calls are looked at again, harder, before and after the move. A label has to survive that.
   const done = new Map(), todo = () => { const o = new Map(); for (let k = 0; k < n; k++) { const need = L.cl[k] === '!' ? SURE : 'MSXRT'.includes(L.cl[k]) || L.loss[k] > .06 ? DEEP : 0; for (const i of [k, k + 1]) if (need > (done.get(i) || 0) && look[i].lines.length) o.set(i, Math.max(need, o.get(i) || 0)); } return [...o].sort((x, y) => x[0] - y[0]); };
   for (let round = 0, list = todo(); list.length && round < 4; round++, list = todo()) {
-    for (const [j, [i, nodes]] of list.entries()) { look[i] = await at(i, nodes); done.set(i, nodes); if (stop()) return null; if (!round) onStep(.6 + .3 * (j + 1) / list.length); }
+    let j = 0; await team(list, STRETCH / 2, async ([i, nodes], o) => { look[i] = await at(i, nodes, o); done.set(i, nodes); if (!round) onStep(.6 + .3 * ++j / list.length); }); if (stop()) return null;
     L = all();
   }
   const turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0], cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8));
   const rp = {}, bl = {}, s2 = {}, tk = {};
   for (const [i, s] of Object.entries(L.gifts)) { // a Brilliant is explained by what happens when the gift is taken
     const k = +i, x = new Board(fens[k]), us = x.turn, had = x.material(us); x.play(mv[k]); const got = x.material(us) - had;
-    const t = s.takes.find(y => best(k + 1) && uci(y) === best(k + 1).uci) || s.takes[0], r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1 }), l = r.lines[0]; if (stop()) return null; x.make(t); if (!l) continue;
+    const t = s.takes.find(y => best(k + 1) && uci(y) === best(k + 1).uci) || s.takes[0], r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1, fresh: true }), l = r.lines[0]; if (stop()) return null; x.make(t); if (!l) continue;
     if (!s.moved && !s.mate && l.score < WON && !isNew(elo[us === BLACK ? 1 : 0]) && upAfter(x, l.pv, us) >= had - 50) { not.add(k); continue; } // the very next move wins it all back: a neat tactic, but no sacrifice
     const w = lineTally(x.fen(), settle(x.fen(), l.pv), us); tk[k] = { s: l.score, won: w.net > 0 && 100 * w.net + got >= .66 * VAL[s.v] ? w.s.replace(/^you've won /, '') : '' /* only when it is worth naming next to the piece that was given */, l: pack([uci(t), ...l.pv.slice(0, 9)]) };
   }
@@ -73,10 +77,10 @@ export async function analyse(start, moves, me, { onStep = () => { }, stop = () 
   const lost = [[], []]; for (let i = 0; i < n; i++) lost[side(i) === BLACK ? 1 : 0].push(loss[i]);
   // Your turning points: the costliest moves that had a clearly better answer, as positions to solve.
   const E = chance, found = []; for (let i = 0; i < n; i++) if (side(i) === me && full[i] >= 3 && 'MSX'.includes(cl[i]) && loss[i] >= .12 && E(best(i).score) > .2) found.push(i);
-  const tp = [];
-  for (const i of [...found].sort((x, y) => loss[y] - loss[x])) {
-    if (tp.length === 3) break;
-    const x = new Board(fens[i]), m = x.find(mv[i]), a = await ask(fens[i], [], { nodes: DEEP, pv: 8 }); if (stop()) return null;
+  const tp = [], worst = [...found].sort((x, y) => loss[y] - loss[x]), wide = []; // wide: all the good answers there, asked for as many positions at a time as there are engines
+  for (const [j, i] of worst.entries()) {
+    if (tp.length === 3) break; if (!(j % crew)) wide.push(...await Promise.all(worst.slice(j, j + crew).map((k, who) => ask(fens[k], [], { nodes: DEEP, pv: 8, who, fresh: true })))); if (stop()) return null;
+    const x = new Board(fens[i]), m = x.find(mv[i]), a = wide[j];
     const top = a.lines[0], mine = a.lines.find(l => l.uci === mv[i]), after = best(i + 1); if (!top || (mine && E(top.score) - E(mine.score) < .1)) continue; // the two looks must agree
     const ok = a.lines.filter(l => top.score - l.score <= 80 && E(top.score) - E(l.score) < .08).map(l => l.uci); if (ok.length > 5) continue; // too many good answers to make a question of it
     const cause = causeOf(x, m, { lines: [top] }, { lines: after ? [after] : [] }), c = new Board(start); for (let k = 0; k < i - 1; k++) c.play(mv[k]);

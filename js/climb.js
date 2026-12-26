@@ -1,6 +1,6 @@
 // Where the rating is, where it needs to be, and what the timeouts are hiding.
 import { store, today, TYPES } from './store.js';
-import { stage, h, num, $, info, toolBtn, count } from './stage.js';
+import { stage, h, num, $, info, renew, count } from './stage.js';
 import { icon } from './icons.js';
 import { Q } from './train.js';
 import { ccSaved, ccStale, ccLoad, ccName } from './cc.js';
@@ -19,24 +19,26 @@ const NS = 'http://www.w3.org/2000/svg', s = (t, a, txt) => { const e = document
 export const hidden = p => p >= .5 ? Infinity : Math.round(400 * Math.log10((.5 / (1 - p)) / (1 - .5 / (1 - p))));
 const series = cc => { const m = new Map(); for (const r of [...store.list('ratings'), ...(cc ? cc.games.map(g => ({ d: today(new Date(g.t)), t: g.t, r: g.r, cc: 1 })) : [])].sort((a, b) => (a.d + (a.t || 0)) < (b.d + (b.t || 0)) ? -1 : 1)) m.set(r.d, r); return [...m.values()]; };
 
+function plot(box, room, R, goal, by) {
+  const W = Math.max(280, room), H = Math.round(Math.min(260, Math.max(190, W * .5))), pad = { l: 8, r: 8, t: 22, b: 24 }, t0 = Math.min(at(R[0].d), at(today()) - 14 * DAY), t1 = Math.max(at(by), at(R[R.length - 1].d), t0 + DAY); const lo = Math.floor((Math.min(goal, ...R.map(r => r.r)) - 40) / 100) * 100, hi = Math.max(goal, ...R.map(r => r.r)) + 25;
+  const X = t => pad.l + (t - t0) / (t1 - t0) * (W - pad.l - pad.r), Y = v => H - pad.b - (v - lo) / (hi - lo) * (H - pad.t - pad.b), last = R[R.length - 1]; const g = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Rating from ${R[0].r} on ${mon(at(R[0].d))} to ${last.r} on ${mon(at(last.d))}. Goal ${goal} by ${mon(at(by))}.` });
+  // No label sits on another one or on the goal line: first the dates and the goal, then your rating under its dot or over it, then the grid numbers that still have room.
+  const text = (cls, t, x, y, end) => g.append(s('text', { class: cls, x, y, 'text-anchor': end ? 'end' : 'start' }, t)), wide = t => String(t).replace(/\D/g, '').length * 7.4 + String(t).replace(/\d/g, '').length * 5.8;
+  const area = (t, x, y, end, big) => { const w = wide(t) * (big ? 1.7 : 1); return [end ? x - w : x, end ? x : x + w, y - (big ? 16 : 11), y + 3]; }, edge = W - pad.r, aim = `${goal} by ${mon(at(by))}`, lx = X(at(last.d)), ly = Y(last.r), near = lx + 10 + wide(last.r) * 1.7 > edge;
+  const taken = [area(mon(t0), pad.l, H - 6), area(mon(t1), edge, H - 6, true)], free = a => !taken.some(b => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]);
+  const gy = Y(goal) + (near && last.r >= goal && free(area(aim, edge, Y(goal) + 18, true)) ? 18 : -7); taken.push(area(aim, edge, gy, true), [pad.l, edge, Y(goal) - 2, Y(goal) + 2]); // past the goal, your line runs over it at the right
+  const nx = near ? edge : lx + 10, under = ly + (near ? 26 : 18), ny = [under, ly - 12].find(y => free(area(last.r, nx, y, near, true))) ?? under; taken.push(area(last.r, nx, ny, near, true), [lx - 7, lx + 7, ly - 7, ly + 7]);
+  const step = [100, 200, 500].find(n => Y(0) - Y(n) > 15) || 1000;
+  for (let v = Math.floor(lo / step) * step + step; v < goal; v += step) { g.append(s('line', { class: 'grid', x1: pad.l, x2: edge, y1: Y(v), y2: Y(v) })); if (free(area(v, edge, Y(v) - 5, true))) text('tick', v, edge, Y(v) - 5, true); }
+  g.append(s('line', { class: 'goal', x1: pad.l, x2: edge, y1: Y(goal), y2: Y(goal) }), s('line', { class: 'pace', x1: lx, y1: ly, x2: X(at(by)), y2: Y(goal) })); text('lab', aim, edge, gy, true);
+  if (R.length > 1) g.append(s('path', { class: 'line', d: 'M' + R.map(r => `${X(at(r.d)).toFixed(1)} ${Y(r.r).toFixed(1)}`).join('L') })); for (const r of R.slice(-60)) g.append(s('circle', { class: 'pt', cx: X(at(r.d)), cy: Y(r.r), r: r === last ? 6 : 4 }));
+  text('lab big', last.r, nx, ny, near); text('tick', mon(t0), pad.l, H - 6); text('tick', mon(t1), edge, H - 6, true);
+  const tip = h('div', { class: 'tip', hidden: true }); g.addEventListener('pointermove', e => { const q = g.getBoundingClientRect(), x = (e.clientX - q.left) * W / q.width, r = R.reduce((a, c) => Math.abs(X(at(c.d)) - x) < Math.abs(X(at(a.d)) - x) ? c : a); tip.hidden = false; tip.textContent = `${r.r}, ${mon(at(r.d))}`; tip.style.left = Math.min(W - 110, Math.max(0, X(at(r.d)) - 50)) + 'px'; tip.style.top = Math.max(0, Y(r.r) - 44) + 'px'; }); g.addEventListener('pointerleave', () => { tip.hidden = true; }); box.replaceChildren(g, tip);
+}
+// Drawn in the same frame as the rest of the page, so nothing under it moves, and again when the phone turns.
 function chart(box, R, goal, by) {
-  const draw = () => {
-    const W = Math.max(280, box.clientWidth), H = Math.round(Math.min(260, Math.max(190, W * .5))), pad = { l: 8, r: 8, t: 22, b: 24 }, t0 = Math.min(at(R[0].d), Date.now() - 14 * DAY), t1 = Math.max(at(by), at(R[R.length - 1].d), t0 + DAY); const lo = Math.floor((Math.min(goal, ...R.map(r => r.r)) - 40) / 100) * 100, hi = Math.max(goal, ...R.map(r => r.r)) + 25;
-    const X = t => pad.l + (t - t0) / (t1 - t0) * (W - pad.l - pad.r), Y = v => H - pad.b - (v - lo) / (hi - lo) * (H - pad.t - pad.b), last = R[R.length - 1]; const g = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': `Rating from ${R[0].r} on ${mon(at(R[0].d))} to ${last.r} on ${mon(at(last.d))}. Goal ${goal} by ${mon(at(by))}.` });
-    // No label sits on another one or on the goal line: first the dates and the goal, then your rating under its dot or over it, then the grid numbers that still have room.
-    const text = (cls, t, x, y, end) => g.append(s('text', { class: cls, x, y, 'text-anchor': end ? 'end' : 'start' }, t)), wide = t => String(t).replace(/\D/g, '').length * 7.4 + String(t).replace(/\d/g, '').length * 5.8;
-    const area = (t, x, y, end, big) => { const w = wide(t) * (big ? 1.7 : 1); return [end ? x - w : x, end ? x : x + w, y - (big ? 16 : 11), y + 3]; }, edge = W - pad.r, aim = `${goal} by ${mon(at(by))}`, lx = X(at(last.d)), ly = Y(last.r), near = lx + 10 + wide(last.r) * 1.7 > edge;
-    const taken = [area(mon(t0), pad.l, H - 6), area(mon(t1), edge, H - 6, true)], free = a => !taken.some(b => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3]);
-    const gy = Y(goal) + (near && last.r >= goal && free(area(aim, edge, Y(goal) + 18, true)) ? 18 : -7); taken.push(area(aim, edge, gy, true), [pad.l, edge, Y(goal) - 2, Y(goal) + 2]); // past the goal, your line runs over it at the right
-    const nx = near ? edge : lx + 10, under = ly + (near ? 26 : 18), ny = [under, ly - 12].find(y => free(area(last.r, nx, y, near, true))) ?? under; taken.push(area(last.r, nx, ny, near, true), [lx - 7, lx + 7, ly - 7, ly + 7]);
-    const step = [100, 200, 500].find(n => Y(0) - Y(n) > 15) || 1000;
-    for (let v = Math.floor(lo / step) * step + step; v < goal; v += step) { g.append(s('line', { class: 'grid', x1: pad.l, x2: edge, y1: Y(v), y2: Y(v) })); if (free(area(v, edge, Y(v) - 5, true))) text('tick', v, edge, Y(v) - 5, true); }
-    g.append(s('line', { class: 'goal', x1: pad.l, x2: edge, y1: Y(goal), y2: Y(goal) }), s('line', { class: 'pace', x1: lx, y1: ly, x2: X(at(by)), y2: Y(goal) })); text('lab', aim, edge, gy, true);
-    if (R.length > 1) g.append(s('path', { class: 'line', d: 'M' + R.map(r => `${X(at(r.d)).toFixed(1)} ${Y(r.r).toFixed(1)}`).join('L') })); for (const r of R.slice(-60)) g.append(s('circle', { class: 'pt', cx: X(at(r.d)), cy: Y(r.r), r: r === last ? 6 : 4 }));
-    text('lab big', last.r, nx, ny, near); text('tick', mon(t0), pad.l, H - 6); text('tick', mon(t1), edge, H - 6, true);
-    const tip = h('div', { class: 'tip', hidden: true }); g.addEventListener('pointermove', e => { const q = g.getBoundingClientRect(), x = (e.clientX - q.left) * W / q.width, r = R.reduce((a, c) => Math.abs(X(at(c.d)) - x) < Math.abs(X(at(a.d)) - x) ? c : a); tip.hidden = false; tip.textContent = `${r.r}, ${mon(at(r.d))}`; tip.style.left = Math.min(W - 110, Math.max(0, X(at(r.d)) - 50)) + 'px'; tip.style.top = Math.max(0, Y(r.r) - 44) + 'px'; }); g.addEventListener('pointerleave', () => { tip.hidden = true; }); box.replaceChildren(g, tip);
-  };
-  if (box._ro) box._ro.disconnect(); let w = 0; const ro = box._ro = new ResizeObserver(() => requestAnimationFrame(() => { if (box.isConnected && Math.abs(box.clientWidth - w) > 2) { w = box.clientWidth; draw(); } })); ro.observe(box);
+  let w = box.clientWidth; if (!box.firstChild) plot(box, w, R, goal, by); box.kept = true;
+  new ResizeObserver(() => requestAnimationFrame(() => { if (box.isConnected && box.clientWidth && Math.abs(box.clientWidth - w) > 2) { w = box.clientWidth; plot(box, w, R, goal, by); } })).observe(box);
 }
 
 // Chess.com: one username fills in the rating, the chart and the last ten games. Review uses the same name.
@@ -52,7 +54,7 @@ function fitGoal(x) {
   const P = store.S.prefs; if (store.list('ratings').length || P.goal !== 800 || P.by !== '2027-03-31' || !(x.now >= 800)) return;
   store.pref('goal', Math.ceil((x.now + 1) / 100) * 100 + 100); store.pref('by', today(new Date(Date.now() + 91 * DAY)));
 }
-const ccForm = P => h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const i = $('#ccu'), v = i.value.trim(); if (!v) { i.focus(); return; } editing = false; i.blur(); if (ccName(v) !== ccName(P.user)) { store.pref('user', v); sync.stop(); sync.start(true); } refresh(v); climb.draw(); } },
+const ccForm = P => h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const i = $('#ccu'), v = i.value.trim(); if (!v) { i.focus(); return; } editing = false; i.blur(); if (ccName(v) !== ccName(P.user)) { store.pref('user', v); sync.stop(); sync.look(); } refresh(v); climb.draw(); } },
       h('label', { class: 'field' }, h('span', {}, 'Username'), h('input', { id: 'ccu', type: 'text', value: P.user || '', placeholder: 'Your Chess.com name', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'go' })),
       h('button', { type: 'submit', class: 'main ib' }, icon('download'), 'Load'));
 // Your real games, from full reviews: the test of whether training carries over.
@@ -77,38 +79,51 @@ function ccCard(P, cc, st) {
     note ? h('p', { class: 'small', role: 'status' }, note) : null);
 }
 
+// The settings are made once per visit. After that they only follow the values, so a switch slides over instead of being swapped for a
+// new one, and a question about your backup stays until you answer it.
+const settings = () => h('section', { class: 'set' }, h('h2', {}, 'Settings'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'snd', onchange: e => store.pref('sound', e.target.checked) }), h('span', {}, 'Sounds', h('small', {}, 'Moves, captures, checks, pins, forks and answers. Follows the silent switch.'))),
+    canBuzz ? h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'hap', onchange: e => store.pref('haptics', e.target.checked) }), h('span', {}, 'Haptics', h('small', {}, navigator.vibrate ? 'A different buzz for each kind of move.' : 'A tap you can feel on the board and buttons.'))) : null,
+    h('div', { class: 'try' }, h('span', {}, 'Try each one', h('small', {}, 'How each kind of move you play sounds and feels.')),
+      h('div', { class: 'pills' }, FEELS.map(([k, t]) => tactile(h('button', { type: 'button', 'data-k': k, onclick: () => preview(k) }, t))))),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'guard', onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
+    h('div', { class: 'backup' }, h('h3', {}, 'Backup'), h('p', { class: 'small' }, 'Move your progress to another browser, or keep a copy. Restoring replaces what this device has.'),
+      h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ib', onclick: () => saveBackup() }, icon('download'), 'Save a backup'), h('label', { class: 'filebtn ib' }, icon('upload'), h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
+      h('div', { id: 'bmsg', role: 'status' })),
+    h('p', { class: 'small', id: 'where' }),
+    h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. Your games are reviewed by Stockfish 18 (GPLv3), right on this phone. The bot you play against runs on a small engine written for this app. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('p', { class: 'small', id: 'ver' }, `Version ${document.querySelector('meta[name=app-version]')?.content || 'dev'}`), h('claude-share', {}));
+function follow(set, P) {
+  for (const [id, on] of [['snd', P.sound !== false], ['hap', P.haptics !== false], ['guard', !!P.guard]]) { const e = set.querySelector('#' + id); if (e && e.checked !== on) e.checked = on; }
+  for (const [id, v] of [['goal', String(P.goal)], ['by', P.by]]) { const e = set.querySelector('#' + id); if (e !== document.activeElement && e.value !== v) e.value = v; }
+  const w = set.querySelector('#where'), t = store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'; if (w.textContent !== t) w.textContent = t;
+}
+
 export const climb = {
   on: false,
-  enter() { this.on = true; this.fresh = true; stage.own(null); $('#climb').hidden = false; this.draw(); }, leave() { this.on = false; $('#climb').hidden = true; }, onMove() { },
+  enter() { this.on = true; this.fresh = true; stage.own(null); $('#climb').hidden = false; $('#climb .set')?.remove(); this.draw(); }, leave() { this.on = false; $('#climb').hidden = true; }, onMove() { },
   draw() {
     const box = $('#climb'), S = store.S, P = S.prefs, net = NET(), me = net ? ccName(P.user) : ''; let st = cs.u === me ? cs.st : '';
     if (me && st !== 'loading' && ccStale(P.user) && !(st && Date.now() - cs.at < 60e3)) { refresh(P.user); st = 'loading'; }
     const cc = me ? ccSaved(P.user) : null, R = series(cc), start = net && !me && !R.length, all = cc && cc.games.length ? cc.games.filter(g => 'wltd'.includes(g.res)) : store.list('results').filter(r => 'wltd'.includes(r.res)).sort((a, b) => (b.t || 0) - (a.t || 0)), ten = all.slice(0, 10), t = ten.filter(r => r.res === 't').length, l = ten.filter(r => r.res === 'l').length, w = ten.filter(r => r.res === 'w').length, last = R[R.length - 1];
     const weeks = last ? Math.max(.5, (at(P.by) - Date.now()) / (7 * DAY)) : 0, need = last ? Math.ceil((P.goal - last.r) / weeks) : 0, gap = ten.length >= 5 ? hidden(t / ten.length) : 0;
-    const focus = document.activeElement && document.activeElement.id; if (['rnow', 'goal', 'by', 'ccu'].includes(focus)) return;
-    box.replaceChildren(...[
+    if (['rnow', 'ccu'].includes(document.activeElement?.id)) return; // you are typing there
+    const was = box.querySelector('.chart'), line = h('div', { class: 'chart' }); if (was && R.length) plot(line, was.clientWidth, R, P.goal, P.by);
+    const set = box.querySelector('.set') || settings(), y = set.isConnected ? set.getBoundingClientRect().top : innerHeight; follow(set, P);
+    renew(box, [
       net && !start ? ccCard(P, cc, st) : null,
       start ? h('header', { class: 'lead ccme' }, h('h1', {}, 'Who are you on Chess.com?'), h('p', {}, 'Your rating, goal and recent games fill in from your public profile.'), ccForm(P)) : h('header', { class: 'lead' }, h('h1', {}, !last ? (st === 'loading' ? 'Loading your rating' : 'Log your first rating') : last.r >= P.goal ? `${P.goal} reached.` : `${P.goal - last.r} points to go`), last && last.r < P.goal ? h('p', {}, `About ${need} points a week gets you to ${P.goal} by ${mon(at(P.by))}.`) : h('p', {}, last ? 'Time for the next one.' : st === 'loading' ? 'Reading your recent games on Chess.com.' : net ? 'Check the name above, or type your rapid rating below.' : 'Type your current Chess.com rapid rating below. One number is enough.'),
         last && last.r >= P.goal ? (() => { const g = Math.ceil((last.r + 1) / 100) * 100 + 100, by = today(new Date(Math.max(Date.now(), at(P.by)) + 91 * DAY)); return h('button', { type: 'button', class: 'main', onclick: () => { store.pref('goal', g); store.pref('by', by); } }, `Aim for ${g} by ${mon(at(by))}`); })() : null),
       ten.length ? h('section', { class: 'flags' }, h('div', { class: 'ten', role: 'img', 'aria-label': `Last ${count(ten.length, 'rated game')}: ${w} won, ${l} lost, ${t} timed out` }, [...ten].reverse().map(r => h('i', { class: 'g-' + r.res }, r.res === 't' ? flag() : r.res === 'w' ? 'W' : r.res === 'l' ? 'L' : 'D'))), h('h2', {}, t ? `${t} of your last ${ten.length} ended on the clock` : `No timeouts in your last ${ten.length}`, ' ', info('gap')),
         h('p', {}, !t ? 'Your rating now shows your real level.' : l === 0 ? `You lost none of the ${w + (ten.length - w - l - t)} you finished. Right now the clock is the opponent.` : gap === Infinity ? 'Half your games are decided by walking away. Your rating says very little about your chess.' : `At that rate your rating sits ${gap > 250 ? 'well over 200' : 'about ' + gap} points under the level you play at when you finish games.`)) : null,
-      R.length ? h('section', { class: 'wide-chart' }, h('div', { class: 'chart' }), h('details', {}, h('summary', {}, 'See or fix the numbers'), h('table', {}, h('tbody', {}, [...R].reverse().slice(0, 30).map(r => h('tr', {}, h('td', {}, mon(at(r.d))), h('td', { class: 'n' }, String(r.r)), h('td', {}, r.cc ? h('span', { class: 'small' }, 'Chess.com') : h('button', { type: 'button', class: 'plain', 'aria-label': `Remove ${r.r} from ${mon(at(r.d))}`, onclick: () => store.del('ratings', r.id) }, 'Remove')))))))) : null,
+      R.length ? h('section', { class: 'wide-chart' }, line, h('details', { open: !!box.querySelector('.wide-chart details[open]') }, h('summary', {}, 'See or fix the numbers'), h('table', {}, h('tbody', {}, [...R].reverse().slice(0, 30).map(r => h('tr', {}, h('td', {}, mon(at(r.d))), h('td', { class: 'n' }, String(r.r)), h('td', {}, r.cc ? h('span', { class: 'small' }, 'Chess.com') : h('button', { type: 'button', class: 'plain', 'data-id': r.id, 'aria-label': `Remove ${r.r} from ${mon(at(r.d))}`, onclick: () => store.del('ratings', r.id) }, 'Remove')))))))) : null,
       cc && cc.games.length ? null : h('section', {}, h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = parseInt($('#rnow').value, 10); if (!(v >= 100 && v <= 3200)) { $('#rmsg').textContent = 'Type a rating between 100 and 3200.'; return; } $('#rnow').value = ''; $('#rnow').blur(); store.put('ratings', Date.now().toString(36), { d: today(), t: Date.now(), r: v }); } }, h('label', { class: 'field' }, h('span', {}, start ? 'No Chess.com? Type your rapid rating' : 'Rapid rating today'), h('input', { id: 'rnow', type: 'number', inputmode: 'numeric', min: 100, max: 3200, placeholder: last ? String(last.r) : '480' })), h('button', { type: 'submit', class: 'main' }, 'Save')), h('p', { class: 'small', id: 'rmsg', role: 'status' }, '')),
       games(),
       S.reps ? h('section', {}, h('h2', {}, 'The four questions ', info('scores')), h('div', { class: 'bars' }, TYPES.map(k => { const a = S.hist[k].slice(-20), v = a.length ? Math.round(100 * a.reduce((x, y) => x + y, 0) / a.length) : 0; return h('div', { class: 'hbar' }, h('span', {}, Q[k][0]), h('i', { style: `--w:${v}%` }), h('b', {}, a.length ? v + '%' : 'new')); })), h('p', { class: 'small' }, `First-try score over your last 20 of each. ${count(S.reps, 'position')} so far.`),
         h('h3', {}, 'Your level ', info('level')), h('div', { class: 'levels' }, TYPES.map(k => { const d = S.lv[k] - START_LV[k]; return h('div', {}, h('span', {}, Q[k][0]), h('b', {}, String(S.lv[k])), h('small', {}, d ? `${d > 0 ? 'up' : 'down'} ${Math.abs(d)} since you started` : 'where you started')); }))) : null,
-      h('section', { class: 'set' }, h('h2', {}, 'Settings'),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'snd', checked: P.sound !== false, onchange: e => store.pref('sound', e.target.checked) }), h('span', {}, 'Sounds', h('small', {}, 'Moves, captures, checks, pins, forks and answers. Follows the silent switch.'))),
-        canBuzz ? h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'hap', checked: P.haptics !== false, onchange: e => store.pref('haptics', e.target.checked) }), h('span', {}, 'Haptics', h('small', {}, navigator.vibrate ? 'A different buzz for each kind of move.' : 'A tap you can feel on the board and buttons.'))) : null,
-        h('div', { class: 'try' }, h('span', {}, 'Try each one', h('small', {}, 'How each kind of move you play sounds and feels.')),
-          h('div', { class: 'pills' }, FEELS.map(([k, t]) => tactile(h('button', { type: 'button', 'data-k': k, onclick: () => preview(k) }, t))))),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'guard', checked: P.guard, onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', value: P.goal, onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', value: P.by, onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
-        h('div', { class: 'backup' }, h('h3', {}, 'Backup'), h('p', { class: 'small' }, 'Move your progress to another browser, or keep a copy. Restoring replaces what this device has.'),
-          h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ib', onclick: () => saveBackup() }, icon('download'), 'Save a backup'), h('label', { class: 'filebtn ib' }, icon('upload'), h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
-          h('div', { id: 'bmsg', role: 'status' }, note ? h('p', { class: 'small' }, note) : null)),
-        h('p', { class: 'small', id: 'where' }, store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'),
-        h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. Your games are reviewed by Stockfish 18 (GPLv3), right on this phone. The bot you play against runs on a small engine written for this app. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('p', { class: 'small', id: 'ver' }, `Version ${document.querySelector('meta[name=app-version]')?.content || 'dev'}`), h('claude-share', {}))].filter(Boolean));
-    const c = box.querySelector('.chart'); if (c) chart(c, R, P.goal, P.by);
+      set].filter(Boolean));
+    const c = box.querySelector('.chart'); if (c && !c.kept) chart(c, R, P.goal, P.by);
+    // Something new further up does not push the settings away while you are in them.
+    const by = y < innerHeight - 90 ? set.getBoundingClientRect().top - y : 0; if (Math.abs(by) > 1) scrollBy(0, by);
     // Arriving on the tab, the numbers count up; later redraws just show them.
     if (this.fresh) { this.fresh = false; for (const e of box.querySelectorAll('[data-count]')) { const dp = +(e.dataset.dp || 0), u = e.dataset.unit || ''; countUp(e, +e.dataset.count, { dur: 900, fmt: n => n.toFixed(dp) + u }); } }
     this.cheer(P);
@@ -121,7 +136,6 @@ export const climb = {
     if (best !== seen) store.pref('seenBest', best); if (goal) store.pref('seenGoal', P.goal);
   }
 };
-let note = '';
 const plural = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
 function saveBackup() {
   const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(store.backup())], { type: 'application/json' })), download: `chess-trainer-backup-${today()}.json` });
@@ -133,6 +147,6 @@ async function readBackup(input) {
   try { x = JSON.parse(await f.text()); if (!x || x.app !== 'climb' || !x.state) throw 0; } catch { return say("That file isn't a Chess Trainer backup."); }
   const when = x.at ? new Date(x.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'that file';
   say(`Replace this device's progress with the backup from ${when}? It has ${plural(x.state.reps || 0, 'position')} and ${plural(Object.keys(x.docs.ratings || {}).length, 'rating')}.`,
-    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: () => { try { store.restore(x); note = `Restored the backup from ${when}.`; climb.draw(); note = ''; } catch { say("That file isn't a Chess Trainer backup."); } } }, 'Replace'), h('button', { type: 'button', onclick: () => say('Kept what this device has.') }, 'Cancel')));
+    h('div', { class: 'acts' }, h('button', { type: 'button', class: 'main', onclick: () => { try { store.restore(x); climb.draw(); say(`Restored the backup from ${when}.`); } catch { say("That file isn't a Chess Trainer backup."); } } }, 'Replace'), h('button', { type: 'button', onclick: () => say('Kept what this device has.') }, 'Cancel')));
 }
 const flag = () => { const g = s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); g.append(s('path', { d: 'M7 3v18', class: 'pole' }), s('path', { d: 'M8 4l11 4-11 5z', class: 'cloth' })); return g; };
