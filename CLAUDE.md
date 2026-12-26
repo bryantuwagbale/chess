@@ -126,6 +126,8 @@ when asked; it isn't part of shipping.
   sentence case, no jargon.
 - Attacked, in danger and free are three things, each checked with moves that can really be made (`attacked` and `free` in
   `js/coach.js`). A bishop with a guard is "attacked but guarded", never "not attacked", and a pinned guard guards nothing.
+  Never write "can be won" from the squares around a piece alone: by Stockfish that was wrong in 18 of 164 positions. Give the
+  reason instead ("is attacked twice and guarded once"). `tests/unit/facts.mjs` checks each sentence in every position.
 - Every explanation is built from facts read off the board, never guessed. Train never says whether a position has a
   tactic, because a real game doesn't either.
 - Player names stand out: bold in the accent color (`b.who`); ratings sit next to them in a soft color (`.rt`).

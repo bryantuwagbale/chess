@@ -1,7 +1,7 @@
 // A line of play turned into steps: the board after each move, what the move does in plain words,
 // and the material count. Every sentence is built from facts read off the board.
 import { Board, P, N, K, VAL, NAMES, CASTLE, EP, mFrom, mTo, mCap, mPro, mFlag, sqName } from './core.js';
-import { gains, threats, attacked, free, whyWinnable, planOf, list } from './coach.js';
+import { gains, threats, attacked, free, because, times, planOf, list } from './coach.js';
 import { targets } from './motif.js';
 
 const PTS = [0, 1, 3, 3, 5, 9, 0], NUM = ['', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
@@ -45,17 +45,21 @@ export function tally(hc, oc) {
   return { text: queens ? `Queens are traded, and ${s}.` : s[0].toUpperCase() + s.slice(1) + '.', s, net, won: won && !lost ? won : '', lost: lost && !won ? lost : '' };
 }
 
-// The position before a move: what is attacked, what can be won. hot = which of the four questions it raises.
+// The position before a move: what is attacked, what has too few guards. Only what is on the board, never that something "can be won":
+// taking it may lose more somewhere else. hot = which of the four questions it raises.
 export function facts(b, hero = b.turn) {
-  const arrows = [], out = [], hot = [], me = b.turn === hero, own = me ? 'your' : 'their', Own = me ? 'Your' : 'Their', Opp = me ? 'Their' : 'Your', on = s => `${NAMES[b.b[s] & 7]} on ${sqName(s)}`;
+  const arrows = [], out = [], hot = [], me = b.turn === hero, [own, opp, Own, Opp] = me ? ['your', 'their', 'Your', 'Their'] : ['their', 'your', 'Their', 'Your'], on = s => `${NAMES[b.b[s] & 7]} on ${sqName(s)}`;
   if (b.inCheck()) { hot.push('safe'); out.push(`${me ? 'You' : 'They'} are in check.`); }
   const T = threats(b, 150)[0];
   if (T) { hot.push('safe'); arrows.push([T.from, T.to, me ? 'bad' : 'plan']); out.push(T.mate ? `${me ? 'They' : 'You'} threaten checkmate on ${sqName(T.to)}.` : `${Opp} ${on(T.from)} attacks ${own} ${on(T.to)}.`); }
   const G = gains(b, 150)[0];
-  if (G) { hot.push('free'); arrows.push([G.from, G.to, me ? 'plan' : 'bad']); out.push(`${Opp} ${on(G.to)} ${b.attackers(G.to, b.b[G.to] & 8).length ? 'can be won' : 'has no guard'}.`); }
+  if (G) {
+    const guards = b.strength(G.to, b.turn ^ 8), hits = b.strength(G.to, b.turn), it = `${Opp} ${on(G.to)}`; hot.push('free'); arrows.push([G.from, G.to, me ? 'plan' : 'bad']);
+    out.push(!guards ? `${it} has no guard.` : VAL[b.b[G.to] & 7] > VAL[b.b[G.from] & 7] + 50 ? `${Own} ${on(G.from)} attacks ${opp} ${on(G.to)}.` : hits > guards ? `${it} is attacked ${times(hits)} and guarded ${times(guards)}.` : `${it} is guarded, but the guard cannot take back safely.`);
+  }
   if (!out.length) { // nothing big: say what is attacked all the same, and only call it guarded when it is
     const A = attacked(b), t = A.find(q => q.lost), H = A.filter(q => q.held), n = H.length;
-    if (t) { hot.push('safe'); arrows.push([t.from, t.to, me ? 'bad' : 'plan']); out.push(`${Opp} ${on(t.from)} attacks ${own} ${on(t.to)}, and ${whyWinnable(b, t.from, t.to)}.`); }
+    if (t) { hot.push('safe'); arrows.push([t.from, t.to, me ? 'bad' : 'plan']); out.push(`${Opp} ${on(t.from)} attacks ${own} ${on(t.to)}${because(b, t.from, t.to)}.`); }
     else {
       const [x, y] = H.map(q => q.to), twins = n === 2 && b.b[x] === b.b[y], who = n === 1 ? on(x) : twins ? `${NAMES[b.b[x] & 7]}s on ${sqName(x)} and ${sqName(y)}` : n === 2 ? `${on(x)} and ${on(y)}` : n ? `${on(x)} and ${NUM[n - 1] || n - 1} more` : '';
       const said = n ? `${Own} ${who} ${n > 1 ? 'are' : 'is'} attacked but guarded` : A.length ? `${Own} ${on(A[0].to)} is attacked, but only by a pinned piece` : `Nothing of ${me ? 'yours' : 'theirs'} is attacked`;
