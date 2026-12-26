@@ -18,7 +18,10 @@ const CASES = [
   ['a pinned attacker', '4r1k1/8/8/2n5/8/4B3/5P2/4K3 b - - 0 1', 'Your knight on c5 is attacked, but only by a pinned piece' + YOURS, 'Their knight on c5 is attacked, but only by a pinned piece' + THEIRS],
   ['a pawn that can be won', '4k3/8/3n4/8/4P3/8/8/4K3 w - - 0 1', 'Their knight on d6 attacks your pawn on e4, and nothing guards it.', 'Your knight on d6 attacks their pawn on e4, and nothing guards it.'],
   ['a free pawn: nobody says that nothing is free', '4k3/8/8/3p4/8/4N3/8/4K3 w - - 0 1', 'Nothing of yours is attacked.', 'Nothing of theirs is attacked.'],
-  ['a piece that can be won, on both sides', '4k3/8/8/2n5/8/3N4/8/4K3 b - - 0 1', 'Their knight on d3 attacks your knight on c5. Their knight on d3 has no guard.', 'Your knight on d3 attacks their knight on c5. Your knight on d3 has no guard.'],
+  ['a piece without a guard, on both sides', '4k3/8/8/2n5/8/3N4/8/4K3 b - - 0 1', 'Their knight on d3 attacks your knight on c5. Their knight on d3 has no guard.', 'Your knight on d3 attacks their knight on c5. Your knight on d3 has no guard.'],
+  ['a pawn attacks a piece with a guard', '4k3/8/1p6/2n5/3P4/2P5/8/4K3 w - - 0 1', 'Your pawn on d4 attacks their knight on c5.', 'Their pawn on d4 attacks your knight on c5.'],
+  ['more attackers than guards', '4k3/3n4/8/2n5/8/B7/8/2R1K3 w - - 0 1', 'Their knight on c5 is attacked twice and guarded once.', 'Your knight on c5 is attacked twice and guarded once.'],
+  ['a guard that cannot take back', '4k2r/b2qnpp1/p1rP3p/1p6/5p2/1B3P2/PP3P1P/3QR1K1 w k - 0 21', 'Their knight on e7 is guarded, but the guard cannot take back safely.', 'Your knight on e7 is guarded, but the guard cannot take back safely.'],
   ['a threat of mate', '6k1/5ppp/8/8/8/8/5PPP/4R1K1 b - - 0 1', 'They threaten checkmate on e8.', 'You threaten checkmate on e8.'],
   ['check', '4k3/8/8/8/8/8/4r3/4K3 w - - 0 1', 'You are in check. Their rook on e2 has no guard.', 'They are in check. Your rook on e2 has no guard.']
 ];
@@ -30,22 +33,28 @@ for (const [what, fen, yours, theirs] of CASES) for (const [side, want] of [[0, 
 const men = (b, c) => [...Array(128).keys()].filter(s => !(s & 0x88) && b.b[s] && (b.b[s] & 8) === c && (b.b[s] & 7) !== K);
 const hitters = (b, s, by) => [...Array(128).keys()].filter(q => !(q & 0x88) && b.b[q] && (b.b[q] & 8) === by && b.hits(q, s));
 const turned = b => { const f = b.fen().split(' '); f[1] = f[1] === 'w' ? 'b' : 'w'; f[3] = '-'; return new Board(f.join(' ')); };
+const power = (b, s, by) => { const x = new Board(b.fen()); let n = 0, h; while ((h = hitters(x, s, by)).length) { n += h.length; for (const q of h) x.b[q] = 0; } return n; }; // with the ones lined up behind
 const caps = (b, s) => b.legal().filter(m => mCap(m) && (s === undefined || mTo(m) === s));
 const wins = (b, m) => { b.make(m); const v = VAL[mCap(m) & 7] + (mPro(m) ? VAL[mPro(m)] - VAL[P] : 0) - Math.max(0, ...caps(b, mTo(m)).map(r => wins(b, r))); b.unmake(); return v; };
-const MAN = '(pawn|knight|bishop|rook|queen|king) on ([a-h][1-8])', COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+const MAN = '(pawn|knight|bishop|rook|queen|king) on ([a-h][1-8])', num = w => ({ once: 1, twice: 2 })[w] || +w, COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
 // What is wrong with a sentence, or '' when it is true. us: the side to move, them: the other. own, opp: what the reader calls them.
 function lie(t, b, own, opp) {
   const us = b.turn, them = us ^ 8, x = b.inCheck() ? null : turned(b), Own = own === 'your' ? 'Your' : 'Their', Opp = own === 'your' ? 'Their' : 'Your', is = (n, s, c) => b.b[s] === (c | NAMES.indexOf(n)); let m;
   if ((m = /^(.*), and nothing of (yours|theirs) is free to take\.$/.exec(t))) { if (m[2] !== opp + 's') return 'the wrong side'; const w = caps(b).find(c => wins(b, c) >= 90); if (w) return `something is free on ${sqName(mTo(w))}`; t = m[1] + '.'; }
-  if (t === `${own === 'your' ? 'You' : 'They'} are in check.`) return b.inCheck() ? '' : 'no check'; if (!x) return new RegExp(`^${Opp} ${MAN} (has no guard|can be won)\\.$`).test(t) ? '' : 'in check, and not a word about it';
+  if (t === `${own === 'your' ? 'You' : 'They'} are in check.`) return b.inCheck() ? '' : 'no check';
   if ((m = new RegExp(`^${own === 'your' ? 'They' : 'You'} threaten checkmate on (..)\\.$`).exec(t))) return x.legal().some(c => { if (sqName(mTo(c)) !== m[1]) return false; x.make(c); const mate = x.inCheck() && !x.legal().length; x.unmake(); return mate; }) ? '' : 'no mate there';
-  if ((m = new RegExp(`^${Opp} ${MAN} attacks ${own} ${MAN}(?:, and (.+))?\\.$`).exec(t))) {
+  if ((m = new RegExp(`^${Own} ${MAN} attacks ${opp} ${MAN}\\.$`).exec(t))) { const a = sqOf(m[2]), z = sqOf(m[4]); return !is(m[1], a, us) || !is(m[3], z, them) || !b.hits(a, z) ? 'no such attack' : VAL[b.b[z] & 7] <= VAL[b.b[a] & 7] ? 'it is not worth more' : caps(b, z).some(c => wins(b, c) >= 90) ? '' : 'an even trade at best'; }
+  if ((m = new RegExp(`^${Opp} ${MAN} (has no guard|is attacked .+ and guarded .+|is guarded, but the guard cannot take back safely)\\.$`).exec(t))) {
+    const z = sqOf(m[2]), g = power(b, z, them), n = /attacked (\w+)(?: times)? and guarded (\w+)/.exec(m[3]); if (!is(m[1], z, them)) return 'no such piece'; if (!caps(b, z).some(c => wins(b, c) >= 90)) return 'an even trade at best';
+    return m[3] === 'has no guard' ? g ? 'it has a guard' : '' : n ? num(n[1]) === power(b, z, us) && num(n[2]) === g && num(n[1]) > g ? '' : `attacked ${power(b, z, us)}, guarded ${g}` : g ? '' : 'it has no guard';
+  }
+  if (!x) return 'an unknown sentence';
+  if ((m = new RegExp(`^${Opp} ${MAN} attacks ${own} ${MAN}(?:, (?:and|which) (.+))?\\.$`).exec(t))) {
     const a = sqOf(m[2]), z = sqOf(m[4]), g = hitters(b, z, us).length; if (!is(m[1], a, them) || !is(m[3], z, us) || !b.hits(a, z)) return 'no such attack';
     if (!caps(x, z).some(c => wins(x, c) >= 90)) return 'it cannot be won'; if (!m[5]) return ''; if (m[5] === 'nothing guards it') return g ? 'it has a guard' : ''; if (!g) return 'nothing guards it';
-    const k = /^it is attacked (\w+)(?: times)? and guarded (\w+)(?: times)?$/.exec(m[5]), num = w => ({ once: 1, twice: 2 })[w] || +w; if (k) return num(k[1]) > num(k[2]) ? '' : 'the wrong count';
+    const k = /^is attacked (\w+)(?: times)? and guarded (\w+)(?: times)?$/.exec(m[5]); if (k) return num(k[1]) === power(b, z, them) && num(k[2]) === power(b, z, us) ? '' : 'the wrong count';
     return /worth more/.test(m[5]) ? VAL[b.b[z] & 7] > VAL[b.b[a] & 7] ? '' : 'it is not worth more' : m[5] === 'its guard cannot take back safely' ? '' : 'an unknown reason';
   }
-  if ((m = new RegExp(`^${Opp} ${MAN} (has no guard|can be won)\\.$`).exec(t))) { const z = sqOf(m[2]); return !is(m[1], z, them) ? 'no such piece' : m[3] === 'has no guard' && hitters(b, z, them).length ? 'it has a guard' : caps(b, z).some(c => wins(b, c) >= 90) ? '' : 'it cannot be won'; }
   const hit = men(b, us).filter(s => hitters(b, s, them).length), held = hit.filter(s => hitters(b, s, us).length);
   if (t === `Nothing of ${own}s is attacked.`) return hit.length ? `${hit.map(sqName)} attacked` : '';
   if ((m = new RegExp(`^${Own} ${MAN} is attacked, but only by a pinned piece\\.$`).exec(t))) { const z = sqOf(m[2]); return is(m[1], z, us) && hit.includes(z) && !held.length && !caps(x, z).length ? '' : 'not so'; }
@@ -56,14 +65,17 @@ function lie(t, b, own, opp) {
   }
   return 'an unknown sentence';
 }
-let n = 0, said = {}; const lies = [];
+let n = 0, said = {}; const lies = [], lit = [];
 for (const k of ['free', 'safe', 'hang', 'force', 'plan']) for (const e of JSON.parse(fs.readFileSync(new URL(`../../data/${k}.json`, import.meta.url)))) {
   const b = new Board(e.f); if (e.l) b.play(e.l); n++;
   for (const [hero, own, opp] of [[b.turn, 'your', 'their'], [b.turn ^ 8, 'their', 'your']]) for (const t of facts(b, hero).text.split(/(?<=\.) /)) {
     const why = lie(t, b, own, opp), kind = t.replace(/\b(pawn|knight|bishop|rook|queen)\b/g, 'x').replace(/\b[a-h][1-8]\b/g, 's'); said[kind] = (said[kind] || 0) + 1; if (why) lies.push(`${e.id}: "${t}" ${why}`);
   }
-  if (k === 'plan') { const x = turned(b); if (b.inCheck() || x.legal().some(c => { const v = mCap(c) ? wins(x, c) : 0; x.make(c); const mate = x.inCheck() && !x.legal().length; x.unmake(); return mate || v >= 90; })) lies.push(`${e.id}: the hint for a plan says that nothing of yours is in danger`); }
+  const { text, hot } = facts(b), safe = /You are in check|They threaten|Their [^.]+ attacks your/.test(text), free = /Their \w+ on \w\d (has no guard|is attacked|is guarded)|Your \w+ on \w\d attacks their/.test(text); // the questions that light up
+  if (hot.includes('safe') !== safe || hot.includes('free') !== free) lit.push(`${e.id}: ${hot} | ${text}`);
+  if (k === 'plan') { const x = turned(b); if (b.inCheck() || x.legal().some(c => { const v = mCap(c) ? wins(x, c) : 0; x.make(c); const mate = x.inCheck() && !x.legal().length; x.unmake(); return mate || v >= 90; })) lies.push(`${e.id}: the hint for a plan says that nothing of yours can be taken for free`); }
 }
-check(n > 1500 && Object.keys(said).length > 20, `${n} positions, ${Object.values(said).reduce((a, z) => a + z)} sentences of ${Object.keys(said).length} kinds`, said);
+check(n > 1500 && Object.keys(said).length > 20 && !Object.keys(said).some(s => /can be won/.test(s)), `${n} positions, ${Object.values(said).reduce((a, z) => a + z)} sentences of ${Object.keys(said).length} kinds`, said);
 check(!lies.length, 'every one of them is true on the board', lies.slice(0, 8));
+check(!lit.length, 'Safe? and Free? light up exactly when the words say so', lit.slice(0, 5));
 console.log(bad ? `${bad} failed` : 'only what is true gets said'); process.exit(bad ? 1 : 0);

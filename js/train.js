@@ -16,7 +16,7 @@ function days() { const P = store.S.prefs.streak || {}, today = ymd(Date.now()),
 
 export const Q = {
   safe: ['Safe?', 'Their last move attacks something. Find it before you plan anything.'], free: ['Free?', 'Something of theirs has no real guard. Scan every piece.'],
-  force: ['Force?', 'Look at every check, then every capture. One of them is strong.'], plan: ['Plan?', 'Nothing of yours is in danger. Give a quiet move a job: a pawn break, a better square, an open file.']
+  force: ['Force?', 'Look at every check, then every capture. One of them is strong.'], plan: ['Plan?', 'Nothing of yours can be taken for free. Give a quiet move a job: a pawn break, a better square, an open file.']
 };
 const FILES = { plan: ['plan'], safe: ['safe'], free: ['free', 'hang'], force: ['force'] }, bank = {}; let loading = null;
 const get = n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(n); return r.json(); });

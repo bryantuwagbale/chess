@@ -49,17 +49,19 @@ export function attacked(b) {
   return out.sort((a, z) => VAL[b.b[z.to] & 7] - VAL[b.b[a.to] & 7]);
 }
 // Why a piece on `to` can be won by the piece on `from`.
-const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
+export const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
 export function whyWinnable(b, from, to, past) {
   const c = b.b[to] & 8, a = b.b[from] & 7, t = b.b[to] & 7, guards = b.strength(to, c), hits = b.strength(to, c ^ 8);
   if (!guards) return `nothing ${past ? 'guarded' : 'guards'} it`;
   if (VAL[t] > VAL[a] + 50) return `a ${NAMES[t]} is worth more than a ${NAMES[a]}, so a guard ${past ? 'would not have saved' : 'does not save'} it`;
   return hits > guards ? `it ${past ? 'was' : 'is'} attacked ${times(hits)} and guarded ${times(guards)}` : `its guard ${past ? 'could not' : 'cannot'} take back safely`;
 }
+// The same as the end of a sentence about that piece, so it is clear which of the two is meant: "..., which is attacked twice".
+export const because = (...a) => whyWinnable(...a).replace(/^(it (?=is |was ))?/, (_, it) => it ? ', which ' : ', and ');
 export function threatText(b, t, them, past) {
   const x = flipped(b) || b;
   if (t.mate) return `${them} ${past ? 'was threatening' : 'threatens'} checkmate with ${say(x, t.m)}.`;
-  return `${them}'s ${nm(b, t.from)} on ${sqName(t.from)} ${past ? 'was attacking' : 'attacks'} your ${on(b, t.to)}, and ${whyWinnable(b, t.from, t.to, past)}.`;
+  return `${them}'s ${nm(b, t.from)} on ${sqName(t.from)} ${past ? 'was attacking' : 'attacks'} your ${on(b, t.to)}${because(b, t.from, t.to, past)}.`;
 }
 export function freeText(b, g) { return `Their ${on(b, g.to)} can be taken by your ${on(b, g.from)}: ${whyWinnable(b, g.from, g.to)}.`; }
 
@@ -121,7 +123,7 @@ export function planOf(b, m) {
       if (see > 60) return null; if (see < -60) return null;
       return ahead >= 200 ? job('trade', 'You are ahead, and every even trade makes that lead count for more.') : job('swap', `An even swap: your ${NAMES[p]} for their ${NAMES[cap]}.`);
     }
-    if (hitsPiece && !checks) return job('threat', hitsPiece.from === t ? `It attacks their ${on(b, hitsPiece.to)}, and ${whyWinnable(b, t, hitsPiece.to)}.` : `It opens an attack on their ${on(b, hitsPiece.to)}.`);
+    if (hitsPiece && !checks) return job('threat', hitsPiece.from === t ? `It attacks their ${on(b, hitsPiece.to)}${because(b, t, hitsPiece.to)}.` : `It opens an attack on their ${on(b, hitsPiece.to)}.`);
     const pg = pawnGuard(b, t, us), pa = pawnGuard(b, t, them);
     if (p === N && rel >= 3 && pg >= 0 && pa < 0 && !pawnCanChase(b, t, them)) return job('outpost', `Your pawn on ${sqName(pg)} holds it there and no pawn of theirs can ever chase it off.`);
     if (p === N && rel >= 4 && pg >= 0 && pa < 0) return job('advance', `It sits deep in their half, held by your pawn on ${sqName(pg)}.`);
