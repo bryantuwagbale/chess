@@ -66,13 +66,18 @@ export const plans = {
   leave() { if (this.cur) { this.cur.leave(); this.cur.paused = true; } $('#plans').hidden = true; },
   async home() {
     this.cur = null; stage.own(null); const box = $('#plans'); box.hidden = false;
-    const pick = OPEN[store.S.prefs.open] ? store.S.prefs.open : 'london', o = OPEN[pick];
+    const pick = OPEN[store.S.prefs.open] ? store.S.prefs.open : 'london';
     box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'You are developed. Now what?'), h('p', {}, 'Pick your opening. Learn its three aims, then play a real game along.')),
-      seg('opening', 'Your opening', Object.entries(OPEN).map(([k, x]) => [k, x.name, x.short]), pick, k => { store.pref('open', k); this.home(); }),
-      h('article', { class: 'open', id: 'o-' + pick }, h('div', { class: 'pic' }, miniBoard(o.fen, o.arrows, pick !== 'london')),
-        h('div', { class: 'say' }, h('p', { class: 'you' }, h('b', {}, 'Setup. '), o.setup), h('h2', {}, 'Three aims'),
-          h('ul', { class: 'aims' }, o.plans.map(([t, w]) => h('li', {}, h('b', {}, t), h('span', {}, w)))),
-          h('div', { class: 'games', 'data-set': pick }))));
+      seg('opening', 'Your opening', Object.entries(OPEN).map(([k, x]) => [k, x.name, x.short]), pick, k => { store.pref('open', k); this.card(k); }), h('article'));
+    return this.card(pick);
+  },
+  // One opening. Only this changes when you pick another one: the picker above it stays, so its color glides over.
+  async card(pick) {
+    const o = OPEN[pick], box = h('article', { class: 'open', id: 'o-' + pick }, h('div', { class: 'pic' }, miniBoard(o.fen, o.arrows, pick !== 'london')),
+      h('div', { class: 'say' }, h('p', { class: 'you' }, h('b', {}, 'Setup. '), o.setup), h('h2', {}, 'Three aims'),
+        h('ul', { class: 'aims' }, o.plans.map(([t, w]) => h('li', {}, h('b', {}, t), h('span', {}, w)))),
+        h('div', { class: 'games', 'data-set': pick })));
+    $('#plans > article').replaceWith(box);
     try { await load(); } catch { box.querySelectorAll('.games').forEach(g => g.replaceChildren(h('p', {}, 'The games did not load. Check your connection and open this tab again.'))); return; }
     box.querySelectorAll('.games').forEach(el => el.replaceChildren(h('h2', {}, 'Play along'), h('p', { class: 'small' }, 'Real games won with these aims. You play the winner.'), ...games.filter(g => g.set === el.dataset.set).map(g => {
       const n = g.mv.split(' ').length, at = store.S.models[g.id] || 0, done = at >= n; const first = (g.from - 1) * 2 + (g.set === 'london' ? 0 : 1), left = Math.ceil((n - Math.max(first, done ? first : at)) / 2);

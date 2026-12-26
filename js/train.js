@@ -233,7 +233,8 @@ export const train = {
   leave() { this.on = false; if (this.cur) this.cur.leave(); },
   onMove(m) { this.cur && this.cur.onMove(m); },
   tools() {
-    const n = Object.keys(store.S.srs).length, o = [['mix', 'Mix'], ['safe', 'Safe?'], ['free', 'Free?'], ['force', 'Force?'], ['plan', 'Plan?'], ['mine', `Mistakes (${n})`]];
+    const n = Object.keys(store.S.srs).length, o = [['mix', 'Mix'], ['safe', 'Safe?'], ['free', 'Free?'], ['force', 'Force?'], ['plan', 'Plan?'], ['mine', `Mistakes (${n})`]], f = $('#tools #filter');
+    if (f) { o.forEach(([, t], i) => { if (f.options[i].text !== t) f.options[i].text = t; }); f.value = this.filter; return; } // the same picker, so its menu can close
     stage.tools([h('label', { class: 'pick' }, h('span', { class: 'vh' }, 'What to train'), h('select', { id: 'filter', onchange: e => { this.filter = e.target.value; this.res = []; if (this.cur) this.cur.leave(); this.cur = null; this.tools(); stage.walk(this.res); this.go(); } }, o.map(([v, t]) => h('option', { value: v, selected: v === this.filter }, t)))), info('filter')]);
   },
   go() {

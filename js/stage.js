@@ -11,6 +11,19 @@ export function h(t, a = {}, ...kids) {
   for (const c of kids.flat(3)) if (c !== null && c !== undefined && c !== false) e.append(c);
   return e;
 }
+// New content for a box. Every part that has not changed stays the element it is, so no button vanishes under a finger and no picture
+// blinks; a section that did change is gone through part by part.
+export function renew(box, now) {
+  let at = box.firstElementChild; const drop = end => { while (at !== end) { const x = at; at = at.nextElementSibling; x.remove(); } };
+  for (const n of now) {
+    let o = at; while (o && o !== n && !o.isEqualNode(n)) o = o.nextElementSibling;
+    const like = !o && at && at.tagName === n.tagName && at.className === n.className;
+    if (o) { drop(o); at = o.nextElementSibling; }
+    else if (like && n.tagName === 'SECTION') { renew(at, [...n.children]); at = at.nextElementSibling; }
+    else { box.insertBefore(n, at); if (like) drop(at.nextElementSibling); }
+  }
+  drop(null);
+}
 // Screen changes cross-fade in the Home Screen app (the tab bar stays put; see the view-transition rules in index.html).
 // A new screen's board appears without moving pieces of its own.
 export const swap = f => { stage.board.fresh = true; return document.documentElement.classList.contains('app') && document.startViewTransition && !calm() ? document.startViewTransition(f) : f(); };

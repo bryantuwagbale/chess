@@ -7,7 +7,7 @@ so text is as wide as on the phone and no test touches the network.
 
 Every test file is a plain script: build a Phone, act, record results with check(), finish with done().
 """
-import copy, functools, http.server, json, os, re, sys, threading, time
+import calendar, copy, functools, http.server, json, os, re, sys, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -51,15 +51,44 @@ def launch(pw, **kw):
 FIX = json.loads((ROOT / 'tests' / 'fixtures' / 'games.json').read_text())['games']
 USER = 'testplayer'
 API = f'https://api.chess.com/pub/player/{USER}'
-MONTHS = {'2026/07': 7, '2026/08': 6, '2026/09': 0, '2026/10': 8, '2026/11': 20, '2026/12': 25}  # games per month
+DAY = 86400
+# How many days ago each made-up game ended: 23 in the last 7 days, 36 in the weeks before, 8 more about two months back,
+# and 6 after an empty month. None is near the edge of the 7 days, so a test doesn't depend on the time of day.
+AGES = [.02 + .27 * i for i in range(23)] + [9 + .42 * i for i in range(36)] + [55 + .5 * i for i in range(8)] + [118 + .5 * i for i in range(6)]
+KEPT = 30 * 60  # seconds Chess.com hands out the same stored copy of a list
 
-def month(key, n):
-    y, m = map(int, key.split('/')); out = []
-    for i in range(n):
-        g = copy.deepcopy(FIX[i % len(FIX)]); g['url'] = f'https://www.chess.com/game/live/{y}{m:02d}{i:03d}'
-        g['end_time'] = 1767225600 + (m * 31 + (n - i)) * 86400 // 3 + i; out.append(g)
+class ChessCom:
+    """Chess.com's public data for one player. Like the real one, each address answers from a stored copy: whoever asks first
+    gets every game up to that moment, and for 30 minutes everyone after that gets the same copy. When nothing is new by then,
+    the copy keeps its old time."""
+    def __init__(self, now, ages=AGES): self.now, self.copies, self.games = now, {}, []; [self.play(d, i) for i, d in reversed(list(enumerate(ages)))]
+    def play(self, days=0, i=3):
+        """A game that ended this many days ago. i picks the made-up game. Returns its id."""
+        g = copy.deepcopy(FIX[i % len(FIX)]); end = int(self.now() - days * DAY); n = f'made-up-{len(self.games)}'; g.update(uuid=n, end_time=end, time_control='600', url=f'https://www.chess.com/game/live/{5000 + len(self.games)}')
+        tags = {'Date': time.strftime('%Y.%m.%d', time.gmtime(end)), 'EndDate': time.strftime('%Y.%m.%d', time.gmtime(end)), 'EndTime': time.strftime('%H:%M:%S', time.gmtime(end)), 'Link': f'https://www.chess.com/game/live/{n}'}
+        g['pgn'] = ''.join(f'[{k} "{v}"]\n' for k, v in tags.items()) + re.sub(r'\[(Date|EndDate|EndTime|Link) "[^"]*"\]\n', '', g['pgn']); g['pgn'] = re.sub(r'((?:\[\w+ "[^"]*"\]\n)+)', lambda m: ''.join(sorted(m[1].splitlines(True), key=lambda t: not t.startswith('[Event '))), g['pgn'], count=1)
         if i % 4 == 1: g['accuracies'] = {'white': 81.4, 'black': 60.27}  # only games reviewed on Chess.com have these
-    return {'games': out}
+        self.games.append(g); self.games.sort(key=lambda g: g['end_time']); return n
+    month = staticmethod(lambda g: time.strftime('%Y/%m', time.gmtime(g['end_time'])))
+    def months(self):
+        """Every month from the first game on, empty ones too."""
+        out, (y, m) = [], map(int, self.month(self.games[0]).split('/')) if self.games else (9999, 1)
+        while f'{y}/{m:02}' <= time.strftime('%Y/%m', time.gmtime(self.now())): out.append(f'{y}/{m:02}'); y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+        return out
+    def asked(self, minutes):
+        """Someone asked for everything this many minutes ago, so all the copies are that old."""
+        t = self.now() - minutes * 60; m = time.strftime('%Y/%m', time.gmtime(self.now()))
+        for k in (m, m + '/pgn', 'live/600/0'): self.copies[k] = (t, t + KEPT, [g for g in self.games if g['end_time'] < t and (k[0] == 'l' or self.month(g) == m)])
+    def answer(self, path):
+        """What /games/<path> says: (type, body, headers), or None when there is no such address."""
+        kind = re.fullmatch(r'(\d{4}/\d\d)(/pgn)?|live/(\d+)/(\d+)', path)
+        if not kind: return None
+        now = self.now(); made, until, games = self.copies.get(path, (0, 0, None))
+        if now >= until:
+            fresh = [g for g in self.games if (kind[1] is None or self.month(g) == kind[1])]
+            made, games = (made, games) if fresh == games else (now, fresh); self.copies[path] = (made, now + KEPT, games)
+        h = {'Cache-Control': 'public, max-age=5', 'Expires': time.strftime('%a, %d %b %Y %H:%M:%S', time.gmtime(made + 5)), 'Access-Control-Allow-Origin': '*'}  # without its time zone, like the real one
+        return ('application/x-chess-pgn', '\n\n'.join(g['pgn'].strip() for g in reversed(games)), h) if kind[2] else ('application/json', json.dumps({'games': games}), h)
 
 
 # ---- the app's font, answered locally: the same file Google sends to an iPhone, in one variable font
@@ -70,6 +99,9 @@ def font(route):
     css = 'googleapis' in route.request.url
     route.fulfill(content_type='text/css' if css else 'font/woff2', body=FONT_CSS if css else FONT, headers={'Access-Control-Allow-Origin': '*'})
 
+
+# ---- the phone's clock: set to a fixed day, or moved on with Phone.later()
+CLOCK = "{ const D = Date; window.__late = +(sessionStorage.late || 0); Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + %d + window.__late])); } static now() { return D.now() + %d + window.__late; } }; }"
 
 # ---- what the phone looks like to the page
 HOME_SCREEN = "Object.defineProperty(navigator, 'standalone', { get: () => true });"  # what iOS reports in a Home Screen app
@@ -89,13 +121,15 @@ QUIET_ERRORS = ('ERR_', '404')  # the mock's 404s are expected
 
 
 class Phone:
-    """One page on the phone. app=False is the same phone in Safari's page area; haptics='iphone' or 'android'; opening=True plays the opening."""
-    def __init__(self, w=W, h=H, app=True, motion=True, haptics=None, mock=True, dpr=3, sw=False, opening=False):
+    """One page on the phone. app=False is the same phone in Safari's page area; haptics='iphone' or 'android'; opening=True plays the opening.
+    today: the time its clock shows, like '2026-05-13T15:00:00' (UTC). chess: its Chess.com, a ChessCom."""
+    def __init__(self, w=W, h=H, app=True, motion=True, haptics=None, mock=True, dpr=3, sw=False, opening=False, today=None):
+        off = calendar.timegm(time.strptime(today, '%Y-%m-%dT%H:%M:%S')) - time.time() if today else 0; self.late = 0; self.chess = ChessCom(lambda: time.time() + off + self.late)
         self.pw = sync_playwright().start(); self.br = launch(self.pw); self.hits = []; self.errors = []
         self.cx = self.br.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, is_mobile=True, has_touch=True,
                                       service_workers='allow' if sw else 'block', reduced_motion='no-preference' if motion else 'reduce')
         init = HOOKS + ('' if opening else NO_OPENING) + (HOME_SCREEN if app else '') + {'iphone': IPHONE_TAPS, 'android': ANDROID_VIBRATE}.get(haptics, '')
-        self.cx.add_init_script(init)
+        self.cx.add_init_script(init); self.cx.add_init_script('try { ' + CLOCK % (off * 1000, off * 1000) + ' } catch { }')
         if app: self.cx.add_init_script(SAFE_AREAS)
         self.cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), font)
         if mock: self.cx.route('https://api.chess.com/**', self._api); self.cx.route('https://images.chesscomfiles.com/**', lambda r: r.fulfill(path=str(ROOT / 'icons' / 'icon-192.png')))
@@ -106,12 +140,20 @@ class Phone:
     def _api(self, route):
         u = route.request.url; self.hits.append(u.replace(API, ''))
         ok = lambda body: route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
-        if u == API + '/games/archives': return ok({'archives': [API + '/games/' + k for k in MONTHS]})
-        for k, n in MONTHS.items():
-            if u == API + '/games/' + k: return ok(month(k, n))
+        if u == API + '/games/archives': return ok({'archives': [API + '/games/' + k for k in self.chess.months()]})
+        a = u.startswith(API + '/games/') and self.chess.answer(u[len(API) + 7:])
+        if a: return route.fulfill(status=200, body=a[1], headers={**a[2], 'Content-Type': a[0]})
         if u == API: return ok({'username': USER, 'avatar': 'https://images.chesscomfiles.com/uploads/v1/user/1.png'})
         if u == API + '/stats': return ok({'chess_rapid': {'last': {'rating': 441}, 'best': {'rating': 591}}})
         route.fulfill(status=404, body='{}')
+
+    # -- time
+    def later(self, minutes, away=True):
+        """This many minutes go by. away: with another app in front, then back to this one."""
+        turn = "h => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }"
+        if away: self.js(turn, True)
+        self.late += minutes * 60; self.js("ms => { window.__late += ms; sessionStorage.late = window.__late; }", minutes * 60e3)
+        if away: self.js(turn, False)
 
     # -- navigation and reading
     def go(self, hash='', wait=1200):

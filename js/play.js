@@ -20,12 +20,21 @@ export const play = {
   leave() { this.live = false; $('#play').hidden = true; keepAwake(false); },
   save(g) { store.put('app', 'game', g); },
 
-  home(step = '') {
-    keepAwake(false); stage.own(null); const box = $('#play'), S = store.S; box.hidden = false; let set = SETS[S.prefs.set] ? S.prefs.set : 'london', lv = S.prefs.bot;
-    const main = h('header', { class: 'lead' }, h('h1', {}, 'Got 20 quiet minutes?'), h('p', {}, 'A rated game started at work is how the timeouts happen. If you might get pulled away, play here. It saves every move and never runs out.'),
-      h('div', { class: 'doors' }, h('button', { type: 'button', class: step === 'rated' ? 'door on' : 'door', 'aria-pressed': step === 'rated', onclick: () => this.home('rated') }, h('b', {}, 'Yes, play rated'), h('small', {}, 'Chess.com, 10 minutes or longer')), h('button', { type: 'button', class: step === 'rated' ? 'door' : 'door on', 'aria-pressed': step !== 'rated', onclick: () => this.home('') }, h('b', {}, 'No, play here'), h('small', {}, 'No clock. Walk off any time'))));
-    const body = step === 'rated' ? this.logForm() : h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.querySelector('legend').append(' ', info('bot')); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => swap(() => this.start(set, lv)) }, 'Start'));
-    box.replaceChildren(main, body);
+  home() {
+    keepAwake(false); stage.own(null); const box = $('#play'); box.hidden = false;
+    const door = (k, t, s) => h('button', { type: 'button', class: 'door', 'data-k': k, onclick: () => this.door(k) }, h('b', {}, t), h('small', {}, s));
+    box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Got 20 quiet minutes?'), h('p', {}, 'A rated game started at work is how the timeouts happen. If you might get pulled away, play here. It saves every move and never runs out.'),
+      h('div', { class: 'doors' }, door('rated', 'Yes, play rated', 'Chess.com, 10 minutes or longer'), door('here', 'No, play here', 'No clock. Walk off any time'))), h('section'));
+    this.door('here');
+  },
+  // Behind one of the two doors. The doors stay as they are, so the color glides from one to the other.
+  door(k) {
+    for (const d of $('#play .doors').children) { d.classList.toggle('on', d.dataset.k === k); d.setAttribute('aria-pressed', d.dataset.k === k); }
+    $('#play > section').replaceWith(k === 'rated' ? this.logForm() : this.setup());
+  },
+  setup() {
+    const S = store.S; let set = SETS[S.prefs.set] ? S.prefs.set : 'london', lv = S.prefs.bot;
+    return h('section', { class: 'setup' }, seg('set', 'Start from', Object.entries(SETS).map(([k, v]) => [k, v[0], v[1]]), set, v => { set = v; store.pref('set', v); $('#bot').hidden = !!ENDS[v]; }), (() => { const f = seg('bot', 'Opponent', Object.keys(LEVELS).map(k => [+k, k]), lv, v => { lv = +v; store.pref('bot', lv); }); f.querySelector('legend').append(' ', info('bot')); f.hidden = !!ENDS[set]; f.append(h('p', { class: 'small' }, 'Approximate. Tuned to blunder about as often as players near that rating.')); return f; })(), h('button', { type: 'button', class: 'main wide', onclick: () => swap(() => this.start(set, lv)) }, 'Start'));
   },
   logForm() {
     const id = Date.now().toString(36); let res = ''; const last = store.list('ratings').sort((a, b) => a.d < b.d ? -1 : 1).pop();

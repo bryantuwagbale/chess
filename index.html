@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="3c7d05a3f4">
+<meta name="app-version" content="3020fce0d8">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -187,6 +187,7 @@ details{color:var(--soft)}summary{cursor:pointer;font-weight:600;min-height:44px
 .ten{display:grid;grid-template-columns:repeat(10,1fr);max-width:640px;border-radius:6px;overflow:hidden}
 .ten i{aspect-ratio:1;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:15px;background:var(--raise)}.ten i:nth-child(odd){background:var(--line)}
 .ten .g-t{background:var(--sqL)!important}.ten .g-t svg{width:78%;height:78%}.pole{stroke:#151922;stroke-width:2.2;stroke-linecap:round}.cloth{fill:#ff7a68}
+#climb{overflow-anchor:none} /* js/climb.js keeps your place itself */
 .chart{position:relative}.chart svg{display:block;max-width:100%}
 .chart .grid{position:static;display:inline;stroke:var(--line);stroke-width:1;opacity:.6}.chart .goal{stroke:var(--go);stroke-width:2.5;stroke-dasharray:7 5}.chart .pace{stroke:var(--soft);stroke-width:2;stroke-dasharray:2 6;stroke-linecap:round}
 .chart .line{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linejoin:round}.chart .pt{fill:var(--ink);stroke:var(--ground);stroke-width:2}
@@ -341,7 +342,11 @@ button.info .ic{width:24px;height:24px}
 .graph:focus-visible{outline:3px solid var(--go);outline-offset:3px;border-radius:10px}
 /* The summary of one game, in the order Chess.com shows it */
 #review.sum{gap:12px;padding:0 16px 24px;max-width:592px}
-.rhead{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;text-align:center}
+/* The bar with the way back stays on screen, clear of the band iOS blurs, and gets a ground of its own once the page moves under it */
+.rhead{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:46px 1fr 46px;align-items:center;text-align:center;margin:calc(-1*(var(--sat) + var(--lift))) -16px 0;padding:calc(var(--sat) + var(--lift)) 16px 6px}
+.rhead::before{content:"";position:absolute;inset:0;z-index:-1;background:rgb(32 37 47/.94);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid #ffffff14}
+@supports (animation-timeline:scroll()){.rhead::before{animation:ground linear both;animation-timeline:scroll();animation-range:0 28px}}
+@keyframes ground{from{opacity:0}to{opacity:1}}
 .rhead h1{font-size:20px;line-height:1.2;font-stretch:106%}
 .rhead .back{width:46px;padding:0!important;display:grid;place-items:center}.rhead .back .ic{width:26px;height:26px}
 .coach{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:center}
@@ -446,7 +451,7 @@ nav a[aria-current]{border-top-color:transparent}
 /* Review: more games, in thumb reach just above the tab bar */
 :is(#cclist,.sum) .more{position:sticky;bottom:calc(var(--navgap,calc(57px + var(--sab))) + 10px);z-index:2;display:flex;gap:8px;margin-top:10px;padding:8px;border-radius:18px;background:rgb(29 34 43/.86);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);border:1px solid #ffffff14;box-shadow:0 10px 30px #00000059}
 :is(#cclist,.sum) .more button{flex:1 1 0;min-height:50px!important;font-size:16px}.sum .more button{font-size:19px}
-#cclist .more button[hidden]{display:none!important}
+.older{display:grid;gap:8px;margin-top:8px}.older .row{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}.older .lead{color:var(--go)}
 @media(min-width:860px){:is(#cclist,.sum) .more{bottom:16px;max-width:640px}}
 /* ---- Feel: taps you can feel, sounds, celebrations (js/feel.js) */
 /* iPhone plays its system tap only when a finger lands on a switch control: tappable things carry an invisible one */

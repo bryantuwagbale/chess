@@ -48,7 +48,7 @@ function toggle(d) {
   const h1 = opening ? d.getBoundingClientRect().height : sum.getBoundingClientRect().height;
   if (!opening) d.dataset.closing = '1';
   const a = d.animate({ height: [h0 + 'px', h1 + 'px'] }, { duration: Math.round(Math.min(380, 200 + Math.abs(h1 - h0) * .3)), easing: opening ? EASE.out : EASE.move });
-  a.onfinish = () => { d.style.overflow = ''; if (d.dataset.closing === '1') { delete d.dataset.closing; d.open = false; } };
+  a.onfinish = () => { d.removeAttribute('style'); if (d.dataset.closing === '1') { delete d.dataset.closing; d.open = false; } };
 }
 document.addEventListener('click', e => {
   const s = e.target.closest && e.target.closest('summary'), d = s && s.parentElement;

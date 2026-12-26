@@ -8,7 +8,7 @@ import { fadeIn } from './motion.js';
 import { Rep } from './train.js';
 import { icon } from './icons.js';
 import { facts, analyse, plain, saveReview, source, keep, opens, tally, myAcc, howEnded, V } from './analysis.js';
-import { sync, NET } from './sync.js';
+import { sync, NET, week } from './sync.js';
 import { fish } from './fish.js';
 import { Summary } from './summary.js';
 import { GameView } from './gameview.js';
@@ -19,9 +19,12 @@ const RES_ICON = { w: 'trophy', l: 'cancel', t: 'timer_off', a: 'logout', d: 'ha
 const RES = { w: 'Won', d: 'Drew', t: 'Lost on time', a: 'Abandoned', l: 'Lost', '?': 'Played' };
 // "Won against [name] (rating)": the opponent's name stands out, the rating steps back. Bots aren't people, so they stay plain.
 const title = (res, vs, rating, bot) => h('span', {}, vs ? [`${RES[res] || 'Played'} against `, bot ? vs : h('b', { class: 'who' }, vs), rating ? h('span', { class: 'rt' }, ` (${rating})`) : null] : RES[res] || 'Played');
-const day = t => { const d = new Date(t), ago = Math.floor((Date.now() - t) / 864e5); return ago < 1 && d.getDate() === new Date().getDate() ? 'Today' : ago < 2 ? 'Yesterday' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
-const mins = s => s < 60 ? 'under a minute' : `about ${Math.round(s / 60)} min`;
+// When a game ended: "just now", "12 min ago", "today", "yesterday", "Thursday", "Dec 12".
+const day = t => { const m = Math.floor((Date.now() - t) / 6e4), ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return m < 60 ? m < 2 ? 'just now' : `${m} min ago` : ago < 1 ? 'today' : ago < 2 ? 'yesterday' : new Date(t).toLocaleDateString('en-US', ago < 7 ? { weekday: 'long' } : { month: 'short', day: 'numeric' }); };
+const mins = s => s < 60 ? 'under a minute' : s < 90 * 60 ? `about ${Math.round(s / 60)} min` : `about ${Math.round(s / 3600)} hours`;
+const clock = t => new Date(Math.ceil(t / 6e4) * 6e4).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '\u00a0');
 const PAGE = 10; // games shown at first, and added per tap
+const OLDER = 10; // older games you can ask for at a time
 // One line about a reviewed game, for its row in a list.
 export function verdict(rec) {
   if (!rec.fv) return (rec.tp || []).length ? [icon('build'), `${rec.tp.length} to fix`] : [icon('task_alt'), 'Clean'];
@@ -45,22 +48,22 @@ export const review = {
   home(note = '', keep = false) {
     this.reset(); stage.own(null); const box = $('#review'), S = store.S, net = NET(); box.hidden = false;
     const ta = h('textarea', { id: 'pgn', rows: 4, spellcheck: 'false', autocapitalize: 'off', placeholder: 'Paste it here', oninput: e => { this.draft = e.target.value; } }); ta.value = this.draft;
-    const user = h('input', { id: 'user', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', value: S.prefs.user, onchange: e => { const v = e.target.value.trim(); if (v === S.prefs.user) return; store.pref('user', v); this.shown = PAGE; if (net) { sync.stop(); this.paint(); sync.start(true); } } });
+    const user = h('input', { id: 'user', type: 'text', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'go', value: S.prefs.user, onchange: e => { const v = e.target.value.trim(); if (v === S.prefs.user) return; store.pref('user', v); this.shown = PAGE; if (net) { sync.stop(); this.paint(); sync.look(); } } });
     const file = h('input', { id: 'pgnfile', type: 'file', accept: '.pgn,.txt,text/plain', onchange: async e => { const f = e.target.files[0]; if (!f) return; ta.value = this.draft = await f.text(); this.go(); } });
     const pasteBits = [h('label', { class: 'field' }, h('span', {}, 'Game text (PGN). One game or many.'), ta), h('div', { class: 'two' }, net ? null : h('label', { class: 'field' }, h('span', {}, 'Your username'), user), h('label', { class: 'filebtn' }, h('span', {}, 'Open a .pgn file'), file)),
       h('div', { id: 'pstate', role: 'status' }, note && h('p', { class: 'small' }, note)), h('button', { type: 'button', class: 'main wide', id: 'rgo', onclick: () => this.go() }, 'Review it'),
       h('details', {}, h('summary', {}, 'How to copy a game'), h('p', {}, net ? 'In the Chess.com app, open a finished game, tap Share, then copy the PGN.' : 'In the Chess.com app, open a finished game, tap Share, then copy the PGN. On a computer, your game archive can download many at once. This page cannot reach Chess.com by itself.'))];
-    box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Every game, move by move'), h('p', {}, net ? 'Your Chess.com games are reviewed on their own, newest first. Tap one to step through every move.' : 'Paste a game you played. Every move gets a label, and the turning points become positions to practice.')),
-      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', class: 'ib', onclick: () => { const v = user.value.trim(); if (v !== S.prefs.user) { store.pref('user', v); this.shown = PAGE; } sync.start(true); this.paint(); } }, icon(S.prefs.user ? 'refresh' : 'download'), S.prefs.user ? 'Refresh' : 'Load')),
+    box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Every game, move by move'), h('p', {}, net ? 'Your Chess.com games of the last 7 days are reviewed on their own. Tap one to step through every move.' : 'Paste a game you played. Every move gets a label, and the turning points become positions to practice.')),
+      net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', class: 'ib', onclick: () => { const v = user.value.trim(); if (v !== S.prefs.user) { store.pref('user', v); this.shown = PAGE; } sync.look(true); this.paint(); } }, icon(S.prefs.user ? 'refresh' : 'download'), S.prefs.user ? 'Refresh' : 'Load')),
         h('div', { id: 'rstate', role: 'status' }), h('div', { id: 'cclist' })) : null,
       net ? h('details', { class: 'paste' }, h('summary', {}, 'Paste a game instead'), ...pasteBits) : h('section', { class: 'paste' }, ...pasteBits),
       h('div', { id: 'rsum' }));
-    this.sum(); if (net) { this.paint(); sync.start(); }
+    this.sum(); if (net) { this.paint(); sync.saved() ? sync.run() : sync.look(); }
     if (keep && this.y) scrollTo(0, this.y); // back from a game: the list is where you left it
   },
   // What went wrong across every review, and the reviews that are not in the Chess.com list (pasted games, practice games).
   sum() {
-    const box = $('#rsum'); if (!box) return; const R = store.list('reviews').sort((a, b) => (b.t || 0) - (a.t || 0)), inList = new Set(NET() ? sync.games().map(e => e.rid) : []), other = R.filter(r => !inList.has(r.id));
+    const box = $('#rsum'); if (!box) return; const R = store.list('reviews').sort((a, b) => (b.t || 0) - (a.t || 0)), inList = new Set(NET() ? sync.all().map(e => e.rid) : []), other = R.filter(r => !inList.has(r.id));
     const tally2 = {}; for (const r of R) for (const t of r.tp || []) tally2[t.cause] = (tally2[t.cause] || 0) + 1;
     const top = Object.entries(tally2).sort((a, b) => b[1] - a[1]), timed = R.filter(r => r.res === 't'), rated = R.filter(r => !r.bot), away = timed.filter(r => r.left >= 60);
     box.replaceChildren(R.length ? h('section', {}, h('h2', {}, rated.length ? `${count(rated.length, 'game')} reviewed` : 'Practice games reviewed'), timed.length ? h('p', {}, `${timed.length} of them ended on the clock.${away.length ? ` In ${away.length === timed.length ? 'all' : away.length} of those you still had over a minute, so that was walking away, not thinking too long.` : ''}`) : null,
@@ -73,7 +76,7 @@ export const review = {
   paint() {
     const el = $('#cclist'); if (!el) return; this.status(); const st = sync.st, G = sync.games(), u = store.S.prefs.user, msg = t => el.replaceChildren(h('p', { class: 'small' }, t));
     if (!u) return msg('Type your Chess.com username to load your games.');
-    if (!G.length) { msg(st.list === 'nouser' ? `No Chess.com player is called "${u}". Check the spelling.` : st.list === 'offline' ? 'Chess.com did not answer. Check your connection, or paste a game below.' : st.list === 'ok' ? 'No games in the last two months.' : 'Loading your games.'); if (st.list === 'ok' && sync.canOlder()) this.more(el, 0, 0); return; }
+    if (!G.length) { msg(st.list === 'nouser' ? `No Chess.com player is called "${u}". Check the spelling.` : st.list === 'offline' ? 'Chess.com did not answer. Check your connection, or paste a game below.' : st.list === 'ok' ? 'No games in the last 7 days.' : 'Loading your games.'); if (st.list === 'ok') this.old(el, 0); return; }
     let box = el.querySelector(':scope > .games'); const first = !box; if (first) el.replaceChildren(box = h('div', { class: 'games' }));
     // Rows on screen stay the same elements (only their small text changes), so a row never swaps out under a finger.
     // New rows (more games, or a new game at the top) fade in where they belong.
@@ -84,34 +87,42 @@ export const review = {
       else { r = this.row(e); box.insertBefore(r, at); if (!first) fadeIn(r, { dur: 260, rise: 8 }); }
     }
     for (const r of had.values()) r.remove();
-    this.more(el, G.length, G.length - vis.length);
+    this.more(el, G.length, G.length - vis.length); this.old(el, G.length - vis.length);
   },
-  // The bar under the list, stuck just above the tab bar: show more of the saved games, then older months from Chess.com.
+  // The bar under the list, stuck just above the tab bar, while there are more games in it than on screen.
   more(el, all, left) {
-    let bar = el.querySelector(':scope > .more'); const can = sync.canOlder(), st = sync.st.older;
-    if (!left && !can) return bar && bar.remove();
+    let bar = el.querySelector(':scope > .more'); if (!left) return bar && bar.remove();
     if (!bar) {
       bar = h('div', { class: 'more', role: 'group', 'aria-label': 'More games' }, h('button', { type: 'button', class: 'main ib', 'data-k': 'one' }), h('button', { type: 'button', class: 'ib', 'data-k': 'all' }));
-      bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; b.dataset.k === 'all' ? this.showAll() : this.showMore(); });
+      bar.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; this.shown = b.dataset.k === 'all' ? sync.games().length : Math.max(PAGE, this.shown) + PAGE; this.paint(); });
       el.append(bar);
     }
-    const [one, two] = bar.children, set = (b, ic, t, off = false) => { if (b.textContent !== t) b.replaceChildren(icon(ic), t); b.disabled = off; b.hidden = false; };
-    if (left) { set(one, 'expand_more', `Show ${Math.min(PAGE, left)} more`); set(two, 'expand_all', `Show all ${all}`); }
-    else { set(one, st === 'err' ? 'refresh' : 'history', st === 'loading' ? 'Loading older games' : st === 'err' ? 'Try again' : 'Load older games', st === 'loading'); two.hidden = true; }
+    const [one, two] = bar.children, set = (b, ic, t) => { if (b.textContent !== t) b.replaceChildren(icon(ic), t); }; set(one, 'expand_more', `Show ${Math.min(PAGE, left)} more`); set(two, 'expand_all', `Show all ${all}`);
   },
-  showMore() {
-    const G = sync.games(); if (this.shown >= G.length) { this.shown = G.length + PAGE; sync.older(); } else this.shown = Math.max(PAGE, this.shown) + PAGE;
-    this.paint();
+  // Under the whole list: older games, only when you ask, and each choice says how long it takes. While older ones are being
+  // reviewed you can also stop.
+  old(el, left) {
+    let box = el.querySelector(':scope > .older'); const st = sync.st, rest = sync.rest().length, todo = sync.pending().filter(e => e.end < week());
+    if (left || (!rest && !sync.canOlder() && !todo.length)) return box && box.remove();
+    if (!box) {
+      box = h('div', { class: 'older', role: 'group', 'aria-label': 'Older games' }, ['some', 'all', 'stop'].map(k => h('button', { type: 'button', class: 'row two-line', 'data-k': k }, icon({ some: 'history', all: 'expand_all', stop: 'cancel' }[k], 'lead'), h('span', { class: 'tt' }, h('span'), h('small')))));
+      box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.k === 'stop') return sync.enough(); this.shown = Infinity; sync.older(b.dataset.k === 'all' ? sync.rest().length : OLDER); });
+      el.append(box);
+    }
+    const [some, all, stop] = box.children, set = (b, on, t, s, off = false) => { b.hidden = !on; b.disabled = off; [t, s].forEach((x, i) => { const e = b.querySelector('.tt').children[i]; if (e.textContent !== x) e.textContent = x; }); };
+    const takes = o => !o.todo ? 'Already reviewed' : o.todo < o.n ? `${o.todo} still to review, ${mins(o.secs)}` : `${cap(mins(o.secs))} to review`, o = sync.offer(OLDER);
+    if (st.older) set(some, true, st.older === 'err' ? 'Try again' : 'Loading older games', st.older === 'err' ? 'Chess.com did not answer' : 'Asking Chess.com', st.older === 'loading'); else set(some, o.n, (o.sure ? '' : 'Up to ') + count(o.n, 'older game'), takes(o));
+    set(all, !todo.length && rest > OLDER, `${sync.canOlder() ? '' : 'All '}${count(rest, 'older game')}`, takes(sync.offer(rest))); set(stop, todo.length, 'Stop', `${count(todo.length, 'older game')} left, ${mins(sync.eta(todo))}`);
   },
-  showAll() { this.shown = Math.max(this.shown, sync.games().length); this.paint(); },
   // The line above the list and its bar. Every state uses the same two lines, and the bar keeps its space when it fades,
   // so the list never moves; between two games the queue still counts as reviewing.
   status() {
     const s = $('#rstate'); if (!s) return; const st = sync.st, G = sync.games(), left = sync.pending().length;
     if (!G.length || st.list === 'nouser') return s.replaceChildren();
     if (st.err === 'noengine') return progress(s, 'The review engine did not load. Tap a game for a simpler review.', 0, false);
-    const note = st.err === 'offline' ? ' Chess.com did not answer, so this is the list saved on your phone.' : '';
-    const text = !left ? `All ${count(G.length, 'game')} reviewed.` : fish.state === 'loading' ? 'Loading the review engine: 7 MB, only once.' : st.run || st.cur || this.want ? `Reviewing ${count(left, 'game')}, ${mins(sync.eta())} left.` : `${count(left, 'game')} waiting for review.`;
+    const old = left > 0 && sync.pending().every(e => e.end < week()), all = G.at(-1).end >= week() ? `Last 7 days: ${count(G.length, 'game')}, all reviewed.` : `${count(G.length, 'game')}, all reviewed.`;
+    const note = st.err === 'offline' ? ' Chess.com did not answer, so this is the list saved on your phone.' : st.wait ? ` Games that ended after ${clock(st.upTo - 6e4)} show up at ${clock(st.wait)}, when Chess.com updates its list.` : '';
+    const text = st.busy && !left ? 'Looking for new games.' : !left ? all : fish.state === 'loading' ? 'Loading the review engine: 7 MB, only once.' : st.run || st.cur || this.want ? `Reviewing ${count(left, old ? 'older game' : 'game')}, ${mins(sync.eta())} left.` : `${count(left, old ? 'older game' : 'game')} waiting for review.`;
     progress(s, text + note, this.frac(), left > 0);
   },
   // How much of the list is reviewed, counting the game being read now.

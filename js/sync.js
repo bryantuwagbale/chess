@@ -1,110 +1,177 @@
-// Your Chess.com games, kept on this phone so the list shows at once, and each one reviewed in the background,
-// newest first. Coming back to the app after a game fetches it and reviews it before anything else.
-// The last two months load on their own; older months load when you ask.
+// Your Chess.com games, kept on this phone so the list shows at once, and each one reviewed in the background, newest first.
+// On its own the app takes care of the last 7 days. Older games load when you ask, and the app says first how long that takes.
+//
+// Chess.com answers from a stored copy: whoever asks first gets the games up to that moment, and for the next 30 minutes
+// everyone gets that same copy, without the games that ended since. So a look is something to spend, and the app spends one
+// when you come back after long enough for a game. The same games have three addresses, each with a copy of its own: the
+// month's list, the month's text file, and the list for one time control. When a copy is from before your game, the next is asked.
 import { parsePGN } from './core.js';
 import { store } from './store.js';
 import { facts, analyse, source, keep, V } from './analysis.js';
 import { ccName } from './cc.js';
 
-const KEY = 'chess-trainer-games', API = 'https://api.chess.com/pub/player/', FRESH = 2 * 60e3, MAX = 400, OLDER = 10;
+const KEY = 'chess-trainer-games', API = 'https://api.chess.com/pub/player/', DAY = 864e5, DAYS = 7, MAX = 400;
+const KEPT = 30 * 60e3, AWAY = 2 * 60e3; // how long Chess.com hands out the same copy; how long you have to be gone for a look to be worth it
+const USUAL = 70; // half-moves in a game, where the game itself isn't on the phone yet
 const DRAWN = /^(agreed|repetition|stalemate|insufficient|50move|timevsinsufficient)$/;
 export const NET = () => !window.claude && window.top === window; // on its own site the app can reach Chess.com; inside Claude it cannot
-const subs = new Set(), skip = new Set();
-let job = null, token = 0, running = false, held = false, first = '', avg = 25, memo = null; // memo: the saved list, parsed once
-try { avg = +localStorage.getItem(KEY + '-secs') || 25; } catch { }
+const note = (k, v) => { try { v == null ? localStorage.removeItem(KEY + k) : localStorage.setItem(KEY + k, v); } catch { } }, noted = k => { try { return +localStorage.getItem(KEY + k) || 0; } catch { return 0; } };
+const subs = new Set(), skip = new Set(), me = () => ccName(store.S.prefs.user);
+let job = null, timer = 0, tries = 0, token = 0, ready = false, running = false, held = false, first = '', memo = null; // memo: the saved list, parsed once
+let pace = noted('-pace') || .15, timed = !!noted('-pace'), paused = false; note('-secs', null); // pace: seconds of work per half-move, measured on this phone. A game that was interrupted says nothing about it
+document.addEventListener('visibilitychange', () => { paused = true; }); addEventListener('online', () => { if (tries) sync.look(); });
 
-function entry(g, u) {
-  const w = ccName(g.white && g.white.username) === u, b = ccName(g.black && g.black.username) === u; if (!w && !b) return null;
-  const me = w ? g.white : g.black, them = w ? g.black : g.white, r = me.result;
+export const week = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.setDate(d.getDate() - DAYS); }; // the start of the day a week ago
+const month = t => new Date(t).toISOString().slice(0, 7).replace('-', '/'); // the way Chess.com files its games: 2026/05
+const tag = (pgn, t) => (new RegExp(`\\[${t} "([^"]*)"`).exec(pgn) || [0, ''])[1], link = pgn => tag(pgn, 'Link').split('/').pop();
+const half = pgn => (pgn.match(/\[%clk/g) || []).length || 2 * (pgn.match(/\d+\. /g) || []).length;
+
+// A game the way Chess.com's lists have it.
+function listed(g, u) {
+  const w = ccName(g.white && g.white.username) === u, b = ccName(g.black && g.black.username) === u; if ((!w && !b) || g.rules !== 'chess' || !g.pgn) return null;
+  const my = w ? g.white : g.black, them = w ? g.black : g.white, r = my.result, A = g.accuracies;
   const kind = r === 'win' ? 'w' : DRAWN.test(r || '') ? 'd' : r === 'timeout' ? 't' : r === 'abandoned' ? 'a' : 'l';
-  let rid = ''; try { const G = parsePGN(g.pgn)[0], f = G && facts(G, u); rid = f ? f.id : ''; } catch { }
-  const A = g.accuracies, acc = A && A.white >= 0 && A.black >= 0 ? [A.white, A.black] : undefined; // only games someone reviewed on Chess.com carry these
-  return { id: g.uuid || g.url, pgn: g.pgn, end: g.end_time * 1000, tc: g.time_class, kind, vs: them.username, vr: them.rating || 0, rid, acc };
+  return { id: g.uuid || link(g.pgn) || g.url, pgn: g.pgn, end: g.end_time * 1000, tc: g.time_class, clock: g.time_control, kind, vs: them.username, vr: them.rating || 0, n: half(g.pgn), ...(A && A.white >= 0 && A.black >= 0 ? { acc: [A.white, A.black] } : {}) }; // only games someone reviewed on Chess.com carry accuracies
 }
-const month = async (url, u) => { const q = await fetch(url); if (!q.ok) throw new Error('offline'); return ((await q.json()).games || []).filter(g => g.rules === 'chess' && g.pgn).map(g => entry(g, u)).filter(Boolean); };
-const merge = (a, b) => { const seen = new Set(a.map(e => e.id)); return a.concat(b.filter(e => !seen.has(e.id))).sort((x, y) => y.end - x.end).slice(0, MAX); };
+// The same out of the text file, where everything is in tags.
+function written(pgn, u) {
+  const T = t => tag(pgn, t), w = ccName(T('White')) === u; if ((!w && ccName(T('Black')) !== u) || T('Variant') || T('FEN') || !link(pgn)) return null;
+  const how = T('Termination'), kind = T('Result') === '1/2-1/2' ? 'd' : (T('Result') === '1-0') === w ? 'w' : /on time/.test(how) ? 't' : /abandon/.test(how) ? 'a' : 'l', c = T('TimeControl'), [base, more] = c.split('+'), secs = +base + 40 * (more || 0);
+  return { id: link(pgn), pgn, end: Date.parse(`${T('EndDate').replace(/\./g, '-')}T${T('EndTime').slice(0, 8)}Z`) || Date.now(), tc: /\//.test(c) ? 'daily' : secs < 180 ? 'bullet' : secs < 600 ? 'blitz' : 'rapid', clock: c, kind, vs: T(w ? 'Black' : 'White'), vr: +T(w ? 'BlackElo' : 'WhiteElo') || 0, n: half(pgn) };
+}
+// When the copy in an answer was made: it is good for a few seconds (max-age) and says when those end, without its time zone.
+const born = r => { const t = Date.parse((r.headers.get('Expires') || '').replace(/\s*(GMT)?$/, ' GMT')); return t ? Math.min(Date.now(), t - 1000 * (/max-age=(\d+)/.exec(r.headers.get('Cache-Control') || '') || [0, 0])[1]) : Date.now(); };
+async function get(path, u, since = 0) {
+  const r = await fetch(`${API}${encodeURIComponent(u)}/games/${path}`, { cache: 'no-cache' }); if (r.status === 404 || r.status === 410) throw new Error('nouser'); if (!r.ok) throw new Error('offline');
+  const L = path.endsWith('/pgn') ? (await r.text()).split(/\n\s*\n(?=\[Event )/).map(t => written(t, u)) : ((await r.json()).games || []).filter(g => g.end_time * 1000 >= since).map(g => listed(g, u)); return { list: L.filter(e => e && e.end >= since), at: born(r) };
+}
+// Reads a game to find the id of its review. That takes a moment, so only games in the list get one.
+function read(e, u) { e.rid = ''; try { const G = parsePGN(e.pgn)[0], f = G && facts(G, u); if (f) { e.rid = f.id; e.n = G.moves.length; } } catch { } }
+// The list for the time control of your last game: 600+5 is at live/600/5. Correspondence games have none.
+const speed = G => { const e = G.find(e => /^\d+(\+\d+)?$/.test(e.clock || '')); return e ? 'live/' + (e.clock.includes('+') ? e.clock : e.clock + '+0').replace('+', '/') : ''; };
 
 export const sync = {
-  st: { list: '', cur: '', p: 0, left: 0, err: '', older: '', run: false }, // list: '' | loading | ok | nouser | offline; older: '' | loading | err | end; run: the queue is working (also between games)
+  // list: '' | loading | ok | nouser | offline; busy: asking Chess.com; wait: when the next copy comes, while a game may be
+  // missing (upTo: until when the list is complete); older: '' | loading | err; run: the queue is working (also between games)
+  st: { list: '', busy: false, wait: 0, upTo: 0, cur: '', p: 0, left: 0, err: '', older: '', run: false },
   on(f) { subs.add(f); return () => subs.delete(f); },
   tell(what = 'all') { for (const f of subs) { try { f(what); } catch { } } },
-  // { u, at, games, arch (every month Chess.com has), oldest (the oldest month loaded) }
+  // { u, at, games, born (when the copy at each address was made), arch (every month Chess.com has), oldest (the oldest month
+  // loaded), back (you asked for older games: how far back the list goes) }
   saved() {
-    const u = ccName(store.S.prefs.user); if (!u) return null; if (memo && memo.u === u) return memo.x;
+    const u = me(); if (!u) return null; if (memo && memo.u === u) return memo.x;
     let x = null; try { x = JSON.parse(localStorage.getItem(KEY)); } catch { } if (!x || x.u !== u) x = null; memo = { u, x }; return x;
   },
   // The text of a reviewed game is dropped: its review holds every move, and the space is better used for more reviews.
   put(x) {
-    x = { ...x, games: x.games.map(e => e.pgn && this.done(e) ? { ...e, pgn: '' } : e) }; memo = { u: x.u, x }; const w = y => localStorage.setItem(KEY, JSON.stringify(y));
+    const from = Math.min(week(), x.back || Infinity), seen = new Set(); for (const e of x.games) if (e.rid === undefined && e.pgn && e.end >= from) read(e, x.u);
+    x = { ...x, games: x.games.filter(e => { const k = e.rid + '|' + e.end; return !e.rid || (!seen.has(k) && seen.add(k)); }).map(e => e.pgn && this.done(e) ? { ...e, pgn: '' } : e) }; memo = { u: x.u, x }; const w = y => localStorage.setItem(KEY, JSON.stringify(y));
     try { w(x); } catch { try { w({ ...x, games: x.games.slice(0, 60), oldest: null }); } catch { try { w({ ...x, games: x.games.slice(0, 20), oldest: null }); } catch { } } } // phone storage full: keep the newest
   },
-  games() { const x = this.saved(); return x ? x.games : []; },
+  all() { const x = this.saved(); return x ? x.games : []; },
+  from() { const x = this.saved(); return Math.min(week(), (x && x.back) || Infinity); },
+  games() { const t = this.from(); return this.all().filter(e => e.end >= t); }, // the list: the last 7 days, and what you asked for
+  rest() { const t = this.from(), x = this.saved(), k = ((x && x.oldest) || '9').slice(-7); return this.all().filter(e => e.end < t && month(e.end) >= k); }, // older games on the phone that you haven't asked for, as far back as none is missing
   done(e) { const r = e.rid && store.doc('reviews', e.rid); return !!(r && r.fv >= V); },
   // A game's review with Chess.com's own accuracy when it has one, or null while there is none.
   review(e) { const r = e && e.rid && store.doc('reviews', e.rid); return !r || !r.fv ? null : { id: e.rid, ...r, ...(e.acc ? { acc: e.acc, cc: 1 } : {}) }; },
   pending() { const P = this.games().filter(e => e.rid && !skip.has(e.id) && !this.done(e) && (e.pgn || store.doc('reviews', e.rid))); return first ? P.sort((a, b) => (b.id === first) - (a.id === first)) : P; },
-  eta() { return Math.round(this.pending().length * avg); },
+  // About how many seconds a review of these games takes on this phone.
+  eta(L = this.pending()) { return pace * L.reduce((s, e) => s + (e.n || USUAL) * (e.id === this.st.cur ? 1 - this.st.p : 1), 0); },
+  // What n more games would mean: how many there are, how many of them still need a review, and about how long that takes.
+  offer(n) {
+    const L = this.rest().slice(0, n), more = this.canOlder() ? n - L.length : 0, todo = L.filter(e => !this.done(e)); // more: games Chess.com still has to tell about
+    return { n: L.length + more, sure: !more, todo: todo.length + more, secs: this.eta(todo) + more * USUAL * pace };
+  },
   // Chess.com has months older than the ones on the phone
-  canOlder() { const x = this.saved(); if (!x || !NET() || this.st.older === 'end') return false; return !x.arch || x.arch.indexOf(x.oldest) !== 0; },
+  canOlder() { const x = this.saved(); return !!x && NET() && x.games.length < MAX && (!x.arch || x.arch.some(k => k.slice(-7) < (x.oldest || '9').slice(-7))); },
 
-  // Fetch the last two months of games and add them to the ones on the phone, so the next launch shows the list straight away.
-  load(force) {
-    const u = ccName(store.S.prefs.user); if (!u || !NET()) return Promise.resolve();
-    const had = this.saved(); if (!force && had && Date.now() - had.at < FRESH) { this.st.list = 'ok'; return Promise.resolve(); }
-    if (job && job.u === u) return job.p;
-    this.st.list = had ? 'ok' : 'loading'; this.st.err = ''; this.tell('list'); let fresh = '';
+  // Adds what Chess.com said to the games on the phone. The newest word on a game counts, and what the phone knows about it stays.
+  add(u, list, more = {}) {
+    const x = this.saved() || { u, games: [] }, all = new Map(x.games.map(e => [e.id, e])); for (const e of list) all.set(e.id, { ...all.get(e.id), ...e });
+    this.put({ ...x, ...more, games: [...all.values()].sort((a, b) => b.end - a.end).slice(0, MAX) });
+  },
+  // Is there a game that isn't in the list yet? The app asks one address after the other until a copy is from now. force: you
+  // asked, so it also tries the ones that can't have a new copy yet.
+  look(force = false) {
+    const u = me(); if (!u || !NET()) return Promise.resolve(); if (job && job.u === u) return job.p; clearTimeout(timer); note('-due', 1);
+    const t = Date.now(), had = this.saved(), m = month(t), st = this.st; st.list = had ? 'ok' : 'loading'; st.busy = force; if (force && st.err === 'offline') st.err = ''; this.tell('list');
+    const slow = setTimeout(() => { if (job && job.p === p) { st.busy = true; this.tell('list'); } }, 1000); // a quick look shows nothing
     const p = (async () => {
       try {
-        const r = await fetch(API + encodeURIComponent(u) + '/games/archives');
-        if (r.status === 404 || r.status === 410) throw new Error('nouser'); if (!r.ok) throw new Error('offline');
-        const arch = (await r.json()).archives || [], two = arch.slice(-2);
-        let got = []; for (const m of [...two].reverse()) { try { got = got.concat(await month(m, u)); } catch (e) { if (!got.length) throw e; break; } } // keep the newer month if the older one fails
-        if (ccName(store.S.prefs.user) !== u) return; // the name changed while this was loading
-        const now = this.saved(), keep = now && now.oldest && arch.indexOf(now.oldest) >= 0 && arch.indexOf(now.oldest) < arch.indexOf(two[0]); // older months loaded before stay
-        this.put({ u, at: Date.now(), games: merge(got, now ? now.games : []), arch, oldest: keep ? now.oldest : two[0] || null });
-        this.st.list = 'ok'; if (this.st.older === 'end') this.st.older = ''; const top = this.games()[0]; if (now && top && !now.games.some(e => e.id === top.id) && !this.done(top)) fresh = top.id; // you just played this one
-      } catch (e) { const nouser = e.message === 'nouser'; this.st.list = nouser ? 'nouser' : had ? 'ok' : 'offline'; this.st.err = nouser ? '' : 'offline'; }
-      this.tell('list'); if (fresh) this.now(fresh);
-    })();
-    const me = job = { u, p }; p.then(() => { if (job === me) job = null; });
-    return p;
+        const known = new Set((had ? had.games : []).map(e => e.id)), at = { ...(had && had.born) }, far = month(week() - DAY); let now = false; // now: this copy has everything up to this moment
+        for (const path of [m, m + '/pgn', '']) {
+          const a = path || speed(this.all()); if (!a || (!force && at[a] > t - KEPT)) continue; // the same copy as last time
+          let r; try { r = await get(a, u, path === m ? 0 : week()); } catch (e) { if (path === m) throw e; continue; } if (me() !== u) return; // the name changed while this was loading
+          // A copy older than KEPT was checked again just now, and there was nothing new. When you asked for this look, the other addresses get a say too.
+          const made = r.at > t - KEPT; at[a] = made ? r.at : at[a] > t - KEPT ? at[a] : t; now = force ? made && r.at > t - 2e3 : at[a] > t - 10e3;
+          const x = this.saved(), whole = x && x.oldest && month(x.at) === m; // whole: nothing is missing between the last look and this one
+          this.add(u, r.list, { at: t, born: Object.fromEntries(Object.entries(at).filter(([, v]) => v > t - KEPT)), oldest: whole ? x.oldest.slice(-7) : m });
+          st.list = 'ok'; const top = this.games()[0]; if (had && top && !known.has(top.id) && !this.done(top)) { this.tell('list'); this.now(top.id); } // you just played this one
+          if (now) break;
+        }
+        // In the first days of a month the week began in the one before. That one is only asked while something can still change.
+        const x = this.saved(); if (far < m && x && !(x.oldest <= far && had && had.at > Date.parse(m.replace('/', '-') + '-02'))) { const r = await get(far, u).catch(() => null); if (r && me() === u) this.add(u, r.list, { oldest: far }); }
+        const B = Object.values(at).filter(v => v > t - KEPT); st.list = 'ok'; st.upTo = Math.max(0, ...B); st.wait = st.upTo > t - 10e3 ? 0 : Math.min(...B) + KEPT; tries = 0; note('-due', null); if (st.err === 'offline') st.err = '';
+      } catch (e) {
+        if (e.message === 'nouser') { st.list = 'nouser'; tries = 0; note('-due', null); } else if (++tries > 1 || force) { st.list = had ? 'ok' : 'offline'; st.err = 'offline'; } // a phone that just woke up often needs a second try
+      }
+    })().finally(() => { clearTimeout(slow); if (job && job.p !== p) return; job = null; st.busy = false; this.tell('list'); this.plan(); this.run(); });
+    job = { u, p }; return p;
   },
-  // About ten more games from the months before the oldest one on the phone. They join the review queue.
-  async older() {
-    const u = ccName(store.S.prefs.user), x = this.saved(); if (!u || !x || !NET() || this.st.older === 'loading') return;
-    this.st.older = 'loading'; this.tell('list');
-    try {
-      let arch = x.arch; if (!arch) { const r = await fetch(API + encodeURIComponent(u) + '/games/archives'); if (!r.ok) throw new Error('offline'); arch = (await r.json()).archives || []; }
-      let i = arch.indexOf(x.oldest); if (i < 0) i = Math.max(0, arch.length - 2);
-      const have = new Set(x.games.filter(e => e.pgn || this.done(e)).map(e => e.id)); let add = [], oldest = arch[i] || null, tries = 0;
-      while (i > 0 && add.length < OLDER && tries++ < 6) { i--; add = add.concat((await month(arch[i], u)).filter(e => !have.has(e.id))); oldest = arch[i]; }
-      if (ccName(store.S.prefs.user) !== u) return;
-      const now = this.saved() || x; this.put({ ...now, games: merge(add, now.games), arch, oldest });
-      this.st.older = i > 0 ? '' : 'end';
-    } catch { this.st.older = 'err'; }
-    this.tell('list'); this.run();
+  // The next look by itself: soon after one that failed, when a missing game can be there, or when the month's list gets a new copy.
+  plan() { clearTimeout(timer); const x = this.saved(); if (document.hidden || !(tries || (x && x.born))) return; const t = this.st.wait || (x && x.born ? (x.born[month(Date.now())] || x.at) + KEPT : 0); timer = setTimeout(() => this.look(), tries ? [1500, 4e3, 1e4, 3e4][Math.min(tries, 4) - 1] : Math.max(2e3, t + 1500 - Date.now())); },
+  // You leave the app, and open it or come back to it.
+  left() { clearTimeout(timer); note('-left', Date.now()); },
+  back() {
+    const gone = Date.now() - noted('-left'); if (gone > 60 * 60e3) this.tidy(); if (this.saved() && !this.st.list) this.st.list = 'ok';
+    gone > AWAY || noted('-due') || !this.saved() ? this.look() : this.plan(); this.run();
   },
-  // Load the list if it is stale, then review whatever is new.
-  start(force) { if (!NET() || !ccName(store.S.prefs.user)) return; this.load(force).then(() => this.run()); },
+  // The older games you asked for are all reviewed: the list goes back to the last 7 days.
+  tidy() { const x = this.saved(); if (x && x.back && !this.pending().some(e => e.end < week())) { this.put({ ...x, back: 0 }); this.tell('list'); } },
+
+  // n more games, older than the ones in the list, from the phone or from the months before. They join the review queue.
+  async older(n) {
+    const u = me(), st = this.st; if (!u || !this.saved() || st.older === 'loading') return; st.older = '';
+    if (this.rest().length < n && this.canOlder()) {
+      st.older = 'loading'; this.tell('list');
+      try {
+        let x = this.saved(), arch = x.arch; if (!arch || (arch.at(-1) || '').slice(-7) < (x.oldest || '').slice(-7)) { const r = await fetch(API + encodeURIComponent(u) + '/games/archives'); if (!r.ok) throw new Error('offline'); arch = (await r.json()).archives || []; }
+        const before = arch.map(k => k.slice(-7)).filter(k => k < (x.oldest || '9').slice(-7)); if (me() !== u) return; this.put({ ...x, arch });
+        for (let tries = 0; before.length && tries < 6 && this.rest().length < n; tries++) { const k = before.pop(), r = await get(k, u); if (me() !== u) return; this.add(u, r.list, { oldest: k }); }
+        st.older = '';
+      } catch { st.older = 'err'; this.tell('list'); return; }
+    }
+    const L = this.rest().slice(0, n); for (const [i, e] of L.entries()) if (e.rid === undefined && e.pgn) { read(e, u); if (i % 6 === 5) await new Promise(r => setTimeout(r)); } // a few at a time, so the screen keeps up
+    if (L.length && me() === u) this.put({ ...this.saved(), back: L.at(-1).end }); this.tell('list'); this.run();
+  },
+  // Enough of the older games: the ones that are reviewed stay in the list, the others leave it.
+  enough() {
+    const old = this.games().filter(e => e.end < week()), wait = new Set(this.pending()), k = old.findIndex(e => wait.has(e)); if (k < 0) return;
+    if (old.some(e => e.id === this.st.cur)) { token++; running = false; this.st.cur = ''; this.st.run = false; } this.put({ ...this.saved(), back: k ? old[k - 1].end : 0 }); this.tell('list'); this.run();
+  },
+
   // Review this game next, stopping whatever is running (it starts over later).
   now(id) { first = id; if (this.st.cur === id) return; if (running) { token++; running = false; } this.run(); },
   // A game you are waiting for (pasted, or just played against the bot) gets the engine to itself.
   hold(on) { held = on; if (on && running) { token++; running = false; this.st.cur = ''; this.st.run = false; this.tell(); } else if (!on) this.run(); },
-  stop() { token++; running = false; this.st.cur = ''; this.st.older = ''; this.st.run = false; this.tell(); },
+  stop() { clearTimeout(timer); tries = 0; token++; running = false; this.st.cur = ''; this.st.older = ''; this.st.run = false; this.st.wait = 0; this.tell(); },
+  // The app opens. The look for new games starts at once, the reviews a moment later, so the first screen stays quick.
+  open() { this.tidy(); this.back(); setTimeout(() => { ready = true; this.run(); }, 2500); },
 
   async run() {
-    if (running || held || !NET()) return; running = true; if (this.st.err === 'noengine') this.st.err = ''; this.st.run = true; const my = ++token;
+    if (running || held || !ready || !NET()) return; running = true; if (this.st.err === 'noengine') this.st.err = ''; this.st.run = true; const my = ++token;
     try {
       for (; ;) {
-        const u = ccName(store.S.prefs.user), list = this.pending(); this.st.left = list.length;
+        const u = me(), list = this.pending(); this.st.left = list.length;
         if (my !== token || !u || !list.length) break;
         const e = list[0], x = source(e.pgn, store.doc('reviews', e.rid), u); if (!x) { skip.add(e.id); continue; } const { g, f } = x;
-        this.st.cur = e.id; this.st.p = 0; this.tell(); const t0 = Date.now(); let a = null;
+        this.st.cur = e.id; this.st.p = 0; this.tell(); const t0 = Date.now(); let a = null; paused = document.hidden;
         try { a = await analyse(g.start, g.moves.map(m => m.uci), f.me, { elo: f.elo, src: { vs: f.vs, d: f.d }, stop: () => my !== token, onStep: p => { if (my === token) { this.st.p = p; this.tell('step'); } } }); }
         catch (err) { if (/no engine/.test(String(err && err.message))) { this.st.err = 'noengine'; break; } skip.add(e.id); }
         if (my !== token) break;
         this.st.cur = '';
-        if (a) { if (first === e.id) first = ''; keep(x, a, e.rid); avg = Math.round(.7 * avg + .3 * (Date.now() - t0) / 1000); try { localStorage.setItem(KEY + '-secs', String(avg)); } catch { } }
+        if (a) { if (first === e.id) first = ''; keep(x, a, e.rid); if (!paused) { const now = Math.min(3, (Date.now() - t0) / 1000 / Math.max(10, g.moves.length)); note('-pace', (pace = timed ? .6 * pace + .4 * now : now).toFixed(4)); timed = true; } }
         this.tell(); await new Promise(r => setTimeout(r, 250)); // a short breath between games
       }
     } finally { if (my === token) { running = false; this.st.run = false; this.st.cur = ''; this.st.left = this.pending().length; this.tell(); } }

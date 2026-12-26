@@ -31,8 +31,7 @@ def hard(i, base, mine, theirs, them):
 harness.FIX = [hard(i, *e) for i, e in enumerate(ENDS)]; harness.API = harness.API.replace(USER, ME.lower())
 
 # ---- code that runs in the page
-# It is always the day of the newest made-up game, so the screens don't change with the day the test runs.
-TODAY = "{ const D = Date, off = D.parse('2026-05-13T15:00:00Z') - D.now(); Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])); } static now() { return D.now() + off; } }; }"
+TODAY = '2026-05-13T15:00:00'  # always this day, so the screens don't change with the day the test runs
 TOP = "(document.querySelector('dialog[open]') || document.body)"
 # The board screens scroll by themselves. Where they stop, the sentence over the board is clear of the clock and the buttons are clear of the tabs.
 AT_REST = """window.atRest = () => {
@@ -65,16 +64,16 @@ REVIEWS = """async ([games, me]) => {
       if (other) { b.play(other); bl[i] = pack([other, ...b.legal().slice(0, 1).map(uci)]); b.unmake(); } b.play(u); rp[i] = pack(mv.slice(i + 1, i + 9)); if (k === 'R') s2[i] = -200; if (k === '!') tk[i] = { s: [29990, 400, -20][n % 3], won: ['', 'two knights for a rook', ''][n % 3], l: pack(mv.slice(i + 1, i + 9)) }; });
     const tp = [0, 1, 2].map(k => { const e = safe[n * 3 + k], x = new Board(e.f), cause = why[(n * 3 + k) % why.length]; if (e.l) x.play(e.l); const miss = x.legal().map(uci).find(u => u !== e.best);
       return { i: 20 + k, n: 24 + k, played: 'knight takes queen on f6', best: '', cause, drop: 30, rep: { ...e, id: 'm' + n + k, cause, why: led[k], miss, ml: miss, src: { vs: f.vs, d: f.d, n: 24 + k } } }; });
-    saveReview(g, f, { tp, first: 12, full: { fv: 2, mv: mv.join(' '), sc: [...sc, 0], bm: bm.join(' '), cl, acc: [100, 88.8 - n], elo: [1998, 2104], rp, bl, s2, tk } });
+    saveReview(g, f, { tp, first: 12, full: { fv: 2, mv: mv.join(' '), sc: [...sc, 0], bm: bm.join(' '), cl, acc: [100, 88.8 - n % 7], elo: [1998, 2104], rp, bl, s2, tk } });
   });
 }"""
 
 
 class Walk(Phone):
     """The phone, plus screen(): get to a screen and look at all of it."""
-    def __init__(self, tab):
-        super().__init__(motion=False); self.name, self.n, self.net, self.held, self.gone = tab, 0, 'fine', [], []
-        self.p.set_default_timeout(5000); self.cx.add_init_script(f'window.cutText = {(ROOT / "tests" / "cut_text.js").read_text()};\n{AT_REST};\n{FAST};\n{TODAY}')
+    def __init__(self, tab, **phone):
+        super().__init__(**{'motion': False, 'today': TODAY, **phone}); self.name, self.n, self.net, self.held, self.gone = tab, 0, 'fine', [], []
+        self.p.set_default_timeout(5000); self.cx.add_init_script(f'window.cutText = {(ROOT / "tests" / "cut_text.js").read_text()};\n{AT_REST};\n{FAST}')
         self.p.on('response', lambda r: r.status >= 400 and r.url.startswith(BASE) and self.gone.append(f'missing file: {r.url[len(BASE):]}'))
 
     def _api(self, route):
@@ -83,7 +82,7 @@ class Walk(Phone):
         if self.net == 'slow': return self.held.append(route)
         if self.net == 'down': return route.abort()
         if self.net == 'nobody': return route.fulfill(status=404, body='{}')
-        if self.net == 'new' and u.endswith('/archives'): return route.fulfill(json={'archives': []})
+        if self.net == 'new' and '/games/' in u: return route.fulfill(json={'archives': []} if u.endswith('/archives') else {'games': []})
         if u.endswith('/stats'): return route.fulfill(json={'chess_rapid': {'last': {'rating': 1998}, 'best': {'rating': 2104}}})
         super()._api(route)
     def answer(self, net):
@@ -222,16 +221,19 @@ def review(w):
     w.net = 'slow'; w.screen('loading', lambda: name(ME), 'Loading your games')
     w.screen('no such player', lambda: w.answer('nobody'), 'No Chess.com player is called')
     w.net = 'down'; w.screen('no answer', again, 'Chess.com did not answer')
-    w.net = 'new'; w.screen('no games lately', again, 'No games in the last two months')
-    w.net = 'fine'; w.screen('the first game is read', again, 'Reviewing 45 games')
-    w.screen('another one first', lambda: p.locator('#cclist .row').nth(5).click(), 'Reviewing 45 games')
-    w.js("() => Promise.all([import('./js/sync.js'), import('./js/review.js')]).then(([{ sync }, { review }]) => { review.want = ''; sync.stop(); })"); w.screen('waiting', lambda: None, '45 games waiting')
+    w.net = 'new'; w.screen('no games lately', again, 'No games in the last 7 days')
+    w.net = 'fine'; w.screen('the first game is read', again, 'Reviewing 23 games')
+    w.screen('another one first', lambda: p.locator('#cclist .row').nth(5).click(), 'Reviewing 23 games')
+    w.js("() => Promise.all([import('./js/sync.js'), import('./js/review.js')]).then(([{ sync }, { review }]) => { review.want = ''; sync.stop(); })"); w.screen('waiting', lambda: None, '23 games waiting')
     w.screen('no background reviews', lambda: sync("sync.st.err = 'noengine'; sync.tell()"), 'did not load'); sync("sync.st.err = ''")
-    w.js(REVIEWS, [[g['pgn'] for g in harness.FIX], ME]); w.screen('all reviewed', lambda: None, 'All 45 games reviewed')
-    w.net = 'down'; w.screen('offline', again, 'list saved on your phone'); w.net = 'fine'; again()
-    w.screen('ten more', lambda: w.press('Show 10 more'), 'Show all 45'); w.screen('every game', lambda: w.press('Show all'), 'Load older games')
-    w.net = 'slow'; w.screen('loading older games', lambda: w.press('Load older'), 'Loading older games')
-    w.screen('older games did not load', lambda: w.answer('down'), 'Try again'); w.net = 'fine'; w.screen('older games', lambda: w.press('Try again'), 'All 59 games reviewed')
+    played = lambda days: [g['pgn'] for g in reversed(w.chess.games) if g['end_time'] > w.chess.now() - days * DAY]
+    w.js(REVIEWS, [played(8), ME]); w.screen('all reviewed', lambda: None, 'Last 7 days: 23 games, all reviewed')
+    w.net = 'down'; w.screen('offline', again, 'list saved on your phone'); w.net = 'fine'
+    w.screen('a game may be missing', lambda: (w.chess.asked(12), again()), 'when Chess.com updates its list')
+    w.screen('ten more', lambda: w.press('Show 10 more'), 'Show all 23'); w.screen('the whole week', lambda: w.press('Show all'), 'Up to 10 older games')
+    w.net = 'slow'; w.screen('loading older games', lambda: w.press('10 older games'), 'Loading older games')
+    w.screen('older games did not load', lambda: w.answer('down'), 'Try again'); w.net = 'fine'; w.screen('reading older games', lambda: w.press('Try again'), '10 older games left'); w.js("() => import('./js/sync.js').then(({ sync }) => { sync.enough(); sync.stop(); })")
+    w.js(REVIEWS, [played(30), ME]); w.screen('older games', lambda: w.press('10 older games'), '33 games, all reviewed'); w.js("() => import('./js/review.js').then(({ review }) => { review.home(); scrollTo(0, 0); })")
     home = lambda: p.locator('#review button[aria-label="All games"]').click()
     for i, (*_, end, _, _) in enumerate(ENDS):
         w.screen(f'summary, {end}', lambda: p.locator('#cclist .row').nth(i).click(), 'Game review'); w.screen(f'more labels, {end}', lambda: w.unfold('More labels'), 'Inaccuracy')
@@ -277,7 +279,7 @@ def climb(w):
     # with a Chess.com name
     w.keep(clear + "store.pref('goal', 800); store.pref('by', '2027-03-31')"); w.net = 'slow'; w.screen('loading', lambda: (w.tab('train'), w.tab('climb'), name(ME)), 'Loading your rating')
     w.screen('no such player', lambda: w.answer('nobody'), 'Tap Change to fix it'); w.net = 'down'; w.screen('no answer', lambda: (w.press('Change'), name('opp1')), 'Check your connection')
-    w.net = 'fine'; w.js(REVIEWS, [[g['pgn'] for g in harness.FIX], ME]); w.keep(clear); w.screen('your Chess.com', lambda: (w.press('Change'), name(ME)), 'Updated just now'); w.screen('its numbers', lambda: w.unfold('See or fix'), 'Apr 15')
+    w.net = 'fine'; w.js(REVIEWS, [[g['pgn'] for g in harness.FIX], ME]); w.keep(clear); w.screen('your Chess.com', lambda: (w.press('Change'), name(ME)), 'Updated just now'); w.screen('its numbers', lambda: w.unfold('See or fix'), 'May 13')
     w.screen('change the name', lambda: w.press('Change'), 'Cancel'); w.press('Cancel'); w.screen('goal reached', lambda: w.keep("store.pref('goal', 1900)"), 'Aim for')
 
 

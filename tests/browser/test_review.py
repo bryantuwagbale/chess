@@ -1,11 +1,13 @@
-"""Review with a Chess.com username: 10 rows at a time with Show 10 more / Show all, Load older games, the bar above the
-tab bar, scroll position kept after opening a game, a status line that never jumps, player names that stand out, Chess.com's
-own accuracy where it has one, and a game you just played going to the front of the line."""
+"""Review with a Chess.com username: the last 7 days load and get reviewed on their own, older games only when you ask, with
+the time it takes said first. 10 rows at a time with Show 10 more / Show all, scroll position kept after opening a game, a
+status line that never jumps, player names that stand out, Chess.com's own accuracy where it has one, the bar with the way
+back always in reach, and a game you just played on top and first in line, although Chess.com hands out old lists."""
 import sys; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import harness; from harness import *
 
-ph = Phone(); p = ph.p
-ph.set_user(); ph.go('review', 400)
+DAY_IS = '2026-05-13T15:00:00'
+ph = Phone(today=DAY_IS); p = ph.p
+ph.set_user(); ph.hits.clear(); ph.go('review', 400)
 rows = lambda: p.locator('#cclist .games > .row').count()
 BAR = """() => { const b = document.querySelector('#cclist .more'); if (!b) return null; const r = b.getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect();
   return { btns: [...b.querySelectorAll('button')].filter(x => !x.hidden).map(x => x.textContent.trim()), gap: Math.round(n.top - r.bottom), stuck: Math.round(r.bottom) < Math.round(innerHeight) }; }"""
@@ -22,7 +24,7 @@ check(all(len(set(s.split(','))) == 1 for s in sizes), 'every row is the same he
 
 # 10 rows, then 10 more, then all
 b = ph.js(BAR)
-check(rows() == 10 and b and b['btns'][:2] == ['Show 10 more', 'Show all 45'], 'first page: 10 rows, Show 10 more and Show all', [rows(), b])
+check(rows() == 10 and b and b['btns'][:2] == ['Show 10 more', 'Show all 23'], 'first page: 10 rows, Show 10 more and Show all', [rows(), b])
 check(b and b['stuck'] and 0 <= b['gap'] <= 16, 'the paging bar sits just above the tab bar, within thumb reach', b)
 ph.js("() => document.querySelectorAll('#cclist .row').forEach((r, i) => r.__k = i)")
 ph.tap_el(p.locator('#cclist .more button', has_text='more'), 30)
@@ -30,11 +32,11 @@ fading = ph.js("() => [...document.querySelectorAll('#cclist .row')].filter(r =>
 kept = ph.js("() => [...document.querySelectorAll('#cclist .row')].slice(0, 10).every((r, i) => r.__k === i)")
 check(rows() == 20 and kept and fading >= 1, 'Show 10 more adds 10 rows and keeps the first 10 as they were', [rows(), kept, fading])
 ph.tap_el(p.locator('#cclist .more button', has_text='Show all'), 400)
-check(rows() == 45, 'Show all shows every game from the last two months', rows())
+check(rows() == 23, 'Show all shows every game of the last 7 days', rows())
 
 # open a reviewed game far down, come back to the same place
-ph.js("() => scrollTo(0, 1400)"); ph.wait(300)
-k = ph.until("() => { const i = [...document.querySelectorAll('#cclist .row')].findIndex((r, i) => i > 15 && /accuracy|Too short/.test(r.querySelector('small').textContent)); return i >= 0 ? i + 1 : 0; }", 40000, 250)
+ph.js("() => scrollTo(0, 1100)"); ph.wait(300)
+k = ph.until("() => { const i = [...document.querySelectorAll('#cclist .row')].findIndex((r, i) => i > 12 && /accuracy|Too short/.test(r.querySelector('small').textContent)); return i >= 0 ? i + 1 : 0; }", 40000, 250)
 check(k, 'background review finishes games in the list', k)
 if k:
     r = p.locator('#cclist .row').nth(k - 1); r.scroll_into_view_if_needed(); y0 = ph.js("() => scrollY"); r.click(); ph.wait(900)
@@ -42,6 +44,12 @@ if k:
     names = ph.js("() => [...document.querySelectorAll('#review .duel b.who')].map(e => e.textContent)")
     check(len(names) == 2 and USER in names and any(x.startswith('opp') for x in names), 'both players stand out on the summary', names)
     check(ph.until("() => document.querySelectorAll('#review .face img').length", 3000) == 1, 'a profile picture shows for the player who has one', None)
+    # the way back stays on screen, below the band iOS blurs (98 px), and works from down there
+    TOPBAR = "() => { const b = document.querySelector('#review .back').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return [Math.round(b.top), Math.round(b.bottom), !!e.closest('.back')]; }"
+    rest = ph.js(TOPBAR); ph.js("() => scrollTo(0, 600)"); ph.wait(300); down = ph.js(TOPBAR)
+    check(rest == down and down[0] >= 98 and down[2], 'the back arrow stays where it is while the summary scrolls', [rest, down])
+    b = p.locator('#review .back').bounding_box(); ph.tap(b['x'] + 23, b['y'] + 23, 700); check(rows() == 23 and abs(ph.js("() => scrollY") - y0) <= 2, 'and one tap on it from down there goes back to the list', rows())
+    p.locator('#cclist .row').nth(k - 1).click(); ph.wait(900)
     # into the game, to a key move and back: the summary is where it was left
     ph.js("() => scrollTo(0, 500)"); ph.wait(150); y1 = ph.js("() => scrollY"); p.locator('#review .row.key').first.click(); ph.wait(700)
     check(re.search(r'\d(\.|\u2026) (You|They):', ph.ask()) and p.locator('#board .sticker').count() == 1, 'a key moment opens the game at that move, with its label on the board', ph.ask())
@@ -55,24 +63,51 @@ check(cc == [[81.4, 60.27], [81.4, 60.27], 1], "Chess.com's accuracy is used whe
 row = ph.js("() => document.querySelector('#cclist .row .tt > span').innerHTML")
 check('<b class="who">opp' in row and 'class="rt"' in row, 'rows show the opponent in bold color with a soft rating', row)
 
-# older months come from Chess.com on demand
-ph.hits.clear(); ph.tap_el(p.locator('#cclist .more button', has_text='Load older'), 1600)
-check(rows() >= 55 and ph.hits == ['/games/2026/10', '/games/2026/09', '/games/2026/08'], 'Load older games fetches the months before', [rows(), ph.hits])
-more = p.locator('#cclist .more button', has_text='Show all')
-if more.count(): ph.tap_el(more, 300)
-ph.hits.clear(); ph.tap_el(p.locator('#cclist .more button', has_text='Load older'), 1600)
-check(rows() == 66 and ph.hits == ['/games/2026/07'], 'and again, back to the first month', [rows(), ph.hits])
-check(p.locator('#cclist .more button', has_text='Load older').count() == 0, 'no Load older once every month is in', None)
-p.reload(); ph.wait(2500)
-check(rows() == 10, 'after reopening, the list starts at 10 rows again', rows())
 
-# a game played on Chess.com while the app was in the background: back in the app, it is fetched and read first
-new = copy.deepcopy(FIX[3]); new.update(url='https://www.chess.com/game/live/99', end_time=1999999999); new['pgn'] = re.sub(r'\[Link "[^"]*"\]', '[Link "https://www.chess.com/game/live/99"]', new['pgn'])
-real = harness.month; harness.month = lambda k, n: {'games': [*real(k, n)['games'], *([new] if k == '2026/12' else [])]}
-ph.js("() => import('./js/sync.js').then(({ sync }) => { sync.saved().at -= 3 * 60e3; document.dispatchEvent(new Event('visibilitychange')); })")
-first = ph.until("() => import('./js/sync.js').then(({ sync }) => { const e = sync.games()[0]; return e.id.endsWith('/99') && (sync.st.cur === e.id || sync.done(e)) ? [document.querySelector('#cclist .row').dataset.id, sync.done(e) || sync.st.cur === e.id] : null; })", 6000, 60)
-check(first and first[0].endswith('/99'), 'coming back to the app fetches the game you just played and reads it first', first)
-check(not ph.errors, 'no errors on the page', ph.errors); ph.close()
+# ---- the last 7 days on their own, older games only when you ask
+SYNC = lambda code: ph.js(f"() => import('./js/sync.js').then(({{ sync }}) => {{ {code} }})")
+quiet = lambda ms=60000: ph.until("() => import('./js/sync.js').then(({ sync }) => !sync.pending().length && !sync.st.run)", ms, 250)
+older = lambda: {b.get_attribute('data-k'): b.inner_text().replace('\n', ' / ') for b in p.locator('#cclist .older button').all() if b.is_visible()}
+check(ph.hits[:1] == ['/games/2026/05'] and not any('2026/04' in x or 'archives' in x for x in ph.hits), 'only this month is asked for', ph.hits)
+check(quiet() and 'Last 7 days: 23 games, all reviewed.' in ph.text('#rstate'), 'the whole week gets reviewed', ph.text('#rstate'))
+old = SYNC('return sync.all().filter(e => !sync.games().includes(e)).map(e => [sync.done(e), e.rid === undefined])')
+check(len(old) == 9 and all(x == [False, True] for x in old), 'games from before that are not read or reviewed', old)
+o = older(); check(list(o) == ['some'] and re.fullmatch(r'Up to 10 older games / (Under a minute|About \d+ min) to review', o['some']), 'older games wait for a tap, and say first how long they take', o)
+ph.hits.clear(); ph.js('() => { window.__work = 1; }'); ph.tap_el(p.locator('#cclist .older button[data-k=some]'), 700); o = older()
+check(rows() == 33 and ph.hits == ['/games/archives', '/games/2026/04'], 'a tap adds 10 of them, from the month before where needed', [rows(), ph.hits])
+check(re.match(r'Stop / (10|9) older games left, (under|about)', o.get('stop', '')) and re.match(r'Reviewing (10|9) older games, ', ph.text('#rstate')), 'while they are read, it says how long is left', [o, ph.text('#rstate')])
+ph.tap_el(p.locator('#cclist .older button[data-k=stop]'), 500)
+check(rows() < 33 and not SYNC('return sync.pending().length') and SYNC('return sync.st.cur') == '', 'Stop ends it, and the ones not reviewed leave the list', [rows(), ph.text('#rstate')])
+ph.js('() => { window.__work = .01; }'); o = older(); check(o.get('all', '').startswith('26 older games') or o.get('all', '')[:2].isdigit(), 'all that are on the phone can be asked for at once, with their time', o)
+ph.tap_el(p.locator('#cclist .older button[data-k=some]'), 300); check(quiet() and rows() >= 33 and 'all reviewed' in ph.text('#rstate'), 'and a tap goes on from there', [rows(), ph.text('#rstate')])
+while (n := rows()) < 73 and older().get('some'): ph.tap_el(p.locator('#cclist .older button[data-k=some]'), 700); quiet()
+check(rows() == 73 and not older(), 'back to your first game, past a month without any, and then there is nothing more to ask for', [rows(), older()])
+p.reload(); ph.wait(1200); check(SYNC('return sync.games().length') == 23 and rows() == 10, 'after reopening, the list is the last 7 days again', rows())
+# the estimate comes from time the app was on screen: a phone that was locked for an hour in the middle of a game says nothing
+was = SYNC('return sync.offer(10).secs'); ph.chess.play(0, 1); ph.js('() => { window.__work = 1; }'); ph.later(31)
+ph.until("() => import('./js/sync.js').then(({ sync }) => sync.st.cur && sync.st.p > .05)", 9000, 40); ph.later(60); ph.js('() => { window.__work = .01; }'); quiet()
+check(SYNC("return +localStorage.getItem('chess-trainer-games-pace')") < 1, 'a locked phone does not spoil the estimate', [was, SYNC("return localStorage.getItem('chess-trainer-games-pace')")])
+
+# ---- a game you just played on Chess.com
+TOP1 = "id => import('./js/sync.js').then(({ sync }) => { const e = sync.games()[0]; return e.id === id && (sync.st.cur === id || sync.done(e)) && document.querySelector('#cclist .row').dataset.id === id; })"
+def played(what, minutes=5):
+    id = ph.chess.play(0); ph.hits.clear(); t0 = time.time(); ph.later(minutes) if minutes else SYNC('sync.look(true)'); end = t0 + 5
+    while not (ok := ph.js(TOP1, id)) and time.time() < end: ph.wait(40)
+    check(ok, f'{what}: on top and read first', [round(time.time() - t0, 2), ph.hits[:4]]); quiet(); return [x for x in ph.hits if x.startswith('/games')]
+ph.later(40); quiet()
+played('back in the app after a game, a list half an hour old', 40)
+a = played('another game 5 minutes later, when the list is still the old one'); check(a == ['/games/2026/05/pgn'], "the month's text file has it, and nothing else is asked for", a)
+a = played('and a third one'); check(a == ['/games/live/600/0'], 'the list of your time control has it', a)
+rowsof = SYNC('return sync.all().map(e => e.rid || e.id)'); check(len(rowsof) == len(set(rowsof)), 'no game shows twice, wherever it came from', len(rowsof))
+ph.hits.clear(); id = ph.chess.play(0); ph.later(5); ph.wait(500); note = ph.text('#rstate')
+check(not [x for x in ph.hits if x.startswith('/games')] and re.search(r'Games that ended after 4:\d\d.PM show up at 4:\d\d.PM, when Chess.com updates its list', note) or 'show up at' in note, 'a fourth in half an hour: it says when that one comes', [note, ph.hits])
+ph.later(20, away=False); SYNC('sync.plan()'); ph.wait(3600); check(ph.js(TOP1, id), 'and it shows up by itself, with the app open', ph.hits)
+quiet(); ph.later(45); ph.wait(600); check('show up at' not in ph.text('#rstate') and len([x for x in ph.hits if x.startswith('/games')]) <= 2, 'when nothing is new, one look is enough', [ph.text('#rstate'), ph.hits])
+row = ph.js("() => document.querySelector('#cclist .row small').textContent"); check(not ph.errors, 'no errors on the page', ph.errors); ph.close()
+
+# ---- the first of the month: the week began in the month before
+ph = Phone(today='2026-05-03T15:00:00'); p = ph.p; ph.set_user(); ph.go('review', 900); n = SYNC('return sync.games().length')
+check(n == 23 and [x for x in ph.hits if x.startswith('/games')][:2] == ['/games/2026/05', '/games/2026/04'], 'early in a month, the week reaches into the one before', [n, ph.hits]); ph.close()
 
 # a review by an older version of the app: opening it reads the game again, with the progress on its row
 READ = """async ([id, d]) => { const { store } = await import('./js/store.js'); if (d) { store.put('reviews', id, d); const { review } = await import('./js/review.js'); review.home(); } return store.doc('reviews', id); }"""
