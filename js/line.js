@@ -50,20 +50,24 @@ export function tally(hc, oc) {
 export function facts(b, hero = b.turn) {
   const arrows = [], out = [], hot = [], me = b.turn === hero, [own, opp, Own, Opp] = me ? ['your', 'their', 'Your', 'Their'] : ['their', 'your', 'Their', 'Your'], on = s => `${NAMES[b.b[s] & 7]} on ${sqName(s)}`;
   if (b.inCheck()) { hot.push('safe'); out.push(`${me ? 'You' : 'They'} are in check.`); }
+  const group = z => z.length === 1 ? on(z[0]) : z.length > 2 ? `${on(z[0])} and ${NUM[z.length - 1] || z.length - 1} more` : b.b[z[0]] === b.b[z[1]] ? `${NAMES[b.b[z[0]] & 7]}s on ${sqName(z[0])} and ${sqName(z[1])}` : `${on(z[0])} and ${on(z[1])}`;
+  const loose = (a, z) => { // too few guards on z, and why
+    const guards = b.strength(z, b.turn ^ 8), hits = b.strength(z, b.turn), it = `${Opp} ${on(z)}`;
+    return !guards ? `${it} has no guard.` : VAL[b.b[z] & 7] > VAL[b.b[a] & 7] + 50 ? `${Own} ${on(a)} attacks ${opp} ${on(z)}.` : hits > guards ? `${it} is attacked ${times(hits)} and guarded ${times(guards)}.` : `${it} is guarded, but the guard cannot take back safely.`;
+  };
   const T = threats(b, 150)[0];
   if (T) { hot.push('safe'); arrows.push([T.from, T.to, me ? 'bad' : 'plan']); out.push(T.mate ? `${me ? 'They' : 'You'} threaten checkmate on ${sqName(T.to)}.` : `${Opp} ${on(T.from)} attacks ${own} ${on(T.to)}.`); }
   const G = gains(b, 150)[0];
-  if (G) {
-    const guards = b.strength(G.to, b.turn ^ 8), hits = b.strength(G.to, b.turn), it = `${Opp} ${on(G.to)}`; hot.push('free'); arrows.push([G.from, G.to, me ? 'plan' : 'bad']);
-    out.push(!guards ? `${it} has no guard.` : VAL[b.b[G.to] & 7] > VAL[b.b[G.from] & 7] + 50 ? `${Own} ${on(G.from)} attacks ${opp} ${on(G.to)}.` : hits > guards ? `${it} is attacked ${times(hits)} and guarded ${times(guards)}.` : `${it} is guarded, but the guard cannot take back safely.`);
-  }
+  if (G) { hot.push('free'); arrows.push([G.from, G.to, me ? 'plan' : 'bad']); out.push(loose(G.from, G.to)); }
   if (!out.length) { // nothing big: say what is attacked all the same, and only call it guarded when it is
-    const A = attacked(b), t = A.find(q => q.lost), H = A.filter(q => q.held), n = H.length;
+    const A = attacked(b), t = A.find(q => q.lost), H = A.filter(q => q.held).map(q => q.to), n = H.length, F = free(b), W = F.filter(q => !q.ep).map(q => q.to);
     if (t) { hot.push('safe'); arrows.push([t.from, t.to, me ? 'bad' : 'plan']); out.push(`${Opp} ${on(t.from)} attacks ${own} ${on(t.to)}${because(b, t.from, t.to)}.`); }
     else {
-      const [x, y] = H.map(q => q.to), twins = n === 2 && b.b[x] === b.b[y], who = n === 1 ? on(x) : twins ? `${NAMES[b.b[x] & 7]}s on ${sqName(x)} and ${sqName(y)}` : n === 2 ? `${on(x)} and ${on(y)}` : n ? `${on(x)} and ${NUM[n - 1] || n - 1} more` : '';
-      const said = n ? `${Own} ${who} ${n > 1 ? 'are' : 'is'} attacked but guarded` : A.length ? `${Own} ${on(A[0].to)} is attacked, but only by a pinned piece` : `Nothing of ${me ? 'yours' : 'theirs'} is attacked`;
-      out.push(`${said}${free(b) ? '' : `, and nothing of ${me ? 'theirs' : 'yours'} is free to take`}.`);
+      const said = n ? `${Own} ${group(H)} ${n > 1 ? 'are' : 'is'} attacked but guarded` : A.length ? `${Own} ${on(A[0].to)} is attacked, but only by a pinned piece` : `Nothing of ${me ? 'yours' : 'theirs'} is attacked`;
+      out.push(`${said}${F.length ? '' : `, and nothing of ${me ? 'theirs' : 'yours'} is free to take`}.`);
+    }
+    if (F.length) { // no arrow: in 37 of the 129 training positions with a free pawn, taking it is a mistake
+      hot.push('free'); out.push(W.length > 1 ? `${Opp} ${group(W)} have ${W.some(z => b.strength(z, b.turn ^ 8)) ? 'too few guards' : 'no guard'}.` : W.length ? loose(F.find(q => !q.ep).from, W[0]) : `${Opp} ${on(F[0].to)} can be taken in passing.`);
     }
   }
   return { text: out.join(' '), arrows, hot };

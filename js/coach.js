@@ -37,8 +37,16 @@ function nets(b, m) {
   const s = mTo(m), v = VAL[mCap(m) & 7] + (mPro(m) ? VAL[mPro(m)] - VAL[P] : 0); let back = 0;
   b.make(m); for (const r of b.legal()) if (mCap(r) && mTo(r) === s) back = Math.max(back, nets(b, r)); b.unmake(); return v - back;
 }
-// Is there anything the side to move can win by taking it?
-export const free = b => b.legal().some(m => mCap(m) && nets(b, m) >= 90);
+// Everything on the other side with too few guards, the most valuable first: taking it wins something on that square. Whether it pays
+// depends on the rest of the board. ep: a pawn that can only be taken in passing.
+export function free(b) {
+  const best = {}, out = [];
+  for (const m of b.legal()) {
+    const v = mCap(m) ? nets(b, m) : 0; if (v < 90) continue; const ep = mFlag(m) === EP, to = ep ? mTo(m) + (b.turn ? 16 : -16) : mTo(m), q = best[to];
+    if (!q || (q.ep && !ep) || (q.ep === ep && v > q.v)) best[to] = { to, from: mFrom(m), v, ep };
+  }
+  for (const k in best) out.push(best[k]); return out.sort((x, y) => VAL[b.b[y.to] & 7] - VAL[b.b[x.to] & 7]);
+}
 // Everything of the side to move that is attacked, the most valuable first. lost: it can be won. held: it can't, because a guard takes back.
 export function attacked(b) {
   const us = b.turn, x = flipped(b), out = []; if (!x) return out; const caps = x.legal().filter(m => mCap(m));
