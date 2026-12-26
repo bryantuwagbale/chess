@@ -60,7 +60,8 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
   `tests/fixtures/archivo.woff2`, so text is as wide as on the phone.
 - Reviews run the real Stockfish with a hundredth of the work (`WORK` in `harness.py`, read by `js/fish.js` as `window.__work`), so
   a test doesn't wait for it. Labels from such a run mean nothing: what a label should be is tested in `tests/unit/labels.mjs`,
-  what is said about a move in `tests/unit/explain.mjs`, and a review as a whole in `tests/unit/review.mjs`.
+  what is said about a move in `tests/unit/explain.mjs`, what is said about the position before it in
+  `tests/unit/facts.mjs`, and a review as a whole in `tests/unit/review.mjs`.
 - `js/feel.js` leaves test hooks: `window.__feel` (sounds), `__buzz` (haptic kinds), `__ticks` (iPhone extra taps).
 - A test is a plain script: act, `check(condition, 'what should be true', got)`, end with `done()`. Name checks as
   plain sentences about behavior. Add a test with every fix or feature.
@@ -123,6 +124,8 @@ when asked; it isn't part of shipping.
 **Words**
 - The app is named Chess Trainer. American English everywhere ("practice", "color"). Plain, short sentences,
   sentence case, no jargon.
+- Attacked, in danger and free are three things, each checked with moves that can really be made (`attacked` and `free` in
+  `js/coach.js`). A bishop with a guard is "attacked but guarded", never "not attacked", and a pinned guard guards nothing.
 - Every explanation is built from facts read off the board, never guessed. Train never says whether a position has a
   tactic, because a real game doesn't either.
 - Player names stand out: bold in the accent color (`b.who`); ratings sit next to them in a soft color (`.rt`).

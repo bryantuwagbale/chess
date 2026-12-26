@@ -46,7 +46,7 @@ const INFO = {
 };
 // The four questions: icon, name, the question in plain words, what to look for
 export const Q = {
-  safe: ['shield', 'Safe?', 'What does their last move attack?', ['Look at the piece they just moved.', 'Is anything of yours attacked, or left unguarded?', 'If so, deal with it first: move it, guard it or block.']],
+  safe: ['shield', 'Safe?', 'What does their last move attack?', ['Look at the piece they just moved.', 'Is anything of yours attacked? If it is guarded and the trade would be even, it can stay.', 'Otherwise deal with it first: move it, guard it or block.']],
   free: ['redeem', 'Free?', 'Is anything of theirs unguarded?', ['Look for a piece of theirs that nothing protects.', 'Check that taking it does not lose you more back.']],
   force: ['swords', 'Force?', 'Do you have a strong check or capture?', ['Look at checks and captures before quiet moves.', 'Play one when it wins material or leads to mate.']],
   plan: ['route', 'Plan?', 'Nothing happening? Give a quiet move a job.', ['Bring out a piece, castle, or improve your worst piece.', 'The Plans tab shows what your openings aim for.']]
