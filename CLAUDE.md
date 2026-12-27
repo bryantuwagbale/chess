@@ -144,7 +144,8 @@ when asked; it isn't part of shipping.
   `--flag #ff7a68`). Font: Archivo.
 - Icons are Google's Material Symbols (Rounded, weight 400), flat. The app icon is a flat periwinkle pawn on black,
   like Chess.com's flat style. Board arrows are flat; the blue arrow is the best move.
-- Review rows are tinted softly: green for wins, red for losses.
+- Review rows are tinted softly: green for wins, red for losses. The last ten games in Climb are blue for wins and red for
+  losses, like a match history in OP.GG; a flag marks a loss on time.
 
 **Motion**
 - Clean enough to impress a senior engineer, never flashy. One set of curves and timings (`--e-*` in `index.html`,
