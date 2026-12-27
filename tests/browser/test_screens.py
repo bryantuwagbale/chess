@@ -266,6 +266,8 @@ def climb(w):
     # how the last ten games ended
     for ends, t in {'wlwldwlwlw': 'No timeouts in your last 10', 'wlwldwlwlt': 'about', 'wlttdwttlw': 'well over 200', 'wwttdwwtww': 'You lost none', 'wltttwttlt': 'Half your games'}.items():
         w.screen(f'last ten games, {ends}', lambda: w.keep(clear + "[...x].forEach((res, i) => store.put('results', 'r' + i, { d: '2026-05-13', t: 1e12 - i, res }))", ends), t)
+    said = w.js("() => { const c = s => getComputedStyle(document.querySelector(s)).backgroundColor.match(/\\d+/g).map(Number), [W, L, T] = ['.g-w', '.g-l', '.g-t'].map(x => c('.ten ' + x)); return [W[2] > W[0], L[0] > L[2], String(L) === String(T), document.querySelector('.tally').textContent]; }")
+    check(said[:3] == [True] * 3 and said[3].startswith('2 wins8 losses (6 on time)'), 'Climb: wins are blue, losses red, on time too, and both are counted', said)
     w.about('gap', 'A game lost on time')
     # your games: twenty reviews, better than before and worse than before; the four questions and your levels
     for what, a in (('better', [71, 58]), ('worse', [58, 71])):
