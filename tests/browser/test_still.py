@@ -87,8 +87,8 @@ def review(w):
 def climb(w):
     page = lambda: w.open('climb', "!!document.querySelector('#climb .set')" + (" && /Updated/.test(document.querySelector('#climb').textContent)" if w.used else '')); w.every('its settings and numbers', page)
     if not w.used: return
-    # A tap on a switch leaves the rest of the page alone, and a redraw with nothing new does too.
-    page(); w.wait(900); w.js("() => { window.touched = 0; new MutationObserver(L => { touched += L.filter(m => m.type === 'childList').length; }).observe(document.querySelector('#climb'), { childList: true, subtree: true }); }")
+    # A tap on a switch leaves the rest of the page alone, and a redraw with nothing new does too. Only "Updated just now" may turn into "Updated 1 min ago".
+    page(); w.wait(900); w.js("() => { window.touched = 0; new MutationObserver(L => { touched += L.filter(m => [...m.addedNodes, ...m.removedNodes].some(n => !/^Updated [^.]*\\.$/.test(n.textContent))).length; }).observe(document.querySelector('#climb'), { childList: true, subtree: true }); }")
     for i in ('snd', 'hap', 'guard'): w.tap_el(w.p.locator('#' + i), 200)
     check(w.js("() => touched") == 0 and w.js("() => import('./js/store.js').then(({ store: { S: { prefs: P } } }) => [P.sound, P.haptics, P.guard])") == [False, False, False], 'Climb: three switches saved, and nothing else on the page was touched', w.js('() => touched'))
     # Something new loads further up while you are in the settings, with the numbers open and a question about a backup waiting.
