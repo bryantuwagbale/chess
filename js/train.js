@@ -78,7 +78,13 @@ export class Rep {
     if (lm) { await opened; await pause(420); if (!this.live) return; b.make(lm); } this.b = b; this.home = b.fen(); stage.board.show(b, { last: this.last }); this.turn();
   }
   turn(t) { stage.ask(t || `${this.lead} ${this.tail}`.trim()); stage.board.allow(this.hero); this.busy = false; }
-  idle() { stage.panel({ small: !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : '', buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
+  // How hard this one was for real people. Only what was measured (tools/ratings.mjs): a puzzle has Lichess's rating, a position from a
+  // real game has the player who was there. Your own positions have neither, and say so.
+  rate() {
+    const r = this.rep; if (r.src) return ['No puzzle rating. It\u2019s from your own game.']; if (r.sol) return ['Puzzle rating ', h('b', {}, num(r.r))];
+    return r.rt ? ['No puzzle rating. ', h('span', {}, 'A player rated ', h('b', {}, num(r.rt)), ` ${r.t === 'plan' || r.g ? 'found this' : 'got this wrong'}.`)] : null;
+  }
+  idle() { stage.panel({ rate: this.rate(), small: !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : '', buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
   key() { return this.seq ? this.seq[this.k] : this.rep.best; }
   hint() {
     if (!this.b || this.busy) return; const t = this.rep.t; this.hints++;

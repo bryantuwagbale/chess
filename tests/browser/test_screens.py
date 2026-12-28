@@ -97,7 +97,7 @@ class Walk(Phone):
         look = lambda part='': (found.extend(self.js(LOOK if not part else '() => cutText()')), self.p.screenshot(path=str(OUT / f'{pic}{part}.png'), scale=SCALE))
         try:
             act()
-            if not self.until(f'() => !document.getElementById("splash") && {TOP}.innerText.includes({json.dumps(ready)})', 9000, 30):
+            if not self.until(f'() => !document.getElementById("splash") && {TOP}.innerText.replace(/\\s+/g, " ").includes({json.dumps(ready)})', 9000, 30):
                 bad.append(f'"{ready}" never shows, but: ' + ' '.join(self.js(f'() => {TOP}.innerText').split())[-300:])
             self.wait(120)
             if self.js("() => !!document.querySelector('dialog[open]') || !document.querySelector('#stage').hidden"): look()  # a sheet or the board: one screen, where the app stopped it
@@ -144,6 +144,14 @@ def train(w):
     for k, t in {'loop': 'Ask them in this order', 'filter': 'Mix leans toward', 'q-safe': 'What does their', 'q-free': 'Is anything of theirs', 'q-force': 'Do you have a strong', 'q-plan': 'Give a quiet move a job'}.items(): w.about(k, t)
     w.screen('no mistakes waiting', lambda: p.select_option('#filter', 'mine'), 'No mistakes waiting'); w.press('Back to the mix')
     for k in ('safe', 'free', 'force', 'plan'): w.screen(f'only {k}', lambda: p.select_option('#filter', k), 'Hint'); w.ready(); w.screen(f'a hint, {k}', lambda: w.press('Hint'), 'Show me')
+    # how hard it was for real people: only a puzzle has a measured rating, and the others say so
+    free = data('free'); hard = max(data('force'), key=lambda r: r['r'])
+    for r, t in ((hard, f"Puzzle rating {hard['r']:,}"), (data('hang')[0], f"Puzzle rating {data('hang')[0]['r']:,}"), *((x, f"No puzzle rating. A player rated {x['rt']:,} {t}.") for x, t in (
+            (next(r for r in free if r['g']), 'found this'), (next(r for r in free if not r['g']), 'got this wrong'), (data('safe')[0], 'got this wrong'), (data('plan')[0], 'found this')))):
+        w.screen(f"how hard, {r['id']}", lambda: show(r), t)
+    w.about('rating', 'comes from real people on Lichess')
+    gone = [r['id'] for r in by.values() if not (r.get('r', 0) > 0 if 'sol' in r else r.get('rt', 0) > 0 and (r['t'] != 'free' or r.get('g') in (0, 1)))]
+    check(not gone, 'Train: every position has a measured number', gone[:6])
     # the longest sentences and explanations there are, every step of the line that follows, and a promotion
     for i in ('f5Ld93FC328', 'fOndDlzP632', 'fpBtZQaIR39', 'sUXjxmjV829', 'seIjvDFgL29', 'l0b2ii', 'l0ZBda', 'l0hLtj', 'l0te5g', 'l0trVd', 'p4eK8QZdx14', 'p4sHxARNY20', 'pr3bOP3Td21'): w.screen(f'a right answer, {i}', lambda: solve(by[i]), 'Next position', STEPS)
     for i in ('f65ib6o2c29', 'fhD8JXDdV34', 'sUXjxmjV829', 'l0hLtj', 'p4eK8QZdx14'):
@@ -154,6 +162,7 @@ def train(w):
     # a position from one of your own games
     w.keep("store.S.srs = {}"); w.js(REVIEWS, [[harness.FIX[1]['pgn']], ME])
     w.screen('a mistake of yours', lambda: (w.tab('climb'), w.tab('train'), p.select_option('#filter', 'mine')), 'Your game against')
+    w.screen('no rating for your own game', w.ready, 'from your own game')
     w.screen('solved it now', lambda: (w.ready(), w.play(w.js("() => import('./js/train.js').then(m => m.train.cur.rep.best)"))), 'In the game you played', STEPS)
     w.screen('what you played', lambda: w.press('Your game'), 'In your game', STEPS); w.screen('the better move', lambda: w.press('The better move'), 'Your game', STEPS)
     r = by['s7Krwbx5E35']; show(r); m = next(u for u in map(''.join, w.legal()) if u != r['best']); r = {**r, 'miss': m, 'ml': m, 'cause': 'combo', 'why': 'White plays knight takes bishop on g7 and comes out ahead by two pawns.', 'src': {'vs': THEM, 'd': '2026-05-13', 'n': 24}}

@@ -54,7 +54,8 @@ const INFO = {
   filter: ['What to train', 'Mix leans toward the question you miss most. The other choices drill one question at a time.', 'Mistakes holds positions you missed. Each one comes back after 10 minutes, then after 1, 3, 7 and 21 days, until you have solved it several times in a row.'],
   bot: ['Bot strength', 'Each level makes mistakes about as often as players near that rating: missed free pieces, blunders and slow mates.', 'The numbers are approximate. In test games, each level usually beat the one below it.'],
   gap: ['Why the clock matters', 'A game lost on time counts as a loss even if you were fine on the board.', 'When a big share of your games end that way, your rating sits below the level you play at when you finish. Finishing your games closes that gap, with no new chess skill needed.'],
-  level: ['Your level', 'The difficulty you work at in each kind of position. Every position moves it up or down by up to 26 points, depending on how hard it was and whether you solved it first try.', 'New positions are picked near your level, so a rising level means you are solving harder positions. That is the clearest sign the training is working.'],
+  level: ['Your level', 'The difficulty you work at in each kind of position. Every position moves it up or down by up to 26 points, depending on how hard it was and whether you solved it first try.', 'New positions are picked near your level, so a rising level means you are solving harder positions. That is the clearest sign the training is working.', 'Only puzzles have a measured rating. For the other positions this uses a rough difficulty set by the app.'],
+  rating: ['How hard it is', 'A puzzle rating comes from real people on Lichess: solving a puzzle counts like beating it, failing it like losing to it. Someone with the same puzzle rating there gets it right about half the time.', 'Lichess and Chess.com count differently, so don\u2019t compare it with your own rating point by point.', 'Some positions have no puzzle rating, because nobody has measured them. They come from real games, so you see how strong that player was on Lichess, and if they got it right.'],
   scores: ['First-try score', 'How often you solved each kind of position on the first try, over your last 20 of that kind. Hints and retries count as misses.', 'Mix shows you more of your weakest kind.']
 };
 // The four questions: icon, name, the question in plain words, what to look for
@@ -137,10 +138,10 @@ class Stage {
     const w = $('#walk'); w.hidden = false; let b = w.querySelector(':scope > .bar'); if (!b || w.children.length !== 1) w.replaceChildren(b = h('span', { class: 'bar' }));
     b.style.setProperty('--p', `${Math.round(100 * i / n)}%`); w.setAttribute('aria-label', `${i} of ${n}`);
   }
-  panel({ tone = '', title = '', text = [], rows = null, buttons = [], small = '' } = {}) {
+  panel({ tone = '', title = '', text = [], rows = null, buttons = [], small = '', rate = null } = {}) {
     const p = $('#panel'), was = p.dataset.card ? p.dataset.tone : null; this.scrub(null);
     p.classList.remove('story', 'game'); p.dataset.tone = tone; p.dataset.card = title || rows || [].concat(text).some(Boolean) ? 1 : '';
-    p.replaceChildren(...[title && h('h2', {}, title), ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)), rows && h('ol', { class: 'rows' }, rows.map(r => h('li', { class: r.flag ? 'flag' : '' }, h('b', {}, r.k), h('span', {}, r.t)))), small && h('p', { class: 'small' }, small),
+    p.replaceChildren(...[title && h('h2', {}, title), ...[].concat(text).filter(Boolean).map(t => h('p', {}, t)), rows && h('ol', { class: 'rows' }, rows.map(r => h('li', { class: r.flag ? 'flag' : '' }, h('b', {}, r.k), h('span', {}, r.t)))), small && h('p', { class: 'small' }, small), rate && h('p', { class: 'rate' }, ...rate, info('rating')),
       buttons.length && h('div', { class: 'acts' }, buttons.map(actBtn))].filter(Boolean));
     if (p.dataset.card && was !== tone) rise(p); // a card arrives, or its verdict changes; the same card updating stays still
     if (p.dataset.card && title) this.bring(); else { clearTimeout(this.up); if (innerWidth < 860 && scrollY) scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' }); }
