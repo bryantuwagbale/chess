@@ -42,7 +42,7 @@ export const review = {
   token: 0, draft: '', side: 'auto', fix: null, page: null, game: null, want: '', redo: null, shown: PAGE, y: 0,
   enter() { if (this.fix) return this.runFix(); if (this.game) { stage.own(this); return this.game.show(); } if (this.page) return this.page.show(); this.home(); },
   leave() { $('#review').hidden = true; if (this.fix && this.fix.rep) this.fix.rep.leave(); if (this.game) this.game.stop(); },
-  onMove(m) { this.fix && this.fix.rep && this.fix.rep.onMove(m); },
+  onMove(m) { if (this.game) this.game.onMove(m); else if (this.fix && this.fix.rep) this.fix.rep.onMove(m); },
   reset() { if (this.game) this.game.stop(); if (this.page) this.page.stop(); this.game = null; this.page = null; this.fix = null; },
 
   home(note = '', keep = false) {

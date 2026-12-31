@@ -227,7 +227,7 @@ export function reader(rec) {
     if (c === 'T') { x.make(m); const r = bm[k + 1] ? x.find(bm[k + 1]) : 0, t = r ? told(x, r) : ''; x.unmake(); return { kind: 'tricky', short: 'set a hard problem', why: `Not the best move, but a hard one to answer.${t ? ` Only ${t} holds.` : ''}` }; }
     const better = c === 'G' && bm[k] && bm[k] !== uci(m) ? x.find(bm[k]) : 0, d = deed();
     const free = (mCap(m) & 7) >= N && !x.attackers(mTo(m), turn[k] ^ 8).length && !(last && mCap(last) && mTo(last) === mTo(m));
-    if (c === 'K') return { kind: '', short: '', why: cl[k + 1] === 'K' ? 'A standard opening move.' : `The last standard opening move.${rec.open ? ` This is the ${rec.open.replace(/^the /i, '')}.` : ''}` };
+    if (c === 'K') return { kind: '', short: '', why: cl[k + 1] === 'K' || rec.tried ? 'A standard opening move.' : `The last standard opening move.${rec.open ? ` This is the ${rec.open.replace(/^the /i, '')}.` : ''}` };
     const back = last && mCap(m) && mCap(last) && mTo(last) === mTo(m) ? `${w} take back. ${trade(k)}` : '';
     const base = { F: 'The only legal move.', B: 'The engine\u2019s first choice.', E: 'Nearly as good as the best move.', G: 'A fine move.' }[c] || '';
     return { kind: free ? 'took' : '', short: free ? `took a free ${NAMES[mCap(m) & 7]}` : '', why: [d || back || base, better ? `${cap(told(x, better, m))} was a little better.` : ''].filter(Boolean).join(' ') };

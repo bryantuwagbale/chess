@@ -11,7 +11,7 @@ The owner uses it only as a Home Screen app on an iPhone 17 Pro Max (iOS 27). De
 | Path | What it is |
 |---|---|
 | `index.html` | All markup and all CSS (tokens at the top of the `<style>`). |
-| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
+| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
 | `data/` | Training positions, opening book, model games. Generated offline from the Lichess open database; don't hand-edit. `openings.json` holds the positions of every named opening, for the Book label (`tools/openings.mjs` makes it from Lichess's list of openings). `r` on a puzzle is Lichess's measured rating (`tools/ratings.mjs`); on a position from a game it is only a rough difficulty for picking, never shown as a rating. |
 | `engine/` | Stockfish 18 for the game review, as published by [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPLv3, unchanged, license next to it). The 7 MB `.wasm` loads with the first review and then stays on the phone, in a cache of its own that app updates keep. |
 | `icons/`, `splash/` | App icons and iOS launch images (made by `tools/app_icon.py` and `tools/splash.py`). |
@@ -63,7 +63,7 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
   `tests/fixtures/archivo.woff2`, so text is as wide as on the phone.
 - Reviews run the real Stockfish with a hundredth of the work (`WORK` in `harness.py`, read by `js/fish.js` as `window.__work`), so
   a test doesn't wait for it. Labels from such a run mean nothing: what a label should be is tested in `tests/unit/labels.mjs`,
-  what is said about a move in `tests/unit/explain.mjs`, what is said about the position before it in
+  what is said about a move in `tests/unit/explain.mjs`, moves tried out in a review in `tests/unit/tries.mjs`, what is said about the position before it in
   `tests/unit/facts.mjs`, and a review as a whole in `tests/unit/review.mjs`.
 - `js/feel.js` leaves test hooks: `window.__feel` (sounds), `__buzz` (haptic kinds), `__ticks` (iPhone extra taps).
 - A test is a plain script: act, `check(condition, 'what should be true', got)`, end with `done()`. Name checks as
@@ -171,6 +171,10 @@ when asked; it isn't part of shipping.
 - The way back stays on screen while a page scrolls (`.rhead` in `index.html`), below the band iOS blurs.
 - A review has Chess.com's level of detail: a summary like its Game Review (graph with dots, both players side by side,
   accuracy with one decimal, a count per label), then every move with its label on the board, why, and the better move.
+- Any piece can be moved in a review, for either side, as in Chess.com's. The game's own move steps forward; another one is tried out
+  and gets its label, score, arrows and reason from the same engine and rules, and "Best reply" plays the answer. "Back to the game"
+  goes on where you left. The move the review calls better always comes out as Best. Tries are never saved. The background reviews
+  wait while you try. A swipe on the board still steps, unless it starts on a piece that can move.
 - Labels follow Chess.com's published rules (`js/labels.js`; see Labels above). Brilliant must match Chess.com's and never
   flatter: when in doubt, it isn't one. Change a limit there only with real games to show for it.
 - Explanations are short and simple, with a picture from daily life ("Like leaving your wallet on the table"). The picture

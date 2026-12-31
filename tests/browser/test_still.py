@@ -84,6 +84,8 @@ def review(w):
         w.every('the summary', summary)
         def moves(): summary(); w.press('Start review'); w.until("() => !!document.querySelector('#panel .graph')", 5000, 50); w.wait(300); w.js("() => import('./js/review.js').then(m => m.review.game.go(12))"); w.wait(500)
         w.every('move by move', moves)
+        def tried(): moves(); w.js("() => import('./js/review.js').then(({ review: { game: g } }) => { const b = g.g.fen[12]; return import('./js/core.js').then(({ Board, uci }) => { const x = new Board(b); g.onMove(x.legal().find(m => uci(m) !== uci(g.g.mo[12]))); }); })"); w.until("() => import('./js/review.js').then(({ review: { game: g } }) => !!g.off.cl[12])", 9000, 50); w.wait(500)
+        w.every('a move you try', tried)
 def climb(w):
     page = lambda: w.open('climb', "!!document.querySelector('#climb .set')" + (" && /Updated/.test(document.querySelector('#climb').textContent)" if w.used else '')); w.every('its settings and numbers', page)
     if not w.used: return

@@ -104,8 +104,9 @@ class Stage {
     for (const b of document.querySelectorAll('#loop li[data-q] > button')) tactile(b);
     this.el = $('#stage'); this.owner = null; this.board = new BoardView($('#board'), m => this.owner && this.owner.onMove(m));
     // Reading a line or a game: drag sideways across the board to step through it, one move per notch, like a dial.
+    // In a game you can also play moves: there a drag that starts on a piece that can move takes the piece.
     const R = this.board.root; let g = null;
-    R.addEventListener('pointerdown', e => { g = this.scrubber && this.board.who < 0 && (e.pointerType !== 'mouse' || e.button === 0) ? { x: e.clientX, y: e.clientY, used: 0, on: false, id: e.pointerId } : null; });
+    R.addEventListener('pointerdown', e => { g = this.scrubber && !this.board.holds() && (e.pointerType !== 'mouse' || e.button === 0) ? { x: e.clientX, y: e.clientY, used: 0, on: false, id: e.pointerId } : null; });
     R.addEventListener('pointermove', e => {
       if (!g || e.pointerId !== g.id || !this.scrubber) return; const dx = e.clientX - g.x, dy = e.clientY - g.y, step = Math.max(26, R.clientWidth / 10);
       if (!g.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { g = null; return; } if (Math.abs(dx) < 12) return; g.on = true; R.classList.add('scrubbing'); }

@@ -46,6 +46,9 @@ STEPS = """() => fast(async look => { const { train } = await import('./js/train
 MOVES = """() => fast(async look => { const { review } = await import('./js/review.js'), g = review.game; for (let i = 0; i <= g.n; i++) { g.go(i); await look(); } })"""
 # "See why" for every move that has it: both of its lines, step by step
 WHY = """() => fast(async look => { const { review } = await import('./js/review.js'), g = review.game; for (let i = 1; i <= g.n; i++) { g.go(i); if (g.el.why.hidden) continue; for (let turn = 0; turn < 2; turn++) { if (!turn) g.why(); else { const b = document.querySelector('#panel .acts button:not(.main)'); if (!b) break; b.click(); } for (let k = 0; k < g.story.o.steps.length; k++) { g.story.go(k); await look(); } } g.show(); } })"""
+# Moves you try in a review: from every third position the worst-sounding ones (a queen or a rook to anywhere), a few in a row, before and after their label
+TRIES = """() => fast(async look => { const { review } = await import('./js/review.js'), { Board } = await import('./js/core.js'), g = review.game; let seed = 5; const pick = n => (seed = seed * 16807 % 2147483647) % n;
+  for (let i = 0; i <= g.n; i += 3) { g.leave(); g.go(i); for (let j = 0; j < 3; j++) { const L = new Board((g.off ? g.off.g : g.g).fen[g.i]).legal(); if (!L.length) break; g.onMove(L[pick(L.length)]); await look(); if (g.off) await g.off.work; await look(); } } g.leave(); g.go(1); })"""
 # Every move of every game in Plans: what they played, then what the winner played. No waiting between them.
 ALONG = """() => fast(async look => { const { plans } = await import('./js/plans.js'), games = await fetch('data/games.json').then(r => r.json()), Along = plans.cur.constructor; plans.cur.leave();
   for (const g of games) { const x = plans.cur = new Along(g, () => plans.home()); for (x.i = x.firstPly; x.i < x.mv.length;) { await x.turn(x.i === x.firstPly); await look(); x.tell('same'); await look(); } x.end(x.b.over()); await look(); } })"""
@@ -247,6 +250,9 @@ def review(w):
     for i, (*_, end, _, _) in enumerate(ENDS):
         w.screen(f'summary, {end}', lambda: p.locator('#cclist .row').nth(i).click(), 'Game review'); w.screen(f'more labels, {end}', lambda: w.unfold('More labels'), 'Inaccuracy')
         w.screen(f'every move, {end}', lambda: w.press('Start review'), 'Next key move', MOVES)
+        if not i:
+            w.screen('a move you try', lambda: (w.js("() => import('./js/review.js').then(({ review: { game: g } }) => g.go(0))"), w.move('a2', 'a3') if w.piece_on('a2', 'wp') else None, w.until("() => import('./js/review.js').then(({ review: { game: g } }) => !!g.off?.cl[0])", 9000, 50)), 'Back to the game')
+            w.screen('many moves you try', lambda: w.press('Back to the game'), 'Next key move', TRIES)
         if not i: w.screen(f'why, {end}', lambda: (w.js("() => import('./js/review.js').then(({ review: { game: g } }) => g.go(g.g.cl.search(/[MSX]/) + 1))"), w.press('See why')), 'Back to the game'); w.screen(f'why, every move, {end}', lambda: w.press('Back to the game'), 'Next key move', WHY)
         p.locator('#panel button[aria-label="Back to the summary"]').click(); home()
     # its three positions: solved, missed, shown

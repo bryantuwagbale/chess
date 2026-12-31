@@ -79,11 +79,12 @@ const retake = (m, last) => !!(mCap(m) && last && mCap(last) && mTo(last) === mT
 
 // Every move of a game. look[i] is the engine's answer for the position before move i: { lines: [best, second best] },
 // each { uci, score, pv } with the score for the side to move. elo: [White, Black]. book[i]: move i is a known opening move.
-// not: moves that may not be called Brilliant. Returns the labels, what each move lost, and the gift behind every Brilliant.
-export function labels({ start, moves, look, elo = [0, 0], book = [], not = new Set() }) {
+// not: moves that may not be called Brilliant. given: the labels of the first moves, when they are known already. Returns the labels, what each move lost, and the gift behind every Brilliant.
+export function labels({ start, moves, look, elo = [0, 0], book = [], not = new Set(), given = '' }) {
   const b = new Board(start), cl = [], loss = [], gifts = {}, fens = []; let last = 0;
   for (let i = 0; i < moves.length; i++) {
     const m = b.find(moves[i]), side = b.turn === BLACK ? 1 : 0, before = i ? new Board(fens[i - 1]) : null; fens.push(b.fen());
+    if (i < given.length) { cl.push(given[i]); loss.push(0); b.make(m); last = m; continue; }
     const [best, next] = look[i].lines, after = look[i + 1].lines[0] ? -look[i + 1].lines[0].score : look[i + 1].over ?? 0;
     const same = !!best && best.uci === moves[i], d = same || !best ? 0 : Math.max(0, chance(best.score) - chance(after)); let k = band(d);
     if (book[i]) k = 'K'; else if (b.legal().length === 1) k = 'F';

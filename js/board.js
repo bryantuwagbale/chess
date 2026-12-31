@@ -22,6 +22,7 @@ export class BoardView {
     this.files = el('div', 'files'); this.files.setAttribute('aria-hidden', 'true'); this.cells = new Map(); this.order();
     this.fx = el('div', 'fx'); this.fx.setAttribute('aria-hidden', 'true'); root.append(this.grid, this.files, this.layer, this.svg, this.fx); this.landAt = 0; this.timers = [];
     root.addEventListener('pointerdown', e => this.down(e)); root.addEventListener('pointermove', e => this.drag(e)); root.addEventListener('pointerup', e => this.up(e)); root.addEventListener('pointercancel', () => this.drop());
+    root.addEventListener('touchmove', e => { if (this.holds() && e.cancelable) e.preventDefault(); }, { passive: false }); // where the page may scroll under a swipe on the board, a piece in hand holds it still
     const rest = e => {
       const m = e.target; if (!m.classList.contains('man') || e.propertyName !== 'translate') return; m.classList.remove('moving');
       if (m.bump && e.type === 'transitionend' && !calm()) m.animate({ scale: [1, 1.07, 1] }, { duration: 190, easing: EASE.out }); m.bump = false; // a small settle as it lands
@@ -180,6 +181,7 @@ export class BoardView {
   }
   allow(c) { this.who = c; this.sel = -1; this.paint(); this.root.classList.toggle('live', c >= 0); if (c >= 0 && !this.still) tactile(this.root); }
   mine(s) { const p = this.b && this.b.b[s]; return this.who >= 0 && p && (p & 8) === this.who && this.b.turn === this.who; }
+  holds() { return !!(this.pd && this.pd.man); } // a finger is on a piece that can move
   tap(s) {
     if (this.who < 0) return; if (this.sel >= 0 && s !== this.sel) { const o = this.b.legal(this.sel).filter(m => mTo(m) === s); if (o.length) return this.choose(o); }
     this.sel = this.mine(s) && s !== this.sel ? s : -1; this.paint();

@@ -12,7 +12,7 @@ export const V = 2; // the version of a full review. Games with an older one are
 export const opens = r => !!r && r.fv > V - 1; // a review in today's form, by Stockfish or by the app's own engine
 // How much the engine looks at per position: once at every move, again at the ones that matter or are a close call. Against
 // the big Stockfish this finds 97% of the mistakes, and 95% of what it calls a mistake is one (the app's own engine: 67% and 75%).
-const QUICK = 1e5, DEEP = 3e5, SURE = 8e5; // SURE: before a move is called Brilliant
+const QUICK = 1e5; export const DEEP = 3e5, SURE = 8e5; // SURE: before a move is called Brilliant
 const STRETCH = 12; // how many positions in a row one engine takes
 export const TYPE = { mate: 'safe', missmate: 'force', square: 'safe', threat: 'safe', guard: 'safe', free: 'free', fork: 'safe', combo: 'safe', missed: 'force', drift: 'plan' };
 export const hash = s => { let x = 5381; for (let i = 0; i < s.length; i++) x = (x * 33 ^ s.charCodeAt(i)) | 0; return (x >>> 0).toString(36); };
@@ -24,9 +24,19 @@ export const plain = (start, moves, o) => o.pv > 2 ? think(start, moves, { depth
 // The opening book: the positions on the way of every named opening, as short keys (made by tools/openings.mjs).
 export const spot = b => (b.lo >>> 0).toString(36);
 let BOOK = null;
-const loadBook = () => BOOK || (BOOK = fetch('data/openings.json').then(r => r.ok ? r.json() : '').then(t => new Set(t.split(' '))).catch(() => new Set()));
+export const loadBook = () => BOOK || (BOOK = fetch('data/openings.json').then(r => r.ok ? r.json() : '').then(t => new Set(t.split(' '))).catch(() => new Set()));
 // What you are up, at worst, after your next move and their answer to it.
 const upAfter = (b, line, us) => { const c = new Board(b.fen()); let low = c.material(us); line.slice(0, 2).forEach((u, i) => { if (c.play(u)) low = i ? Math.min(low, c.material(us)) : c.material(us); }); return low; };
+
+export const cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8)); // a line as it is saved
+// What happens when the gift s of move k is taken, which is how a Brilliant is explained: { s: score, won, l: line }. null: the very
+// next move wins it all back, so it is a neat tactic, but no sacrifice. fen: before the move, reply: their best answer.
+export async function accepted(ask, start, mv, k, fen, s, reply, elo) {
+  const x = new Board(fen), us = x.turn, had = x.material(us); x.play(mv[k]); const got = x.material(us) - had;
+  const t = s.takes.find(y => reply && uci(y) === reply.uci) || s.takes[0], r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1, fresh: true }), l = r.lines[0]; x.make(t); if (!l) return undefined;
+  if (!s.moved && !s.mate && l.score < WON && !isNew(elo) && upAfter(x, l.pv, us) >= had - 50) return null;
+  const w = lineTally(x.fen(), settle(x.fen(), l.pv), us); return { s: l.score, won: w.net > 0 && 100 * w.net + got >= .66 * VAL[s.v] ? w.s.replace(/^you've won /, '') : '' /* only when it is worth naming next to the piece that was given */, l: pack([uci(t), ...l.pv.slice(0, 9)]) };
+}
 
 // Read the tags: which side, how it ended, rating, date
 const ENDED = [['checkmate', /checkmate/], ['resignation', /resign/], ['abandoned', /abandon/], ['stalemate', /stalemate/], ['repetition', /repetition/], ['agreement', /agree/], ['insufficient', /insufficient/], ['fifty', /50/], ['time', /time/]];
@@ -61,13 +71,11 @@ export async function analyse(start, moves, me, { onStep = () => { }, stop = () 
     let j = 0; await team(list, STRETCH / 2, async ([i, nodes], o) => { look[i] = await at(i, nodes, o); done.set(i, nodes); if (!round) onStep(.6 + .3 * ++j / list.length); }); if (stop()) return null;
     L = all();
   }
-  const turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0], cut = l => pack(l.pv.slice(0, Math.abs(l.score) > WON ? 14 : 8));
+  const turn0 = new Board(start).turn, side = i => i % 2 ? turn0 ^ BLACK : turn0, best = i => look[i].lines[0];
   const rp = {}, bl = {}, s2 = {}, tk = {};
   for (const [i, s] of Object.entries(L.gifts)) { // a Brilliant is explained by what happens when the gift is taken
-    const k = +i, x = new Board(fens[k]), us = x.turn, had = x.material(us); x.play(mv[k]); const got = x.material(us) - had;
-    const t = s.takes.find(y => best(k + 1) && uci(y) === best(k + 1).uci) || s.takes[0], r = await ask(start, [...mv.slice(0, k + 1), uci(t)], { nodes: DEEP, pv: 1, fresh: true }), l = r.lines[0]; if (stop()) return null; x.make(t); if (!l) continue;
-    if (!s.moved && !s.mate && l.score < WON && !isNew(elo[us === BLACK ? 1 : 0]) && upAfter(x, l.pv, us) >= had - 50) { not.add(k); continue; } // the very next move wins it all back: a neat tactic, but no sacrifice
-    const w = lineTally(x.fen(), settle(x.fen(), l.pv), us); tk[k] = { s: l.score, won: w.net > 0 && 100 * w.net + got >= .66 * VAL[s.v] ? w.s.replace(/^you've won /, '') : '' /* only when it is worth naming next to the piece that was given */, l: pack([uci(t), ...l.pv.slice(0, 9)]) };
+    const k = +i, r = await accepted(ask, start, mv, k, fens[k], s, best(k + 1), elo[side(k) === BLACK ? 1 : 0]); if (stop()) return null;
+    if (r === null) not.add(k); else if (r) tk[k] = r;
   }
   if (not.size) L = all(); const { cl, loss } = L;
   for (let k = 0; k < n; k++) { // what the explanations need: how it goes on after the move, and how it could have gone
