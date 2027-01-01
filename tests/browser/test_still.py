@@ -42,7 +42,6 @@ class Finger(T.Walk):
         else: return ['is gone before it is tapped']
         self.p.evaluate('e => { still.start(e); }', e)
         if kind == 'number': e.fill('900'); self.p.keyboard.press('Tab')
-        elif kind == 'date': e.fill('2026-11-30'); self.p.keyboard.press('Tab')
         elif kind in ('text', 'textarea'): self.p.evaluate('e => e.focus()', e)
         else: self.p.touchscreen.tap(b['x'] + b['width'] / 2, b['y'] + min(b['height'] / 2, 40))
         self.wait(SETTLE); return self.p.evaluate('() => still.stop().bad')
@@ -107,9 +106,9 @@ def climb(w):
     w.keep("store.put('ratings', 'new', { d: '2026-05-05', t: 1777982400000, r: 484 }); store.pref('goal', 2100)"); w.wait(300); bad = w.js('() => still.stop().bad')
     check(w.p.locator('.wide-chart tr', has_text='484').count() == 1 and w.p.locator('#climb h1', has_text='102 points to go').count() == 1, 'Climb: a new rating and a new goal show at once', w.text('#climb h1'))
     check(w.js("() => K.every(e => e.isConnected) && document.querySelector('.wide-chart details').open && Math.abs(K[0].getBoundingClientRect().top - at) < 2") and not bad, 'Climb: they push nothing away. The switch, the picture, the open list and the question stay where they are', [w.js('() => [K.map(e => e.isConnected), K[0].getBoundingClientRect().top - at]'), bad])
-    # The day picker stays open while you pick: the page follows each day at once.
-    w.js("() => { const e = document.querySelector('#by'); e.focus(); e.value = '2026-08-20'; e.dispatchEvent(new Event('change', { bubbles: true })); }"); w.wait(100)
-    check('by Aug 20' in w.text('#climb .lead'), 'Climb: a new day for the goal shows at once, with the day picker still open', w.text('#climb .lead'))
+    # The page follows a new day at once.
+    w.js("() => { document.querySelector('#by').click(); for (let i = 0; i < 20 && !/August 2026/.test(document.querySelector('.cal .month b').textContent); i++) document.querySelector('.cal .month .nav').click(); document.querySelector('.cal .day[data-v=\"2026-08-20\"]').click(); }"); w.wait(100)
+    check('by Aug 20' in w.text('#climb .lead'), 'Climb: a new day for the goal shows at once, and the page doesn\'t start over', w.text('#climb .lead'))
 
 
 TABS = {f.__name__: f for f in (train, plans, play, review, climb)}

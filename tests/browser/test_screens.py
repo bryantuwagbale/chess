@@ -292,6 +292,8 @@ def climb(w):
     w.screen('no rating typed', lambda: w.press('Save'), 'Type a rating between')
     w.screen('a first rating', lambda: (p.fill('#rnow', '480'), w.press('Save')), '320 points to go')
     w.screen('everything open', lambda: (w.unfold('See or fix'), w.unfold('Where the positions')), 'Stockfish')
+    for by, month in ('2027-08-31', 'August 2027'), ('2026-01-02', 'May 2026'):
+        w.keep("store.pref('by', x)", by); w.screen(f'the calendar, {month}', lambda: p.locator('#by').click(), month); p.keyboard.press('Escape'); w.wait(200)
     # the chart: [what, ratings by day, goal, by]
     up = lambda a, b, n: {f'2026-{4 + (12 + k) // 30:02}-{(12 + k) % 30 + 1:02}': round(a + (b - a) * k / n) for k in range(n + 1)}
     for what, R, goal, by in (('long way to go', up(441, 480, 30), 800, '2027-03-31'), ('a week left', up(441, 760, 30), 800, '2026-05-20'), ('one day left', up(500, 790, 30), 800, '2026-05-14'), ('one point left', up(500, 799, 30), 800, '2026-08-13'), ('too late', up(441, 640, 30), 800, '2026-05-01'),

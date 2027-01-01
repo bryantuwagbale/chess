@@ -5,6 +5,7 @@ import { icon } from './icons.js';
 import { Q } from './train.js';
 import { ccSaved, ccStale, ccLoad, ccName } from './cc.js';
 import { sync } from './sync.js';
+import { datePicker, setDate } from './menu.js';
 import { tally, myAcc, V } from './analysis.js';
 import { countUp } from './motion.js';
 import { celebrate, canBuzz, preview, tactile } from './feel.js';
@@ -86,7 +87,7 @@ const settings = () => h('section', { class: 'set' }, h('h2', {}, 'Settings'),
     canBuzz ? h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'hap', onchange: e => store.pref('haptics', e.target.checked) }), h('span', {}, 'Haptics', h('small', {}, navigator.vibrate ? 'A different buzz for each kind of move.' : 'A tap you can feel on the board and buttons.'))) : null,
     h('div', { class: 'try' }, h('span', {}, 'Try each one', h('small', {}, 'How each kind of move you play sounds and feels.')),
       h('div', { class: 'pills' }, FEELS.map(([k, t]) => tactile(h('button', { type: 'button', 'data-k': k, onclick: () => preview(k) }, t))))),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'guard', onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('label', { class: 'field' }, h('span', {}, 'By'), h('input', { id: 'by', type: 'date', onchange: e => { if (e.target.value) store.pref('by', e.target.value); } }))),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'guard', onchange: e => store.pref('guard', e.target.checked) }), h('span', {}, 'Warn me before I hang something in practice games')), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Goal rating'), h('input', { id: 'goal', type: 'number', inputmode: 'numeric', onchange: e => { const v = +e.target.value; if (v >= 200 && v <= 3200) store.pref('goal', v); } })), h('div', { class: 'field' }, h('span', { 'aria-hidden': 'true' }, 'By'), datePicker('by', 'Reach your goal by', store.S.prefs.by, v => store.pref('by', v)))),
     h('div', { class: 'backup' }, h('h3', {}, 'Backup'), h('p', { class: 'small' }, 'Move your progress to another browser, or keep a copy. Restoring replaces what this device has.'),
       h('div', { class: 'acts' }, h('button', { type: 'button', class: 'ib', onclick: () => saveBackup() }, icon('download'), 'Save a backup'), h('label', { class: 'filebtn ib' }, icon('upload'), h('span', {}, 'Restore a backup'), h('input', { type: 'file', accept: '.json,application/json', onchange: e => readBackup(e.target) }))),
       h('div', { id: 'bmsg', role: 'status' })),
@@ -94,7 +95,7 @@ const settings = () => h('section', { class: 'set' }, h('h2', {}, 'Settings'),
     h('details', {}, h('summary', {}, 'Where the positions come from'), h('p', { class: 'small' }, 'Real games and puzzles from the Lichess open database (CC0), analyzed there with Stockfish and checked again here. Your games are reviewed by Stockfish 18 (GPLv3), right on this phone. The bot you play against runs on a small engine written for this app. Pieces by Colin M.L. Burnett, CC BY-SA 3.0.')), h('p', { class: 'small', id: 'ver' }, `Version ${document.querySelector('meta[name=app-version]')?.content || 'dev'}`), h('claude-share', {}));
 function follow(set, P) {
   for (const [id, on] of [['snd', P.sound !== false], ['hap', P.haptics !== false], ['guard', !!P.guard]]) { const e = set.querySelector('#' + id); if (e && e.checked !== on) e.checked = on; }
-  for (const [id, v] of [['goal', String(P.goal)], ['by', P.by]]) { const e = set.querySelector('#' + id); if (e !== document.activeElement && e.value !== v) e.value = v; }
+  const goal = set.querySelector('#goal'); if (goal !== document.activeElement && goal.value !== String(P.goal)) goal.value = P.goal; setDate(set.querySelector('#by'), P.by);
   const w = set.querySelector('#where'), t = store.where === 'cloud' ? 'Saved to your account, so it follows you between phone and computer.' : window.claude ? 'Saved in this browser for now.' : 'Saved in this browser. Use Backup to move it to another device.'; if (w.textContent !== t) w.textContent = t;
 }
 

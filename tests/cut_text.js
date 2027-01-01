@@ -64,7 +64,7 @@
   }));
 
   // Fields: what is typed, chosen or suggested in them
-  for (const el of root.querySelectorAll('select, input:not([type=radio], [type=checkbox], [type=file], [type=date])')) {
+  for (const el of root.querySelectorAll('select, input:not([type=radio], [type=checkbox], [type=file])')) {
     const text = el.localName === 'select' ? el.selectedOptions[0]?.text : el.value || el.placeholder; if (!text || !seen(el)) continue;
     const s = getComputedStyle(el); pen.font = font(s); const over = pen.measureText(text).width - (el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight));
     if (over > 1) out.push({ what: `is wider than its field ${name(el)}`, text, px: Math.round(over) });

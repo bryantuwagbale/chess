@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="a435cc5970">
+<meta name="app-version" content="5c0c50f19d">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -94,6 +94,11 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .menu.in{opacity:1;transform:none}.menu.out{transition-duration:.14s}.menu::backdrop{background:#0000004d;opacity:0;transition:opacity .16s linear}.menu.in::backdrop{opacity:1}
 .menu button[role=option]{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:10px;font-size:17px;font-weight:600;text-align:left;outline-offset:-3px}
 .menu button .ic{width:22px;height:22px;flex:none;fill:var(--csoft)}.menu button span{flex:1}.menu button small{font-size:15px;font-weight:600;color:var(--csoft);font-variant-numeric:tabular-nums}
+.menu.up{transform-origin:calc(100% - 40px) 100%}.menu.up:not(.in){transform:translateY(6px) scale(.96)}
+.picker.date{width:100%;height:48px;justify-content:space-between;border:1.5px solid var(--line);border-radius:12px;background:var(--deep);font-weight:450}.field .picker.date span{font-size:16px}
+.cal{width:336px;padding:10px}.cal .month{display:flex;align-items:center;gap:6px;padding:0 0 6px 10px}.cal .month b{flex:1;font-size:18px}.cal .month button{width:44px;min-height:44px;padding:0;border:0;display:grid;place-items:center}.cal .month button:disabled{opacity:.3}.cal .month .ic{width:26px;height:26px}
+.cal .days{display:grid;grid-template-columns:repeat(7,1fr);justify-items:center}.cal .days i{font-style:normal;font-size:13px;font-weight:600;color:var(--csoft);padding:2px 0 6px}
+.cal .day.day{width:44px;min-height:44px;padding:0;border:0;border-radius:50%;font-size:17px;font-weight:550;font-variant-numeric:tabular-nums;outline-offset:-3px}.cal .day:disabled{opacity:.3}.cal .day.today{color:var(--go)}.cal .day[aria-pressed=true]{background:var(--go);color:var(--pen);font-weight:700}
 .menu button[aria-selected=true]{background:#aab2ff24;color:var(--go)}.menu button[aria-selected=true] .ic{fill:var(--go)}
 #ask{padding:0 14px;font-size:19px;line-height:1.28;font-weight:650;min-height:49px;display:flex;align-items:flex-end;text-wrap:pretty}
 .board{position:relative;width:min(100%,max(288px,calc(100vh - 330px - var(--sab) - var(--sat) - var(--lift))));width:min(100%,max(288px,calc(100svh - 330px - var(--sab) - var(--sat) - var(--lift))));aspect-ratio:1;margin:0 auto;user-select:none;-webkit-user-select:none}
