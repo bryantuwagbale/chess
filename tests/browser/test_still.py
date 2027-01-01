@@ -71,6 +71,12 @@ def train(w):
         w.every('a try after the answer', tried)
         def wrong(): start(); w.force('f65ib6o2c29', 0); w.ready(); w.play('f5f7'); w.until("() => document.querySelectorAll('#panel .acts button').length > 1", 6000, 50); w.wait(700)
         w.every('after a wrong answer', wrong)
+def sprint(w):
+    pick = lambda v: w.js("v => import('./js/train.js').then(({ train: t }) => t.choose(v))", v)
+    def intro(): w.open('train', LIVE); pick('sprint'); w.until("() => /Start the clock/.test(document.querySelector('#panel').textContent)", 5000, 50); w.wait(400)
+    w.every('before it starts', intro)
+    def over(): intro(); w.js("() => import('./js/train.js').then(({ train: { sprint: s } }) => { s.lost = s.bank.force.slice(0, 2); s.n = 3; s.end('Three misses.'); })"); w.wait(2600)
+    if w.used: w.every('the result', over)
 def plans(w):
     home = lambda: w.open('plans', "!!document.querySelector('#plans .row')"); w.every('the openings', home)
     if w.used:
@@ -96,6 +102,7 @@ def review(w):
 def climb(w):
     page = lambda: w.open('climb', "!!document.querySelector('#climb .set')" + (" && /Updated/.test(document.querySelector('#climb').textContent)" if w.used else '')); w.every('its settings and numbers', page)
     if not w.used: return
+    w.every("what's new", lambda: (page(), w.js("() => import('./js/news.js').then(m => m.news.open())"), w.wait(600)))
     # A tap on a switch leaves the rest of the page alone, and a redraw with nothing new does too. Only "Updated just now" may turn into "Updated 1 min ago".
     page(); w.wait(900); w.js("() => { window.touched = 0; new MutationObserver(L => { touched += L.filter(m => [...m.addedNodes, ...m.removedNodes].some(n => !/^Updated [^.]*\\.$/.test(n.textContent))).length; }).observe(document.querySelector('#climb'), { childList: true, subtree: true }); }")
     for i in ('snd', 'hap', 'guard'): w.tap_el(w.p.locator('#' + i), 200)
@@ -111,7 +118,7 @@ def climb(w):
     check('by Aug 20' in w.text('#climb .lead'), 'Climb: a new day for the goal shows at once, and the page doesn\'t start over', w.text('#climb .lead'))
 
 
-TABS = {f.__name__: f for f in (train, plans, play, review, climb)}
+TABS = {f.__name__: f for f in (train, sprint, plans, play, review, climb)}
 def go(tab, used):
     w = None; t0 = time.time()
     try: w = Finger(tab + (', used' if used else ', new'), used); TABS[tab](w)

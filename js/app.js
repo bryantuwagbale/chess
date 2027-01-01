@@ -8,7 +8,8 @@ import { play } from './play.js';
 import { review } from './review.js';
 import { sync } from './sync.js';
 import { climb } from './climb.js';
-import { keep } from './opening.js';
+import { news } from './news.js';
+import { keep, opened } from './opening.js';
 
 // Opened from the Home Screen: the CSS then clears the status bar's blur and fills the screen.
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) document.documentElement.classList.add('app');
@@ -31,6 +32,9 @@ function go(name, then) {
   NAV.style.setProperty('--tab', NAMES.indexOf(name)); // the bar above the tabs slides to this one
   document.body.dataset.tab = name; const same = cur === t; cur = t; if (then) return then(); if (!same) { scrollTo(0, 0); t.enter(); }
 }
+// "Show me" in the tour of what's new
+news.go = k => { const tab = { sprint: 'train', menu: 'train' }[k] || k; if (TABS[tab] === cur && tab !== 'train') { scrollTo(0, 0); return; } location.hash = tab; go(tab); if (k === 'sprint') train.choose('sprint'); if (k === 'menu') setTimeout(() => $('#filter')?.click(), 500); };
+opened.then(() => setTimeout(() => news.check(), 700)); // the first screen comes first
 const here = () => location.hash.slice(1) || 'train';
 addEventListener('hashchange', () => { if (TABS[here()] !== cur) swap(() => { go(here()); }); });
 for (const a of document.querySelectorAll('nav a')) a.addEventListener('click', () => { if (TABS[a.hash.slice(1)] === cur && cur !== train) swap(() => { cur.leave(); if (cur === review) review.reset(); if (cur === plans) plans.cur = null; scrollTo(0, 0); cur.enter(); }); });

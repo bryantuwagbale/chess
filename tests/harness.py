@@ -122,14 +122,16 @@ QUIET_ERRORS = ('ERR_', '404')  # the mock's 404s are expected
 
 class Phone:
     """One page on the phone. app=False is the same phone in Safari's page area; haptics='iphone' or 'android'; opening=True plays the opening.
+    news=True lets the tour of what's new come up after the start.
     today: the time its clock shows, like '2026-05-13T15:00:00' (UTC). chess: its Chess.com, a ChessCom."""
-    def __init__(self, w=W, h=H, app=True, motion=True, haptics=None, mock=True, dpr=3, sw=False, opening=False, today=None):
+    def __init__(self, w=W, h=H, app=True, motion=True, haptics=None, mock=True, dpr=3, sw=False, opening=False, today=None, news=False):
         off = calendar.timegm(time.strptime(today, '%Y-%m-%dT%H:%M:%S')) - time.time() if today else 0; self.late = 0; self.chess = ChessCom(lambda: time.time() + off + self.late)
         self.pw = sync_playwright().start(); self.br = launch(self.pw); self.hits = []; self.errors = []
         self.cx = self.br.new_context(viewport={'width': w, 'height': h}, device_scale_factor=dpr, is_mobile=True, has_touch=True,
                                       service_workers='allow' if sw else 'block', reduced_motion='no-preference' if motion else 'reduce')
         init = HOOKS + ('' if opening else NO_OPENING) + (HOME_SCREEN if app else '') + {'iphone': IPHONE_TAPS, 'android': ANDROID_VIBRATE}.get(haptics, '')
         self.cx.add_init_script(init); self.cx.add_init_script('try { ' + CLOCK % (off * 1000, off * 1000) + ' } catch { }')
+        if not news: self.cx.add_init_script('window.__quiet = true;')
         if app: self.cx.add_init_script(SAFE_AREAS)
         self.cx.route(re.compile(r'^https://fonts\.(googleapis|gstatic)\.com/'), font)
         if mock: self.cx.route('https://api.chess.com/**', self._api); self.cx.route('https://images.chesscomfiles.com/**', lambda r: r.fulfill(path=str(ROOT / 'icons' / 'icon-192.png')))

@@ -155,6 +155,9 @@ def train(w):
     w.screen('first time', lambda: w.go('train', 0), 'Ask the four questions in order')
     for k, t in {'loop': 'Ask them in this order', 'filter': 'Mix leans toward', 'q-safe': 'What does their', 'q-free': 'Is anything of theirs', 'q-force': 'Do you have a strong', 'q-plan': 'Give a quiet move a job'}.items(): w.about(k, t)
     w.screen('the menu', lambda: p.locator('#filter').click(), 'Mistakes'); p.keyboard.press('Escape'); w.wait(200)
+    w.screen('the sprint', lambda: w.choose('filter', 'sprint'), 'Start the clock'); w.screen('a sprint', lambda: w.press('Start the clock'), 'End sprint')
+    w.screen('a sprint, paused', lambda: w.js("() => import('./js/train.js').then(({ train: { sprint: s } }) => { s.left = 65e3; s.n = 128; s.stop(); })"), '128 solved so far')
+    w.screen('a sprint, over', lambda: w.js("() => import('./js/train.js').then(({ train: { sprint: s } }) => { s.lost = Object.values(s.bank).flat().slice(0, 3); s.end('Three misses.'); })"), 'See the 3 misses')
     w.screen('no mistakes waiting', lambda: w.choose('filter', 'mine'), 'No mistakes waiting'); w.press('Back to the mix')
     for k in ('safe', 'free', 'force', 'plan'): w.screen(f'only {k}', lambda: w.choose('filter', k), 'Hint'); w.ready(); w.screen(f'a hint, {k}', lambda: w.press('Hint'), 'Show me')
     # how hard it was for real people: only a puzzle has a measured rating, and the others say so
@@ -294,6 +297,9 @@ def climb(w):
     w.screen('everything open', lambda: (w.unfold('See or fix'), w.unfold('Where the positions')), 'Stockfish')
     for by, month in ('2027-08-31', 'August 2027'), ('2026-01-02', 'May 2026'):
         w.keep("store.pref('by', x)", by); w.screen(f'the calendar, {month}', lambda: p.locator('#by').click(), month); p.keyboard.press('Escape'); w.wait(200)
+    w.screen("what's new", lambda: p.locator('#whatsnew').click(), 'Show me'); w.wait(350)
+    for k in range(1, w.js("() => import('./js/news.js').then(m => m.NEWS.length)")): w.screen(f"what's new, page {k + 1}", lambda: (p.locator('#news .main').click(), w.wait(500)), 'Show me')
+    p.locator('#news .main').click(); w.wait(300)
     # the chart: [what, ratings by day, goal, by]
     up = lambda a, b, n: {f'2026-{4 + (12 + k) // 30:02}-{(12 + k) % 30 + 1:02}': round(a + (b - a) * k / n) for k in range(n + 1)}
     for what, R, goal, by in (('long way to go', up(441, 480, 30), 800, '2027-03-31'), ('a week left', up(441, 760, 30), 800, '2026-05-20'), ('one day left', up(500, 790, 30), 800, '2026-05-14'), ('one point left', up(500, 799, 30), 800, '2026-08-13'), ('too late', up(441, 640, 30), 800, '2026-05-01'),
@@ -304,6 +310,7 @@ def climb(w):
     # how the last ten games ended
     for ends, t in {'wlwldwlwlw': 'No timeouts in your last 10', 'wlwldwlwlt': 'about', 'wlttdwttlw': 'well over 200', 'wwttdwwtww': 'You lost none', 'wltttwttlt': 'Half your games'}.items():
         w.screen(f'last ten games, {ends}', lambda: w.keep(clear + "[...x].forEach((res, i) => store.put('results', 'r' + i, { d: '2026-05-13', t: 1e12 - i, res }))", ends), t)
+        got = w.js("() => [...document.querySelectorAll('#climb .ten i')].map(e => e.className.slice(2)).join('')"); check(got == ends[:10], f'last ten games, {ends}: the newest is on the left', got)
     said = w.js("() => { const c = s => getComputedStyle(document.querySelector(s)).backgroundColor.match(/\\d+/g).map(Number), [W, L, T] = ['.g-w', '.g-l', '.g-t'].map(x => c('.ten ' + x)); return [W[2] > W[0], L[0] > L[2], String(L) === String(T), document.querySelector('.tally').textContent]; }")
     check(said[:3] == [True] * 3 and said[3].startswith('2 wins8 losses (6 on time)'), 'Climb: wins are blue, losses red, on time too, and both are counted', said)
     w.about('gap', 'A game lost on time')

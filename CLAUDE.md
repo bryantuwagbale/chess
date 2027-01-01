@@ -11,7 +11,7 @@ The owner uses it only as a Home Screen app on an iPhone 17 Pro Max (iOS 27). De
 | Path | What it is |
 |---|---|
 | `index.html` | All markup and all CSS (tokens at the top of the `<style>`). |
-| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `daily.js` picks Today's five and counts the days in a row; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `puzzletry.js` does the same after a puzzle; `menu.js` the app's own menu and calendar; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
+| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `sprint.js` is the three-minute sprint and `deal.js` picks its positions; `news.js` the tour of what's new; `daily.js` picks Today's five and counts the days in a row; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `puzzletry.js` does the same after a puzzle; `menu.js` the app's own menu and calendar; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
 | `data/` | Training positions, opening book, model games. Generated offline from the Lichess open database; don't hand-edit. `openings.json` holds the positions of every named opening, for the Book label (`tools/openings.mjs` makes it from Lichess's list of openings). `r` on a puzzle is Lichess's measured rating (`tools/ratings.mjs`); on a position from a game it is only a rough difficulty for picking, never shown as a rating. |
 | `engine/` | Stockfish 18 for the game review, as published by [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPLv3, unchanged, license next to it). The 7 MB `.wasm` loads with the first review and then stays on the phone, in a cache of its own that app updates keep. |
 | `icons/`, `splash/` | App icons and iOS launch images (made by `tools/app_icon.py` and `tools/splash.py`). |
@@ -52,7 +52,7 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
 - Browser tests run as the owner's phone: 440x956 CSS px at 3x, `navigator.standalone`, 62px status bar, 34px home
   indicator (`harness.Phone`). `Phone(haptics='iphone')` makes Chromium look like iOS Safari for the tap trick,
   `'android'` records `navigator.vibrate`, `motion=False` is Reduce Motion, `app=False` is Safari's page area. Tests skip the
-  opening; `opening=True` plays it.
+  opening; `opening=True` plays it. They also skip the tour of what's new; `news=True` lets it come up.
 - `tests/browser/test_screens.py` goes through every screen with saved, made-up data that is hard on the layout: names of
   25 letters, four-digit ratings, the longest explanations. It fails on an error, a missing file, text a person can't
   read in full, or a sentence or button behind the clock or the tabs. Give a new screen, card or message a line there.
@@ -63,7 +63,7 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
   `tests/fixtures/archivo.woff2`, so text is as wide as on the phone.
 - Reviews run the real Stockfish with a hundredth of the work (`WORK` in `harness.py`, read by `js/fish.js` as `window.__work`), so
   a test doesn't wait for it. Labels from such a run mean nothing: what a label should be is tested in `tests/unit/labels.mjs`,
-  what is said about a move in `tests/unit/explain.mjs`, moves tried out in a review in `tests/unit/tries.mjs`, what Today's five picks in `tests/unit/daily.mjs`, what is said about the position before it in
+  what is said about a move in `tests/unit/explain.mjs`, moves tried out in a review in `tests/unit/tries.mjs`, what Today's five picks in `tests/unit/daily.mjs`, what the sprint deals in `tests/unit/sprint.mjs`, the tour's pages in `tests/unit/news.mjs`, what is said about the position before it in
   `tests/unit/facts.mjs`, and a review as a whole in `tests/unit/review.mjs`.
 - `js/feel.js` leaves test hooks: `window.__feel` (sounds), `__buzz` (haptic kinds), `__ticks` (iPhone extra taps).
 - A test is a plain script: act, `check(condition, 'what should be true', got)`, end with `done()`. Name checks as
@@ -146,7 +146,7 @@ when asked; it isn't part of shipping.
   like Chess.com's flat style. Board arrows are flat; the blue arrow is the best move.
 - Menus are the app's own (`picker()` in `js/menu.js`), never a `<select>`, and dates use `datePicker()` there,
   never `type="date"`: the iPhone draws those in its own style.
-- Review rows are tinted softly: green for wins, red for losses. The last ten games in Climb are blue for wins and red for
+- Review rows are tinted softly: green for wins, red for losses. The last ten games in Climb run from the newest, on the left, and are blue for wins and red for
   losses, like a match history in OP.GG; a clock marks a loss on time.
 
 **Motion**
@@ -170,6 +170,10 @@ when asked; it isn't part of shipping.
   reviewed games (`MATCH` in `js/daily.js`), and a challenge above your level. It is kept in `prefs.day`, so closing the app goes on with
   the same five. Why a position was picked is only said after the answer: before it, that would give the question away. One missed
   day a week doesn't break the days in a row. After it, Train is the mix, where one in five is about those causes too.
+- Sprint (`js/sprint.js`): three minutes, three misses, easy ones first, against your own best (`prefs.sprint`). It never changes levels,
+  mistakes, or the days in a row, because speed rewards guessing. Leaving the app or the tab stops the clock, and it goes on with another position.
+- What's new (`js/news.js`): a tour that comes up once after an update, and stays in Climb under Settings. **Every change the owner can see
+  gets a page there, in the same commit**: at the top, next number, a title and two short sentences, a small picture made of real parts.
 - Train: five positions a set, four questions (Safe? Free? Force? Plan?) as chips that open a sheet explaining them.
 - After a puzzle any piece can be moved, for either side, with labels and reasons as in a review (`js/puzzletry.js`). The next move of
   the line steps forward, and the puzzle's answer always comes out as Best. Tries count for nothing. After a miss the board stays
