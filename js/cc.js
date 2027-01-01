@@ -41,7 +41,7 @@ export function ccLoad(user) {
       for (const g of mo.games || []) {
         if (g.rules !== 'chess' || g.time_class !== 'rapid' || g.rated === false || !g.white || !g.black) continue;
         const me = ccName(g.white.username) === n ? g.white : ccName(g.black.username) === n ? g.black : null;
-        if (me && me.rating) games.push({ t: +g.end_time * 1000, r: me.rating, res: ccRes(me.result) });
+        if (me && me.rating && me.result !== 'aborted') games.push({ t: +g.end_time * 1000, r: me.rating, res: ccRes(me.result) });
       }
       if (games.length >= 80) break;
     }

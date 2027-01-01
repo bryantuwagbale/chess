@@ -24,18 +24,19 @@ document.addEventListener('visibilitychange', () => { paused = true; }); addEven
 export const week = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.setDate(d.getDate() - DAYS); }; // the start of the day a week ago
 const month = t => new Date(t).toISOString().slice(0, 7).replace('-', '/'); // the way Chess.com files its games: 2026/05
 const tag = (pgn, t) => (new RegExp(`\\[${t} "([^"]*)"`).exec(pgn) || [0, ''])[1], link = pgn => tag(pgn, 'Link').split('/').pop();
+const off = pgn => tag(pgn, 'Result') === '*'; // stopped before it counted: nobody won or lost
 const half = pgn => (pgn.match(/\[%clk/g) || []).length || 2 * (pgn.match(/\d+\. /g) || []).length;
 
 // A game the way Chess.com's lists have it.
 function listed(g, u) {
-  const w = ccName(g.white && g.white.username) === u, b = ccName(g.black && g.black.username) === u; if ((!w && !b) || g.rules !== 'chess' || !g.pgn) return null;
+  const w = ccName(g.white && g.white.username) === u, b = ccName(g.black && g.black.username) === u; if ((!w && !b) || g.rules !== 'chess' || !g.pgn || off(g.pgn)) return null;
   const my = w ? g.white : g.black, them = w ? g.black : g.white, r = my.result, A = g.accuracies;
   const kind = r === 'win' ? 'w' : DRAWN.test(r || '') ? 'd' : r === 'timeout' ? 't' : r === 'abandoned' ? 'a' : 'l';
   return { id: g.uuid || link(g.pgn) || g.url, pgn: g.pgn, end: g.end_time * 1000, tc: g.time_class, clock: g.time_control, kind, vs: them.username, vr: them.rating || 0, n: half(g.pgn), ...(A && A.white >= 0 && A.black >= 0 ? { acc: [A.white, A.black] } : {}) }; // only games someone reviewed on Chess.com carry accuracies
 }
 // The same out of the text file, where everything is in tags.
 function written(pgn, u) {
-  const T = t => tag(pgn, t), w = ccName(T('White')) === u; if ((!w && ccName(T('Black')) !== u) || T('Variant') || T('FEN') || !link(pgn)) return null;
+  const T = t => tag(pgn, t), w = ccName(T('White')) === u; if ((!w && ccName(T('Black')) !== u) || T('Variant') || T('FEN') || !link(pgn) || off(pgn)) return null;
   const how = T('Termination'), kind = T('Result') === '1/2-1/2' ? 'd' : (T('Result') === '1-0') === w ? 'w' : /on time/.test(how) ? 't' : /abandon/.test(how) ? 'a' : 'l', c = T('TimeControl'), [base, more] = c.split('+'), secs = +base + 40 * (more || 0);
   return { id: link(pgn), pgn, end: Date.parse(`${T('EndDate').replace(/\./g, '-')}T${T('EndTime').slice(0, 8)}Z`) || Date.now(), tc: /\//.test(c) ? 'daily' : secs < 180 ? 'bullet' : secs < 600 ? 'blitz' : 'rapid', clock: c, kind, vs: T(w ? 'Black' : 'White'), vr: +T(w ? 'BlackElo' : 'WhiteElo') || 0, n: half(pgn) };
 }

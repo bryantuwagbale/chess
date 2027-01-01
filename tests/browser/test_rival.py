@@ -2,15 +2,18 @@
 import sys; from pathlib import Path; sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 from harness import *
 
-ph = Phone(haptics='iphone', today='2026-12-20T15:00:00'); p = ph.p; F = 'Rocky_Rook'; ph.chess.friend(F); ph.go('train', 1200)
+ph = Phone(haptics='iphone', today='2026-12-20T15:00:00'); p = ph.p; F = 'Rocky_Rook'; ph.chess.friend(F); ph.chess.play(0.02, 1); g = ph.chess.games[-1]  # a game that Chess.com stopped: nobody won
+for s in ('white', 'black'): g['pgn'] = g['pgn'].replace(f'"{g[s]["username"]}"', f'"{F if g[s]["username"] != USER else USER}"'); g[s]['username'] = F if g[s]['username'] != USER else USER; g[s]['result'] = 'aborted'
+g['pgn'] = re.sub(r'\[Result "[^"]*"\]', '[Result "*"]', g['pgn']); off = g; ph.go('train', 1200)
 ph.choose('filter', 'rival'); ph.wait(500); check('Who do you want to beat' in ph.ask(), 'without a rival Train asks for one', ph.ask())
 ph.js("() => import('./js/store.js').then(m => m.store.pref('user', 'testplayer'))"); ph.tap_el(p.locator('#panel button', has_text='Choose a rival'), 2500); check('One player you want to beat' in ph.text('#review'), 'and leads to the page', ph.text('#review')[:200])
 ph.tap_el(p.locator('#review .back'), 2000); check('Who do you want to beat' in ph.text('#rival'), 'Review has a row for it', ph.text('#rival')); ph.tap_el(p.locator('#rival'), 900)
 s = p.locator('#review .row', has_text='met most'); check(F in s.inner_text(), 'the player you meet most is suggested', s.inner_text()); ph.tap_el(s, 1200)
 R = lambda code: ph.js("() => import('./js/rival.js').then(({ rival }) => (%s))" % code)
-check(ph.until("() => import('./js/rival.js').then(({ rival }) => !!rival.saved().full)", 8000, 50), 'every month is looked through'); n = len([g for g in ph.chess.games if F in (g['white']['username'], g['black']['username'])])
+check(ph.until("() => import('./js/rival.js').then(({ rival }) => !!rival.saved().full)", 8000, 50), 'every month is looked through'); n = len([g for g in ph.chess.games if g is not off and F in (g['white']['username'], g['black']['username'])])
 check(R('rival.games().length') == n and R("rival.games().every(e => e.vs === 'Rocky_Rook')"), f'all {n} games against them are found, and no others', R('rival.games().length'))
 check(ph.until("() => import('./js/rival.js').then(({ rival }) => !rival.pending().length)", 60000, 200), 'the newest 20 get reviewed', R('rival.pending().length')); ph.wait(500); t = ph.text('#review')
+check(off['url'].split('/')[-1] not in R('rival.games().map(e => e.rid).join()'), 'a game that was stopped counts as nothing')
 check('The newest 20 are reviewed' in t and 'How Rocky_Rook plays' in t and 'The biggest leak' in t and 'How to beat them' in t, 'the page says why they win, how they play and what to do', t[:500]); ph.shot('rival'); asked = len([h for h in ph.hits if 'games/2026' in h])
 won = sum((g['white'] if g['white']['username'] == USER else g['black'])['result'] == 'win' for g in ph.chess.games if F in (g['white']['username'], g['black']['username'])); check(f'{won} wins' in t, 'the score is right', [won, t[:60]])
 e = p.locator('#review .row.key').first; e.scroll_into_view_if_needed(); ph.wait(200); y = ph.js('() => scrollY'); ph.tap_el(e, 900); check(p.locator('#stage:not([hidden])').count() == 1 and 'You:' in ph.ask(), 'an example opens the game at that move', ph.ask())
