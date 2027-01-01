@@ -10,17 +10,20 @@ export const signed = n => n > 0 ? '+' + n : n < 0 ? '\u2212' + -n : 'Even';
 const spoken = n => n > 0 ? `Material: you are up ${n}` : n < 0 ? `Material: you are down ${-n}` : 'Material is even';
 
 export class Story {
-  // o: { steps, at, title, tone, flip, buttons, small, wait }
+  // o: { steps, at, title, tone, flip, buttons, small, wait, play }. play: pieces can be moved, and the owner of the stage gets the move
   constructor(o) { this.o = o; this.live = true; this.i = -1; this.seen = 0; this.key = e => this.onKey(e); document.addEventListener('keydown', this.key); }
   stop() { this.live = false; document.removeEventListener('keydown', this.key); if (stage.scrubber) stage.scrub(null); }
   onKey(e) {
-    if (!this.live || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+    if (!this.live || this.paused || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); this.go(this.i + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); this.go(this.i - 1); }
   }
+  // Something else is on the stage for a while. A longer line that arrives meanwhile is kept for later.
+  pause() { this.paused = true; stage.scrub(null); }
+  resume() { this.paused = false; this.build(); this.go(this.i, true); stage.bring(false); stage.scrub(d => this.go(this.i + d)); }
   show() { this.build(); this.go(this.o.at ?? 1, true); rise($('#panel')); stage.bring(false); stage.scrub(d => this.go(this.i + d)); }
   // a longer line arrived: keep the step the reader is on
-  extend(steps) { if (!this.live) return; this.o.steps = steps; this.o.wait = false; this.go(Math.min(this.i, steps.length - 1), true); }
-  retitle(t) { if (!this.live || !t || t === this.o.title) return; this.o.title = t; this.el.title.textContent = t; }
+  extend(steps) { if (!this.live) return; this.o.steps = steps; this.o.wait = false; if (!this.paused) this.go(Math.min(this.i, steps.length - 1), true); }
+  retitle(t) { if (!this.live || !t || t === this.o.title) return; this.o.title = t; if (!this.paused) this.el.title.textContent = t; }
   // swap to another line in place (your game's move vs the better one)
   set(o) { if (!this.live) return; Object.assign(this.o, o); this.seen = 0; this.i = -1; this.build(); this.go(this.o.at ?? 1, true); }
 
@@ -40,7 +43,7 @@ export class Story {
     const S = this.o.steps, n = S.length - 1; i = Math.max(0, Math.min(n, i));
     if (!this.live || (i === this.i && !force)) return;
     this.i = i; this.seen = Math.max(this.seen, i); const s = S[i], E = this.el;
-    stage.board.show(new Board(s.fen), { flip: this.o.flip, last: s.last || [] }); stage.board.arrows(s.arrows || []); stage.ask(s.head);
+    const b = new Board(s.fen); stage.board.show(b, { flip: this.o.flip, last: s.last || [] }); if (this.o.play) stage.board.allow(s.mate ? -1 : b.turn); stage.board.arrows(s.arrows || []); stage.ask(s.head);
     const said = s.mate ? (s.me ? 'Checkmate: you win' : 'Checkmate: you lose') : spoken(s.mat); E.mat.textContent = s.mate ? 'Mate' : signed(s.mat); E.mat.setAttribute('aria-label', said); E.mat.title = said;
     E.detail.replaceChildren(...[s.text, s.bold && h('strong', {}, s.bold)].filter(Boolean).flatMap((x, k) => k ? [' ', x] : [x]));
     E.back.disabled = i === 0; E.fwd.disabled = i === n; E.fwd.classList.toggle('more', this.seen < n);

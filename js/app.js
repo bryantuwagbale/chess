@@ -38,7 +38,7 @@ for (const a of document.querySelectorAll('nav a')) a.addEventListener('click', 
 const rating = () => { const r = store.list('ratings').sort((a, b) => (a.d + (a.t || 0)) < (b.d + (b.t || 0)) ? -1 : 1).pop(); $('#now').textContent = r ? `${r.r} now` : ''; const name = 'Chess Trainer'; if ($('#brand').textContent !== name) { $('#brand').textContent = name; document.title = name; } };
 store.on(w => {
   if (w === 'ratings' || w === 'results' || w === 'state' || w === 'sync') { rating(); if (climb.on) climb.draw(); }
-  if (w === 'state' && cur === train && $('#filter') && document.activeElement !== $('#filter')) train.tools();
+  if (w === 'state' && cur === train && $('#filter')) train.tools();
   if (w === 'app' && cur === play && !play.g) play.enter(); if (w === 'reviews' && cur === review) review.changed();
 });
 document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap' }));

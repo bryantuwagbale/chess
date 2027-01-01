@@ -17,11 +17,11 @@ import { fish } from './fish.js';
 import { sync } from './sync.js';
 
 export const evalText = cp => { const m = 30000 - Math.abs(cp); return m < 1000 ? (m < 1 ? 'Mate' : `${cp > 0 ? '+' : '\u2212'}M${Math.ceil(m / 2)}`) : Math.abs(cp) < 15 ? 'Even' : `${cp > 0 ? '+' : '\u2212'}${(Math.abs(cp) / 100).toFixed(1)}`; };
-const btn = (t, act, ic, main) => { const e = h('button', { type: 'button', class: [main ? 'main' : '', ic ? 'ib' : ''].filter(Boolean).join(' '), onclick: act }, ic ? icon(ic) : null, t); return main ? tactile(e) : e; };
+export const btn = (t, act, ic, main) => { const e = h('button', { type: 'button', class: [main ? 'main' : '', ic ? 'ib' : ''].filter(Boolean).join(' '), onclick: act }, ic ? icon(ic) : null, t); return main ? tactile(e) : e; };
 
 export class GameView {
   // o: back() to the summary, practice() the positions made from this game, at: where to start
-  constructor(rec, { back, practice, at = 1 }) { this.r = rec; this.back = back; this.practice = practice; this.g = reader(rec); this.n = this.g.n; this.i = Math.max(0, Math.min(this.n, at)); this.key = e => this.onKey(e); this.off = null; /* the moves you try, once you leave the game */ this.seen = new Map(); this.live = false; }
+  constructor(rec, { back, practice, at = 1 }) { this.r = rec; this.back = back; this.practice = practice; this.g = reader(rec); this.n = this.g.n; this.i = Math.max(0, Math.min(this.n, at)); this.key = e => this.onKey(e); this.off = null; /* the moves you try, once you leave the game */ this.seen = new Map(); this.live = false; this.exit = 'Back to the game'; }
   show() {
     this.hush(); document.addEventListener('keydown', this.key); this.live = true; if (this.off) sync.hold(true);
     stage.loop(null, false); stage.walk(null); stage.tools([]); this.build(); this.go(this.i, true); stage.scrub(d => this.go(this.i + d));
@@ -75,7 +75,7 @@ export class GameView {
     ask.replaceChildren(h('span', { class: 'mv' }, m ? [h('b', {}, c ? [badge(c), KIND[c][0]] : [h('span', { class: 'kb', 'data-k': 'wait', 'aria-hidden': 'true' }, icon(lost ? 'help' : 'troubleshoot')), lost ? 'No label' : 'Checking']), h('small', {}, `${g.full[k]}${g.turn[k] === BLACK ? '\u2026' : '.'} ${mine ? 'You' : 'They'}: ${told(new Board(g.fen[k]), m)}`)] : [h('b', {}, 'The start'), h('small', {}, `You have the ${g.me === BLACK ? 'black' : 'white'} pieces.`)]), chip);
     E.detail.replaceChildren(...(s ? [h('p', {}, s.why, g.like(k) && [' ', h('span', { class: 'like' }, g.like(k))], s.better && ' ' + s.better)] : m ? [h('p', {}, lost ? 'The engine did not answer. Take the move back and try again.' : fish.state === 'ready' ? '\u00a0' : 'Loading the review engine.')] : [h('p', {}, 'Tap \u203a to go through the game, or drag along the graph. Move any piece to try something else.')]));
     E.graph.at(off ? off.at : i); E.back.disabled = i === 0; E.fwd.disabled = i === g.n; const set = (e, t) => { if (e.dataset.t !== t) { e.dataset.t = t; e.replaceChildren(t, ...[...e.children].filter(x => x.classList.contains('hx'))); } };
-    if (off) { set(E.why, 'Best reply'); set(E.next, 'Back to the game'); E.why.hidden = !new Board(g.fen[i]).legal().length; E.why.disabled = !c || !g.bm[i]; return; }
+    if (off) { set(E.why, 'Best reply'); set(E.next, this.exit); E.why.hidden = !new Board(g.fen[i]).legal().length; E.why.disabled = !c || !g.bm[i]; return; }
     set(E.why, 'See why'); E.why.disabled = false; E.why.hidden = !(m && 'IMSX!RT'.includes(c) && this.lines(k).length);
     set(E.next, this.ahead(i) >= 0 ? 'Next key move' : (this.r.tp || []).length ? `Practice ${this.r.tp.length}` : 'Done');
   }

@@ -24,6 +24,8 @@ NAMES = {  # name used in the app -> file in the package
     'star': 'star-fill', 'thumb_up': 'thumb_up-fill', 'menu_book': 'menu_book-fill', 'query_stats': 'query_stats',
     # more games in the Review list
     'expand_more': 'keyboard_arrow_down', 'expand_all': 'keyboard_double_arrow_down', 'history': 'history',
+    # the menu in Train
+    'shuffle': 'shuffle',
     # streaks
     'local_fire_department': 'local_fire_department-fill',
 }

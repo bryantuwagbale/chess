@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="f1574d2167">
+<meta name="app-version" content="a435cc5970">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -88,8 +88,13 @@ main>section{scroll-margin-top:100vh} /* a tab link (#plans) must not scroll its
 .rt{color:var(--soft);font-weight:500}
 #tools{display:flex;align-items:center;gap:4px;margin-left:auto}
 .tag{font-size:14px;color:var(--soft);font-weight:550}
-.pick{position:relative}.pick::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}.pick select{appearance:none;background:var(--raise);border:0;border-radius:10px;min-height:44px;padding:0 32px 0 14px;font-size:16px;font-weight:600}
-.pick option{background:var(--deep);color:var(--ink)}
+/* The app's own menu (js/menu.js) */
+.picker.picker{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px 0 14px;border:0;border-radius:10px;background:var(--raise);font-size:16px;white-space:nowrap}.picker .ic{width:22px;height:22px;transition:rotate .22s var(--e-out)}.picker[aria-expanded=true] .ic{rotate:180deg}
+.menu{position:fixed;inset:auto;margin:0;width:232px;max-width:none;padding:6px;border:1px solid #ffffff1a;border-radius:16px;background:#262b35e0;-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);color:var(--cink);box-shadow:inset 0 1px 0 #ffffff0d,0 18px 44px #000000a6;transform-origin:calc(100% - 40px) 0;opacity:0;transform:translateY(-6px) scale(.96);transition:opacity .14s linear,transform .26s var(--e-out)}
+.menu.in{opacity:1;transform:none}.menu.out{transition-duration:.14s}.menu::backdrop{background:#0000004d;opacity:0;transition:opacity .16s linear}.menu.in::backdrop{opacity:1}
+.menu button[role=option]{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:10px;font-size:17px;font-weight:600;text-align:left;outline-offset:-3px}
+.menu button .ic{width:22px;height:22px;flex:none;fill:var(--csoft)}.menu button span{flex:1}.menu button small{font-size:15px;font-weight:600;color:var(--csoft);font-variant-numeric:tabular-nums}
+.menu button[aria-selected=true]{background:#aab2ff24;color:var(--go)}.menu button[aria-selected=true] .ic{fill:var(--go)}
 #ask{padding:0 14px;font-size:19px;line-height:1.28;font-weight:650;min-height:49px;display:flex;align-items:flex-end;text-wrap:pretty}
 .board{position:relative;width:min(100%,max(288px,calc(100vh - 330px - var(--sab) - var(--sat) - var(--lift))));width:min(100%,max(288px,calc(100svh - 330px - var(--sab) - var(--sat) - var(--lift))));aspect-ratio:1;margin:0 auto;user-select:none;-webkit-user-select:none}
 .board:not(.mini){overflow:hidden;overflow:clip}.board.live{touch-action:none}
@@ -295,7 +300,6 @@ button.info .ic{width:24px;height:24px}
 @keyframes mark{from{opacity:0;scale:.4}}
 #panel[data-tone=good] h2::before,#panel[data-tone=bad] h2::before{content:"";display:inline-block;width:22px;height:22px;margin-right:7px;vertical-align:-3px;background:#86d9a3;-webkit-mask:var(--i-ok) center/contain no-repeat;mask:var(--i-ok) center/contain no-repeat}
 #panel[data-tone=bad] h2::before{background:#ff8b7c;-webkit-mask-image:var(--i-bad);mask-image:var(--i-bad)}
-.pick::after{width:22px;height:22px;border:0;transform:translateY(-50%);right:9px;background:var(--ink);-webkit-mask:var(--i-more) center/contain no-repeat;mask:var(--i-more) center/contain no-repeat}
 /* The four questions: tappable chips with their icons; a check replaces the icon once handled */
 #loop li[data-q]>button{all:unset;position:relative;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:100%;min-height:30px;cursor:pointer;border-radius:8px}
 #loop li[data-q]>button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
@@ -377,8 +381,8 @@ button.info .ic{width:24px;height:24px}
 .work .ask{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;font-size:18px;line-height:1.35;font-weight:650}
 .work .ask .ic{width:28px;height:28px;fill:var(--go)}
 /* Move by move. The first row belongs to the move: its label, the move in words, the score */
-#stage:has(#panel.game) .rail{display:none}
-@media(max-width:859px){#stage:has(#panel.game){padding:0 0 6px}} /* so that board, text and graph fit on one screen */
+#stage:has(#panel.game:not(.tries)) .rail{display:none}
+@media(max-width:859px){#stage:has(#panel.game:not(.tries)){padding:0 0 6px}} /* so that board, text and graph fit on one screen */
 #ask .mv{display:grid;gap:1px;flex:1}
 #ask:has(.mv){align-items:center;gap:12px}
 #ask .mv b{display:flex;align-items:center;gap:8px;line-height:1.25}
@@ -391,6 +395,8 @@ button.info .ic{width:24px;height:24px}
 #panel.game:not(.story) .acts{display:grid;grid-template-columns:50px 1fr 1.3fr;gap:10px;margin-top:10px}
 #panel.game:not(.story) .acts .home{padding:0;display:grid;place-items:center}
 #panel.game:not(.story) .acts button[hidden]+.main{grid-column:2/4}
+/* tries after a puzzle: the set and the picker stay, so the board does too */
+#panel.tries:not(.story) .acts{grid-template-columns:1fr 1.3fr}#panel.tries:not(.story) .acts button[hidden]+.main{grid-column:1/3}#panel .trying{flex:1;text-align:center;font-size:15px;color:var(--csoft)}
 /* On the board, a key move's label sits on the corner of its square, and the two squares of the move take its colour */
 .sticker{position:absolute;width:6.8%;height:6.8%;translate:-50% -50%;box-shadow:0 1px 5px #000a}
 .sticker .ic{width:64%;height:64%}

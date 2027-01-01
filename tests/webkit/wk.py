@@ -42,6 +42,7 @@ def phone(w=440, h=956, hash=''):
     from selenium.webdriver.webkitgtk.service import Service
     if not os.environ.get('DISPLAY'):
         subprocess.Popen(['Xvfb', ':99', '-screen', '0', '1400x1200x24'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); os.environ['DISPLAY'] = ':99'; time.sleep(1.2)
+    for k in ('WEBKIT_SKIA_ENABLE_CPU_RENDERING', 'WEBKIT_DISABLE_COMPOSITING_MODE'): os.environ.setdefault(k, '1')  # the software graphics driver crashes on some cloud machines (an instruction their processor lacks)
     o = Options(); o.binary_location = BROWSER; o.add_argument('--automation'); o.add_argument(f'--user-agent={IPHONE_UA}')
     d = webdriver.WebKitGTK(options=o, service=Service(DRIVER)); d.set_window_size(max(w + 120, 520), h + 160)
     d.get(f'http://127.0.0.1:{_serve()}/_wrap?w={w}&h={h}&hash={hash}'); time.sleep(.4); d.switch_to.frame('f')

@@ -3,6 +3,8 @@ import { Board, BLACK, P, K, VAL, NAMES, mFrom, mTo, mCap, uci, say, sqName } fr
 import { threats, threatText, gains, freeText, planOf, lossText, list, told, whyWinnable, CAUSES } from './coach.js';
 import { buildSteps, settle, withTail, lineTally, fixText } from './line.js';
 import { Story } from './story.js';
+import { PuzzleTry } from './puzzletry.js';
+import { picker, set } from './menu.js';
 import { think } from './think.js';
 import { store, today } from './store.js';
 import { plan as makeDay, run, weak, match, said, from } from './daily.js';
@@ -18,6 +20,7 @@ export const Q = {
   safe: ['Safe?', 'Their last move attacks something. Find it before you plan anything.'], free: ['Free?', 'Something of theirs has no real guard. Scan every piece.'],
   force: ['Force?', 'Look at every check, then every capture. One of them is strong.'], plan: ['Plan?', 'Nothing of yours can be taken for free. Give a quiet move a job: a pawn break, a better square, an open file.']
 };
+const ICON = { safe: 'shield', free: 'redeem', force: 'swords', plan: 'route' };
 const FILES = { plan: ['plan'], safe: ['safe'], free: ['free', 'hang'], force: ['force'] }, bank = {}; let loading = null;
 const get = n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(n); return r.json(); });
 export function loadBank() { return loading ||= Promise.all(Object.entries(FILES).map(([t, f]) => Promise.all(f.map(get)).then(a => { bank[t] = a.flat(); }))).catch(e => { loading = null; throw e; }); }
@@ -69,7 +72,7 @@ export function tacticText(rep, b, m) { // b before the winning move
 export class Rep {
   constructor(rep, { done, title = '', tail = 'Your move.', skip = true, why = '', note = '', scored = null } = {}) { this.pick = why; /* why it was picked, said after the answer: before it, that would give it away */ this.note = note; this.scored = scored; this.rep = rep; this.done = done; this.title = title; this.tail = tail; this.skip = skip; this.hints = 0; this.first = null; this.live = true; this.wrong = 0; this.story = null; this.view = 0; }
   leave() { this.live = false; this.hush(); }
-  hush() { if (this.story) { this.story.stop(); this.story = null; } }
+  hush() { if (this.tries) { this.tries.stop(); this.tries = null; } if (this.story) { this.story.stop(); this.story = null; } }
   async start() {
     const r = this.rep, b = new Board(r.f); this.seq = r.sol ? r.sol.split(' ') : null; this.k = 0; this.ok = r.ok ? parseOk(r.ok) : null; this.played = [];
     const lm = r.l ? b.find(r.l) : 0, hero = lm ? b.turn ^ 8 : b.turn; this.hero = hero; this.them = hero === BLACK ? 'White' : 'Black';
@@ -94,7 +97,17 @@ export class Rep {
   score(v) { if (this.first !== null) return; this.first = v; const r = this.rep; store.act({ k: 'rep', id: r.id, t: r.t, r: r.r || 650, ok: v }); if (this.scored) this.scored(v); }
   // The level for this kind of question moved: float the change off its chip, +12 in green or -8 in red.
   react(t, lv0) { const d = Math.round(store.S.lv[t] - lv0); if (d) floatUp(document.querySelector(`#loop li[data-q="${t}"]`), `${d > 0 ? '+' : '−'}${Math.abs(d)}`, d > 0 ? 'good' : 'bad'); }
+  // ---- after the answer: any move can be tried, for either side. The next move of the line steps forward.
+  onTry(m) {
+    const st = this.story, { play, steps } = st.o, i = st.i, u = uci(m); if (steps[i + 1] && steps[i + 1].u === u) return st.go(i + 1);
+    const mv = [...play.pre, ...steps.slice(1, i + 1).map(s => s.u)]; st.pause(); if (!store.S.prefs.tried) store.pref('tried', 1);
+    this.tries = new PuzzleTry({ id: this.rep.id, me: this.hero === BLACK ? 'b' : 'w', st: play.st, mv: mv.join(' '), bm: [...mv.map(() => '-'), this.answer(steps[i].fen) || '-'].join(' ') }, { seen: play.seen, back: () => { this.tries = null; st.resume(); stage.loop(...this.lit); } });
+    this.tries.start(m);
+  }
+  // The right move in a position of the exercise, so that a try of it is never called second best.
+  answer(fen) { const b = new Board(this.home); for (const [i, u] of (this.seq || [this.rep.best]).entries()) { if (!(i % 2) && b.fen() === fen) return u; b.play(u); } return ''; }
   async onMove(m) {
+    if (this.tries) return this.tries.onMove(m); if (this.story && this.story.o.play) return this.onTry(m);
     if (this.busy) return; this.busy = true; const b = this.b, u = uci(m), r = this.rep; stage.board.allow(-1);
     const before = b.fen(), ctx = { ...this.now, at: this.played.length }, job = planOf(b, m); let verdict;
     if (this.seq) { b.make(m); const mate = b.inCheck() && !b.legal().length; b.unmake(); verdict = u === this.seq[this.k] || mate ? 1 : 0; if (mate) this.k = this.seq.length - 1; }
@@ -152,7 +165,7 @@ export class Rep {
     let why = L ? lossText(new Board(before), new Board(before).find(u), L.pv, -L.score) : ''; if (/takes over/.test(why) && (r.t === 'free' || r.t === 'force')) why = '';
     const lead = [T && threatText(x, T, this.them), why || (!T && (r.t === 'force' || r.t === 'free') ? Q[r.t][1] : '')].filter(Boolean).join(' ');
     const title = r.t === 'plan' ? 'That gives something up.' : r.t === 'safe' ? 'Their threat still works.' : 'Something was better.';
-    this.tell({ pos: before, line: settle(before, [u, ...(L ? L.pv : [])]), title, tone: 'bad', ctx, lit: [r.t], done: false, buttons: [{ t: 'Try again', main: true, act: () => this.again(before, ctx) }, { t: 'Show me', act: () => { this.hush(); this.b = new Board(before); this.played.length = ctx.at; this.now = { last: ctx.last, head: ctx.head }; this.reveal(); } }], edit: S => {
+    this.tell({ pos: before, line: settle(before, [u, ...(L ? L.pv : [])]), title, tone: 'bad', ctx, lit: [r.t], done: false, play: false /* its answer would be one try away */, buttons: [{ t: 'Try again', main: true, act: () => this.again(before, ctx) }, { t: 'Show me', act: () => { this.hush(); this.b = new Board(before); this.played.length = ctx.at; this.now = { last: ctx.last, head: ctx.head }; this.reveal(); } }], edit: S => {
       const s1 = S.steps[1], s2 = S.steps[2], n = S.steps.length - 1; if (!s1) return; s1.text = lead || s1.text; s1.arrows = s2 ? [[s2.last[0], s2.last[1], 'bad']] : []; if (S.sum.text && n > 1) S.steps[n].bold = S.sum.text;
     } });
   }
@@ -172,14 +185,17 @@ export class Rep {
   }
 
   // ---- the story on the stage
-  tell({ pos, line, at = 1, title, tone = '', ctx, buttons, small = '', lit, done = true, edit }) {
+  tell({ pos, line, at = 1, title, tone = '', ctx, buttons, small = '', lit, done = true, play = true, edit }) {
     const S = buildSteps(pos, line, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); if (edit) edit(S); this.fit(S); if (small && small === this.pick && S.steps.some(s => `${s.text} ${s.bold || ''}`.length > 165)) small = ''; // a long explanation has no room for the reason of the pick
-    this.hush(); this.story = new Story({ steps: S.steps, at: Math.min(at, S.steps.length - 1), title, tone, flip: this.hero === BLACK, buttons, small });
+    small = this.hinted(S, small, play && tone !== 'bad');
+    this.hush(); this.story = new Story({ steps: S.steps, at: Math.min(at, S.steps.length - 1), title, tone, flip: this.hero === BLACK, buttons, small, play: play && this.from(pos) });
     this.lights(S, lit, done); this.story.show(); return S;
   }
+  from(pos) { const r = this.rep; return pos === this.home && r.l ? { st: r.f, pre: [r.l], seen: new Map() } : { st: pos, pre: [], seen: new Map() }; } // where a try starts reading: their last move counts too
+  hinted(S, small, on) { return small || !on || store.S.prefs.tried || S.steps.some(s => `${s.text} ${s.bold || ''}`.length > 165) ? small : 'Move any piece to try something else.'; } // until you have tried it once
   // A card has room for about four lines. When a position from your own game needs more, what your move led to is left out: the button "Your game's move" shows it.
   fit(S) { const { src, why } = this.rep; if (src && why) for (const s of S.steps) if (s.text.length > 185) s.text = s.text.replace(` ${why}`, ''); return S; }
-  lights(S, lit, done) { const q = new Set([...(lit || [this.rep.t]), ...S.hot]); if (S.steps.some(s => s.me && s.chk)) q.add('force'); const a = ['safe', 'free', 'force', 'plan'].filter(k => q.has(k)); stage.loop(a, true, done ? a : []); }
+  lights(S, lit, done) { const q = new Set([...(lit || [this.rep.t]), ...S.hot]); if (S.steps.some(s => s.me && s.chk)) q.add('force'); const a = ['safe', 'free', 'force', 'plan'].filter(k => q.has(k)); this.lit = [a, true, done ? a : []]; if (!this.tries) stage.loop(...this.lit); }
   // one move, then what follows it. Shown at once with the move alone, then with the whole line once it is known.
   async follow({ pos, first, title, tone = '', ctx, lead, buttons, small = '', done = true }) {
     const edit = (S, L, fin) => {
@@ -191,7 +207,7 @@ export class Rep {
     const build = (L, fin) => { const S = buildSteps(pos, L.hl.length > 1 ? L.hl : L.ln, this.hero, { lead: ctx.head || 'Before your move.', last: ctx.last || [] }); edit(S, L, fin); return this.fit(S); };
     const pre = this.cached(pos, first), S0 = build(pre || { ln: [first], hl: [] }, !!pre), view = ++this.view;
     const name = S => typeof title === 'function' ? title(S) : title;
-    this.hush(); const st = this.story = new Story({ steps: S0.steps, at: 1, title: name(S0), tone, flip: this.hero === BLACK, buttons, small, wait: !pre });
+    this.hush(); const st = this.story = new Story({ steps: S0.steps, at: 1, title: name(S0), tone, flip: this.hero === BLACK, buttons, small: this.hinted(S0, small, true), wait: !pre, play: this.from(pos) });
     this.full = pre ? S0.steps : null; this.lights(S0, null, done); st.show(); if (pre) return;
     let L; try { L = await this.lineFor(pos, first); } catch { L = { ln: [first], hl: [] }; }
     if (!this.live || this.story !== st) return; const S = build(L, true); this.full = S.steps; if (view === this.view) { st.extend(S.steps); st.retitle(name(S)); this.lights(S, null, done); }
@@ -239,9 +255,10 @@ export const train = {
   leave() { this.on = false; if (this.cur) this.cur.leave(); },
   onMove(m) { this.cur && this.cur.onMove(m); },
   tools() {
-    const n = Object.keys(store.S.srs).length, o = [['day', 'Today\u2019s five'], ['mix', 'Mix'], ['safe', 'Safe?'], ['free', 'Free?'], ['force', 'Force?'], ['plan', 'Plan?'], ['mine', `Mistakes (${n})`]], f = $('#tools #filter');
-    if (f) { o.forEach(([, t], i) => { if (f.options[i].text !== t) f.options[i].text = t; }); f.value = this.filter; return; } // the same picker, so its menu can close
-    stage.tools([h('label', { class: 'pick' }, h('span', { class: 'vh' }, 'What to train'), h('select', { id: 'filter', onchange: e => { this.filter = e.target.value; this.res = []; if (this.cur) this.cur.leave(); this.cur = null; this.tools(); stage.walk(this.res); this.go(); } }, o.map(([v, t]) => h('option', { value: v, selected: v === this.filter }, t)))), info('filter')]);
+    const due = Object.keys(store.S.srs).length, q = k => ({ v: k, t: Q[k][0], ic: ICON[k] }), f = $('#tools #filter');
+    const items = [{ v: 'day', t: 'Today\u2019s five', ic: 'local_fire_department' }, { v: 'mix', t: 'Mix', ic: 'shuffle' }, q('safe'), q('free'), q('force'), q('plan'), { v: 'mine', t: 'Mistakes', ic: 'replay', n: due }];
+    if (f) return set(f, items, this.filter); // the same button, so nothing jumps
+    stage.tools([picker('filter', 'What to train', items, this.filter, v => { this.filter = v; this.res = []; if (this.cur) this.cur.leave(); this.cur = null; this.tools(); stage.walk(this.res); this.go(); }), info('filter')]);
   },
   // ---- today's five
   saved() { const D = store.S.prefs.day; return D && D.d === today() ? D : null; },

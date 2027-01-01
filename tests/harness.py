@@ -189,6 +189,10 @@ class Phone:
     def move(self, a, b):
         """Play a move the way a finger does on the phone: tap the piece, tap the square."""
         self.tap(*self.sq(a)); self.tap(*self.sq(b))
+    def choose(self, id, value):
+        """Opens one of the app's menus and chooses from it."""
+        self.p.locator('#' + id).click(); self.p.locator(f'.menu [data-v="{value}"]').click(); self.p.wait_for_selector('.menu', state='detached')
+    def chosen(self, id): return self.js("i => document.getElementById(i).value", id)
     def drag(self, a, b, steps=10):
         (x0, y0), (x1, y1) = self.sq(a), self.sq(b); m = self.p.mouse; m.move(x0, y0); m.down()
         for k in range(1, steps + 1): m.move(x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps); self.wait(16)

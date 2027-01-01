@@ -1,6 +1,6 @@
 // A line of play turned into steps: the board after each move, what the move does in plain words,
 // and the material count. Every sentence is built from facts read off the board.
-import { Board, P, N, K, VAL, NAMES, CASTLE, EP, mFrom, mTo, mCap, mPro, mFlag, sqName } from './core.js';
+import { Board, P, N, K, VAL, NAMES, CASTLE, EP, mFrom, mTo, mCap, mPro, mFlag, sqName, uci } from './core.js';
 import { gains, threats, attacked, free, because, times, planOf, list } from './coach.js';
 import { targets } from './motif.js';
 
@@ -164,7 +164,7 @@ export function buildSteps(fen, line, hero, { lead = '', last = [] } = {}) {
   ms.forEach((m, i) => {
     const me = b.turn === hero; count(m, me, hc, oc);
     const s = narrate(b, m, hero, prev, { start, after: mats[i], end, last: i === ms.length - 1 }); b.make(m); prev = m;
-    steps.push({ fen: b.fen(), last: [mFrom(m), mTo(m)], arrows: s.arrows, head: s.head, text: s.text, mat: mats[i], me, chk: b.inCheck(), mate: s.mate });
+    steps.push({ u: uci(m), fen: b.fen(), last: [mFrom(m), mTo(m)], arrows: s.arrows, head: s.head, text: s.text, mat: mats[i], me, chk: b.inCheck(), mate: s.mate });
   });
   return { steps, sum: steps[steps.length - 1].mate ? { text: '', s: '', net: 0, won: '', lost: '' } : tally(hc, oc), hot: F.hot, line: ms.length };
 }

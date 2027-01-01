@@ -11,7 +11,7 @@ The owner uses it only as a Home Screen app on an iPhone 17 Pro Max (iOS 27). De
 | Path | What it is |
 |---|---|
 | `index.html` | All markup and all CSS (tokens at the top of the `<style>`). |
-| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `daily.js` picks Today's five and counts the days in a row; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
+| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `daily.js` picks Today's five and counts the days in a row; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `puzzletry.js` does the same after a puzzle; `menu.js` the app's own menu; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
 | `data/` | Training positions, opening book, model games. Generated offline from the Lichess open database; don't hand-edit. `openings.json` holds the positions of every named opening, for the Book label (`tools/openings.mjs` makes it from Lichess's list of openings). `r` on a puzzle is Lichess's measured rating (`tools/ratings.mjs`); on a position from a game it is only a rough difficulty for picking, never shown as a rating. |
 | `engine/` | Stockfish 18 for the game review, as published by [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPLv3, unchanged, license next to it). The 7 MB `.wasm` loads with the first review and then stays on the phone, in a cache of its own that app updates keep. |
 | `icons/`, `splash/` | App icons and iOS launch images (made by `tools/app_icon.py` and `tools/splash.py`). |
@@ -144,6 +144,7 @@ when asked; it isn't part of shipping.
   `--flag #ff7a68`). Font: Archivo.
 - Icons are Google's Material Symbols (Rounded, weight 400), flat. The app icon is a flat periwinkle pawn on black,
   like Chess.com's flat style. Board arrows are flat; the blue arrow is the best move.
+- Menus are the app's own (`picker()` in `js/menu.js`), never a `<select>`: the iPhone draws that one in its own style.
 - Review rows are tinted softly: green for wins, red for losses. The last ten games in Climb are blue for wins and red for
   losses, like a match history in OP.GG; a clock marks a loss on time.
 
@@ -169,6 +170,9 @@ when asked; it isn't part of shipping.
   the same five. Why a position was picked is only said after the answer: before it, that would give the question away. One missed
   day a week doesn't break the days in a row. After it, Train is the mix, where one in five is about those causes too.
 - Train: five positions a set, four questions (Safe? Free? Force? Plan?) as chips that open a sheet explaining them.
+- After a puzzle any piece can be moved, for either side, with labels and reasons as in a review (`js/puzzletry.js`). The next move of
+  the line steps forward, and the puzzle's answer always comes out as Best. Tries count for nothing. After a miss the board stays
+  closed until Show me, or a try would give the answer away.
 - Review: the Chess.com games of the last 7 days, reviewed in the background, 10 rows at a time with a bar just above the
   tab bar (Show 10 more, Show all). Older games only load and get reviewed when the owner asks, and the app says first how
   long that takes. Paste a PGN too. A game just played goes first.

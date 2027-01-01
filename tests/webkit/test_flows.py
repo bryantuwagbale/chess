@@ -30,6 +30,14 @@ force('f65ib6o2c29'); move('f5', 'f7'); time.sleep(1.8)
 check(J("return document.querySelector('#panel h2').textContent").startswith('Something was better'), 'Train: a wrong answer says so', None)
 tap(d.find_element(By.XPATH, "//div[@id='panel']//button[normalize-space()='Try again']")); time.sleep(.4)
 check('Your move' in ask(), 'Train: Try again puts the position back', ask())
+# the app's own menu, and a move tried after the answer
+J("document.querySelector('#filter').click()"); time.sleep(.5); m = J("const m = document.querySelector('.menu').getBoundingClientRect(), b = document.querySelector('#filter').getBoundingClientRect(); return [m.top - b.bottom, m.right - b.right, m.height, getComputedStyle(document.querySelector('.menu')).opacity]")
+check(0 <= m[0] < 12 and abs(m[1]) < 2 and m[2] > 300 and m[3] == '1', 'the menu opens under its button', m); shot(d, 'webkit_menu'); J("document.querySelector('.menu').click()"); time.sleep(.4); check(J("return !document.querySelector('.menu')"), 'and closes', None)
+J("import('./js/train.js').then(({ train: { cur: c } }) => { c.hint(); c.hint(); setTimeout(() => { c.story.go(0); import('./js/core.js').then(k => c.onMove(new k.Board(c.home).legal().find(m => k.uci(m) !== c.rep.best))); }, 600); })")
+for _ in range(60):
+    time.sleep(.25)
+    if J("return !!document.querySelector('#panel.tries') && !/Checking/.test(document.querySelector('#ask').textContent)"): break
+check(J("return !!document.querySelector('#board .sticker') && /Back to the puzzle/.test(document.querySelector('#panel').textContent)"), 'a move tried after the answer gets its label', ask()); shot(d, 'webkit_try')
 force({'id': 'ptest', 't': 'force', 'f': '7k/2P4P/7K/8/8/8/Pq6/8 b - - 0 1', 'l': 'b2b1', 'sol': 'c7c8q', 'r': 700}); move('c7', 'c8'); time.sleep(.4)
 imgs = J("return [...document.querySelectorAll('.promo button')].map(b => getComputedStyle(b).backgroundImage !== 'none')")
 check(imgs == [True] * 4, 'Promotion: four pieces, each drawn', imgs); shot(d, 'webkit_promo')

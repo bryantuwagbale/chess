@@ -36,12 +36,12 @@ class Finger(T.Walk):
         """Uses one control like a finger does. Returns what looked wrong."""
         for _ in range(4):  # a review landing in the background can redraw the list before the finger is down: a finger then hits the new one
             e = self.p.evaluate_handle('p => still.find(p)', path).as_element()
-            if not e: return ['is gone before it is tapped']
+            if not e: self.wait(250); continue
             self.p.evaluate("e => e.scrollIntoViewIfNeeded()", e); self.wait(60); b = e.bounding_box()
             if b: break
+        else: return ['is gone before it is tapped']
         self.p.evaluate('e => { still.start(e); }', e)
-        if kind == 'select-one': e.select_option(index=1)
-        elif kind == 'number': e.fill('900'); self.p.keyboard.press('Tab')
+        if kind == 'number': e.fill('900'); self.p.keyboard.press('Tab')
         elif kind == 'date': e.fill('2026-11-30'); self.p.keyboard.press('Tab')
         elif kind in ('text', 'textarea'): self.p.evaluate('e => e.focus()', e)
         else: self.p.touchscreen.tap(b['x'] + b['width'] / 2, b['y'] + min(b['height'] / 2, 40))
@@ -52,7 +52,7 @@ class Finger(T.Walk):
         for path, what, kind in todo:
             try: bad += [f'tap on "{what}": {x}' for x in self.tap_on(path, kind)]
             except Exception as e: bad.append(f'"{what}" could not be tapped: ' + ' '.join(str(e).split())[:160])
-            if self.js("() => { const d = document.querySelector('dialog[open]'); if (d) d.querySelector('button').click(); return !!d; }"): self.wait(330)  # an explanation slid up: close it
+            if self.js("() => { const d = document.querySelector('dialog[open]'); if (d && d.matches('.menu')) d.click(); else if (d) d.querySelector('button').click(); return !!d; }"): self.wait(330)  # an explanation slid up: close it
             if self.here() != here: there()
         print(f'      {self.name}, {name}: {len(todo)} taps in {time.time() - t0:.0f} s', flush=True)
         check(not bad and todo, f'{self.name.capitalize()}, {name}: nothing jumps, whichever of the {len(todo)} controls you tap', bad[:8] + ([f'and {len(bad) - 8} more'] if len(bad) > 8 else []))
@@ -62,9 +62,14 @@ class Finger(T.Walk):
 LIVE = "document.querySelector('#board').classList.contains('live')"
 def train(w):
     start = lambda: w.open('train', LIVE); w.every('a new position', start)
+    def menu(): start(); w.p.locator('#filter').click(); w.wait(400)
+    w.every('the menu', menu)
     if w.used:
         def answered(): start(); w.force('l0HYYW', 0); w.ready(); [(w.play(u), w.wait(1300)) for u in ('d1d5', 'd5a8')]; w.until("() => !!document.querySelector('#panel .acts .main')", 5000, 50); w.wait(700)
         w.every('after the answer', answered)
+        JUDGED = "() => import('./js/train.js').then(({ train: { cur: c } }) => !!(c.tries && c.tries.off && c.tries.off.cl[c.tries.off.at]))"
+        def tried(): answered(); w.js("() => import('./js/train.js').then(({ train: { cur: c } }) => { c.story.go(0); })"); w.wait(300); w.move('d1', 'd2'); w.until(JUDGED, 15000, 50); w.wait(600)
+        w.every('a try after the answer', tried)
         def wrong(): start(); w.force('f65ib6o2c29', 0); w.ready(); w.play('f5f7'); w.until("() => document.querySelectorAll('#panel .acts button').length > 1", 6000, 50); w.wait(700)
         w.every('after a wrong answer', wrong)
 def plans(w):

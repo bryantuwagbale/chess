@@ -50,6 +50,11 @@ WHY = """() => fast(async look => { const { review } = await import('./js/review
 DAILY = """() => fast(async look => { const { train, Rep } = await import('./js/train.js'), cur = train.cur, get = n => fetch(`data/${n}.json`).then(r => r.json()), why = 'From your games: moved onto an attacked square.';
   cur.leave(); for (const n of ['free', 'safe', 'force', 'plan', 'hang']) for (const r of (await get(n)).slice(0, 9)) for (const show of [0, 1]) { const x = new Rep(r, { why, done() {} }); await x.start(); x.scored = null; x.first = 1; if (show) x.reveal(); else { const b = x.b, before = b.fen(), u = x.key(); x.played = [u]; if (x.seq) x.played = [...x.seq]; x.good(1, before, u, null, { ...x.now, at: 0 }); } const S = x.story; for (let i = 0; i < S.o.steps.length; i++) { S.go(i); await look(); } x.leave(); }
   train.cur = null; train.go(); await new Promise(r => setTimeout(r, 50)); })"""
+# Goes to the start of the line and plays the last move there is that isn't the answer
+TRY = """() => Promise.all([import('./js/train.js'), import('./js/core.js')]).then(([{ train: { cur: c } }, k]) => { c.story.go(0); const a = c.answer(c.home), L = new k.Board(c.home).legal().filter(m => k.uci(m) !== a); c.onMove(L[L.length - 1]); })"""
+# Every move there is in that position, with its label, and the best reply to it
+PTRIES = """() => fast(async look => { const { train: { cur: c } } = await import('./js/train.js'), { Board, uci } = await import('./js/core.js'), ready = async () => { const o = c.tries.off; await o.work; }; const L = new Board(c.home).legal(), step = Math.max(1, Math.floor(L.length / 8));
+  for (let i = 0; i < L.length; i += step) { if (c.tries) c.tries.home(); await look(); if (uci(L[i]) === c.story.o.steps[1].u) continue; c.onMove(L[i]); await look(); await ready(); await look(); c.tries.answer(); await ready(); await look(); } if (!c.tries) c.onMove(L.find(m => uci(m) !== c.story.o.steps[1].u)); await ready(); })"""
 # Moves you try in a review: from every third position the worst-sounding ones (a queen or a rook to anywhere), a few in a row, before and after their label
 TRIES = """() => fast(async look => { const { review } = await import('./js/review.js'), { Board } = await import('./js/core.js'), g = review.game; let seed = 5; const pick = n => (seed = seed * 16807 % 2147483647) % n;
   for (let i = 0; i <= g.n; i += 3) { g.leave(); g.go(i); for (let j = 0; j < 3; j++) { const L = new Board((g.off ? g.off.g : g.g).fen[g.i]).legal(); if (!L.length) break; g.onMove(L[pick(L.length)]); await look(); if (g.off) await g.off.work; await look(); } } g.leave(); g.go(1); })"""
@@ -149,8 +154,9 @@ def train(w):
 
     w.screen('first time', lambda: w.go('train', 0), 'Ask the four questions in order')
     for k, t in {'loop': 'Ask them in this order', 'filter': 'Mix leans toward', 'q-safe': 'What does their', 'q-free': 'Is anything of theirs', 'q-force': 'Do you have a strong', 'q-plan': 'Give a quiet move a job'}.items(): w.about(k, t)
-    w.screen('no mistakes waiting', lambda: p.select_option('#filter', 'mine'), 'No mistakes waiting'); w.press('Back to the mix')
-    for k in ('safe', 'free', 'force', 'plan'): w.screen(f'only {k}', lambda: p.select_option('#filter', k), 'Hint'); w.ready(); w.screen(f'a hint, {k}', lambda: w.press('Hint'), 'Show me')
+    w.screen('the menu', lambda: p.locator('#filter').click(), 'Mistakes'); p.keyboard.press('Escape'); w.wait(200)
+    w.screen('no mistakes waiting', lambda: w.choose('filter', 'mine'), 'No mistakes waiting'); w.press('Back to the mix')
+    for k in ('safe', 'free', 'force', 'plan'): w.screen(f'only {k}', lambda: w.choose('filter', k), 'Hint'); w.ready(); w.screen(f'a hint, {k}', lambda: w.press('Hint'), 'Show me')
     # how hard it was for real people: only a puzzle has a measured rating, and the others say so
     free = data('free'); hard = max(data('force'), key=lambda r: r['r'])
     for r, t in ((hard, f"Puzzle rating {hard['r']:,}"), (data('hang')[0], f"Puzzle rating {data('hang')[0]['r']:,}"), *((x, f"No puzzle rating. A player rated {x['rt']:,} {t}.") for x, t in (
@@ -164,11 +170,14 @@ def train(w):
     for i in ('f65ib6o2c29', 'fhD8JXDdV34', 'sUXjxmjV829', 'l0hLtj', 'p4eK8QZdx14'):
         w.screen(f'a wrong answer, {i}', lambda: miss(by[i]), 'Try again', STEPS); w.screen(f'the answer, {i}', lambda: w.press('Show me'), 'This one comes back later', STEPS)
     w.about('mat', 'How many points you are up or down')
+    # moves tried after the answer: a few positions of each kind, each with a good, a bad and a quiet one
+    for i in ('f5Ld93FC328', 'sUXjxmjV829', 'l0HYYW', 'p4eK8QZdx14'):
+        w.screen(f'the answer, then a try, {i}', lambda: (show(by[i]), w.press('Hint'), w.press('Show me'), w.js(TRY)), 'Back to the puzzle', PTRIES)
     w.screen('halfway through a puzzle', lambda: (show(by['l0ZBda']), w.move('g1', 'h2')), 'Now finish it')
     w.screen('pick a piece', lambda: (show(by['fOndDlzP632']), w.move('g7', 'f8')), 'Your move')
     # a position from one of your own games
     w.keep("store.S.srs = {}"); w.js(REVIEWS, [[harness.FIX[1]['pgn']], ME])
-    w.screen('a mistake of yours', lambda: (w.tab('climb'), w.tab('train'), p.select_option('#filter', 'mine')), 'Your game against')
+    w.screen('a mistake of yours', lambda: (w.tab('climb'), w.tab('train'), w.choose('filter', 'mine')), 'Your game against')
     w.screen('no rating for your own game', w.ready, 'from your own game')
     w.screen('solved it now', lambda: (w.ready(), w.play(w.js("() => import('./js/train.js').then(m => m.train.cur.rep.best)"))), 'In the game you played', STEPS)
     w.screen('what you played', lambda: w.press('Your game'), 'In your game', STEPS); w.screen('the better move', lambda: w.press('The better move'), 'Your game', STEPS)
@@ -178,7 +187,7 @@ def train(w):
     w.keep("for (let i = 0; i < 24; i++) for (const t of ['safe', 'free', 'force', 'plan']) store.act({ k: 'rep', id: 'made' + i, t, r: 1400, ok: i % 3 ? 1 : 0 }); store.pref('streak', { last: '2026-05-12', n: 364 })")
     # today's five: with reviewed games, the reasons after every answer, the end, and the next day
     w.js("() => import('./js/train.js').then(({ train: t }) => { if (t.cur) t.cur.leave(); t.cur = null; t.day = null; t.res = []; })"); w.keep("store.S.reps = 50; store.pref('day', null)")
-    w.screen("today's five", lambda: p.select_option('#filter', 'day'), 'made from your own games')
+    w.screen("today's five", lambda: w.choose('filter', 'day'), 'made from your own games')
     w.screen("today's five, every reason, answered and shown", lambda: None, 'Hint', DAILY)
     for k in range(5): w.ready(); w.press('Hint'); w.press('Show me'); w.press('Next position')
     w.screen("today's five, done", lambda: None, 'New ones tomorrow'); w.screen('five more', lambda: w.press('Five more'), 'Hint')
