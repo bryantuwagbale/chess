@@ -70,6 +70,11 @@ for (const [kind, q, why, better] of CASES) {
 }
 for (const [k, L] of Object.entries(GAME)) check(L.length >= 2 && L.every(x => /^Like .+\.$/.test(x) && x.length <= 59), `${L.length} pictures for a game: ${k}`, L.filter(x => x.length > 59));
 for (const k of Object.keys(LIKE)) check(LIKE[k].length >= 2 && LIKE[k].every(x => typeof x === 'function' || (/^Like .+[.\u201d]$/.test(x) && x.length <= 72)), `${LIKE[k].length} pictures for "${k}", each short enough`, LIKE[k].filter(x => typeof x === 'string' && x.length > 72));
+check(!Object.values(LIKE).flat().some(x => /\byour?\b/i.test(String(x))), 'pictures fit a move of either player: no "you"'); { const all = [...Object.values(LIKE), ...Object.values(GAME)].flat().filter(x => typeof x === 'string'); check(new Set(all).size === all.length, 'no picture stands for two different things'); }
+{ // losing: behind from some move on is another story than never being ahead
+  const g = (sc, res = 'l') => reader({ st: START, me: 'w', res, mv: 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5', cl: 'EEEEEEEE', sc, bm: '- - - - - - - -' }).story();
+  const a = g([0, 0, 0, 0, 0, 600, -600, 600, -600]), c = g([0, 0, 0, 0, 0, 0, 0, 0, 0]); check(/behind from move/.test(a.text) && GAME.behind.includes(a.like), `behind: ${a.text} ${a.like}`); check(/never got ahead/.test(c.text) && GAME.uphill.includes(c.like), `never ahead: ${c.text} ${c.like}`);
+}
 check(Object.keys(LIKE).filter(k => ASK[k] === undefined && !['brilliant', 'great', 'tricky', 'took'].includes(k)).length === 0, 'every kind of slip has a question to ask next time');
 check(unpack(pack(['e2e4', 'a7a8q', 'h1a8', 'b2b1n'])).join(' ') === 'e2e4 a7a8q h1a8 b2b1n', 'a packed line comes back the same');
 

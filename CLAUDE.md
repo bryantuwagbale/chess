@@ -191,7 +191,8 @@ when asked; it isn't part of shipping.
 - Labels follow Chess.com's published rules (`js/labels.js`; see Labels above). Brilliant must match Chess.com's and never
   flatter: when in doubt, it isn't one. Change a limit there only with real games to show for it.
 - Explanations are short and simple, with a picture from daily life ("Like leaving your wallet on the table"). The picture
-  goes with the fact, never in place of it.
+  goes with the fact, never in place of it, and has the same shape: the same thing goes wrong for the same reason (`LIKE` and `GAME` in
+  `js/explain.js`). Falling behind is dropping the baton, not a puzzle with pieces under the couch.
 - Climb: Chess.com username card, rating chart, goal, clock losses, levels, Settings, Backup; the build version last.
 - Play: an untimed practice bot from 500 to 1600 that errs at human rates.
 

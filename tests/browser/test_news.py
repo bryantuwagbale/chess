@@ -4,18 +4,19 @@ import sys; from pathlib import Path; sys.path[:0] = [str(Path(__file__).resolve
 from harness import *
 
 ph = Phone(haptics='iphone', news=True, opening=True); p = ph.p; ph.go('', 4000); up = lambda: p.locator('#news').count() == 1
-seen = lambda: ph.js("() => import('./js/store.js').then(m => m.store.S.prefs.news)"); N = ph.js("() => import('./js/news.js').then(m => m.NEWS.length)")
+seen = lambda: ph.js("() => import('./js/store.js').then(m => m.store.S.prefs.news)"); TITLES = ph.js("() => import('./js/news.js').then(m => m.NEWS.map(x => x.t))"); N = len(TITLES); SPRINT = TITLES.index('Three-minute sprint')
 check(not up() and seen() == N, 'someone who has just started gets no tour', seen())
 ph.js("() => import('./js/store.js').then(({ store }) => { store.act({ k: 'rep', id: 'made', t: 'safe', r: 600, ok: 1 }); store.pref('news', undefined); })"); ph.wait(300)
 p.reload(); ph.wait(900); early = up(); ph.wait(3200); check(not early and up(), 'after an update it comes up, once the opening is over', early); ph.shot('news_first')
 box = p.locator('#news').bounding_box(); check(box['y'] > 200 and abs(box['y'] + box['height'] - 956) < 2, 'as a sheet from the bottom', box)
 T = lambda: ph.js("() => { const P = document.querySelector('.n-pages'); return P.children[Math.round(P.scrollLeft / P.clientWidth)].querySelector('h2').textContent; }"); on = lambda: ph.js("() => [...document.querySelectorAll('.n-dots i')].findIndex(e => e.classList.contains('on'))")
-ph.tap_el(p.locator('#news .main'), 700); check(T() == 'Three-minute sprint' and on() == 1, 'Next turns the page', [T(), on()]); ph.shot('news_sprint')
+ph.tap_el(p.locator('#news .main'), 700); check(T() == TITLES[1] and on() == 1, 'Next turns the page', [T(), on()]); ph.shot('news_sprint')
 cdp = ph.cx.new_cdp_session(p); y = box['y'] + 150
 t = lambda k, *x: cdp.send('Input.dispatchTouchEvent', {'type': k, 'touchPoints': [{'x': a, 'y': y} for a in x]})
-t('touchStart', 380); [(t('touchMove', x), ph.wait(16)) for x in range(360, 90, -20)]; t('touchEnd'); ph.wait(900); check(on() == 2 and T() == 'Newest game first', 'and so does a swipe', [T(), on()])
+t('touchStart', 380); [(t('touchMove', x), ph.wait(16)) for x in range(360, 90, -20)]; t('touchEnd'); ph.wait(900); check(on() == 2 and T() == TITLES[2], 'and so does a swipe', [T(), on()])
 p.reload(); ph.wait(4200); check(up(), 'not closed yet: it is there again next time', None)
-ph.tap_el(p.locator('#news .main'), 700); ph.tap_el(p.locator('#news button', has_text='Show me'), 900); check(not up() and ph.chosen('filter') == 'sprint' and 'Start the clock' in ph.text('#panel'), 'Show me goes to the sprint', ph.text('#panel'))
+for k in range(SPRINT): ph.tap_el(p.locator('#news .main'), 700)
+ph.tap_el(p.locator('#news button', has_text='Show me'), 900); check(not up() and ph.chosen('filter') == 'sprint' and 'Start the clock' in ph.text('#panel'), 'Show me goes to the sprint', ph.text('#panel'))
 p.reload(); ph.wait(4200); check(not up() and seen() == N, 'once seen, it stays away', seen())
 ph.js("n => import('./js/store.js').then(m => m.store.pref('news', n))", N - 1); ph.wait(300); p.reload(); ph.wait(4200); check(up() and p.locator('.n-page').count() == 1 and ph.text('#news .main') == 'Done', 'the next update shows only what is new', p.locator('.n-page').count())
 ph.tap(200, 120, 500); check(not up() and seen() == N, 'a tap above it closes it', None)
