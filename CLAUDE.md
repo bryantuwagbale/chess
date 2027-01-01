@@ -173,7 +173,7 @@ when asked; it isn't part of shipping.
 - Sprint (`js/sprint.js`): three minutes, three misses, easy ones first, against your own best (`prefs.sprint`). It never changes levels,
   mistakes, or the days in a row, because speed rewards guessing. Leaving the app or the tab stops the clock, and it goes on with another position.
 - Your rival (`js/rival.js`): one player you want to beat (`prefs.rival`). The app looks once through the months Chess.com keeps, up to two years
-  back, and counts up to 200 games against them, reads the moves of the newest 60, and reviews the newest 20 after your own week. A misspelled name leads to the one you meant. The page in Review says why they win, how they
+  back, and counts up to 200 games against them, reads the moves of the newest 60, and reviews the newest 20 after your own week. A misspelled name leads to the one you meant. Bullet only counts for the score. The page in Review says why they win, how they
   play and what to do about it, and Train has a set from your mistakes against them. Every sentence in `js/scout.js` is a count over real games and
   says how many; under three games it says nothing. The name and the games are only on the phone, never in the repo.
 - What's new (`js/news.js`): a tour that comes up once after an update, and stays in Climb under Settings. **Every change the owner can see

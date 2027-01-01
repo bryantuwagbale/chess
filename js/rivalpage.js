@@ -15,7 +15,7 @@ function state() {
   const G = rival.games(), st = rival.st, left = rival.pending().length, all = rival.total();
   if (st.at) return [`Looking for your games in ${MONTHS(st.at)}. ${G.length} found.`, 0, false]; if (st.err) return [st.err === 'nouser' ? 'Chess.com doesn\u2019t know your username. Check it in Review.' : 'Chess.com did not answer. Check your connection.', 0, false];
   if (left) return [`${all - left} of ${count(all, 'game')} reviewed. The rest follow on their own.`, (all - left + (sync.extra().some(e => e.id === sync.st.cur) ? sync.st.p : 0)) / all, true];
-  return [G.length ? `${all < G.length ? `The newest ${all} are` : all === 1 ? 'It is' : `All ${all} are`} reviewed.` : rival.saved()?.full ? rival.meant() ? 'No games against a player with this name.' : 'No games in the last two years.' : 'Looking for your games.', 1, false];
+  return [G.length ? `${all < rival.slow().length ? `The newest ${all} are` : all === 1 ? 'It is' : `All ${all} are`} reviewed.${G.some(e => e.tc === 'bullet') && rival.slow().length < G.length ? ' Bullet only counts for the score.' : ''}` : rival.saved()?.full ? rival.meant() ? 'No games against a player with this name.' : 'No games in the last two years.' : 'Looking for your games.', 1, false];
 }
 
 // The row in the Review tab. Its text changes in place.

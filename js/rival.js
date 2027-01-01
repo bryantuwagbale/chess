@@ -24,7 +24,7 @@ export const rival = {
   get label() { const n = this.name; return n && n.length <= 12 ? `vs ${n}` : 'Your rival'; },
   // { u: you, v: them, games, seen: the months that are done, full: every month was looked at }
   saved() { const u = me(), v = them(); if (!u || !v) return null; if (!fits(memo, u, v)) { try { memo = JSON.parse(localStorage.getItem(KEY)); } catch { } if (!fits(memo, u, v)) memo = { u, v, games: [], seen: [] }; } return memo; },
-  put(x) { x.games = x.games.map((e, i) => i < FULL || !e.pgn ? e : { ...e, pgn: '' }); memo = x; for (const k of [MAX, 60, 10]) { try { localStorage.setItem(KEY, JSON.stringify({ ...x, games: x.games.slice(0, k) })); break; } catch { } } },
+  put(x) { let n = 0; x.games = x.games.map(e => e.tc !== 'bullet' ? n++ < FULL || !e.pgn ? e : { ...e, pgn: '' } : e.pgn && x.games.length > 20 ? { ...e, pgn: '' } : e); memo = x; for (const k of [MAX, 60, 10]) { try { localStorage.setItem(KEY, JSON.stringify({ ...x, games: x.games.slice(0, k) })); break; } catch { } } },
   // Adds games and keeps one of each. The text of a game stays here, because the clock is only in there.
   add(list, more = {}) {
     const x = this.saved(); if (!x) return; const all = new Map(x.games.map(e => [e.rid, e])); let n = 0;
@@ -56,12 +56,14 @@ export const rival = {
   meant() { const x = this.saved(); return x && x.full && !x.games.length ? Object.entries(x.near || {}).sort((a, b) => b[1] - a[1])[0] || null : null; },
   games() { const x = this.saved(); return x ? x.games : []; },
   rec(e) { const r = store.doc('reviews', e.rid); return r && r.mv && r.cl ? { id: e.rid, ...r } : null; },
+  // The games that say something about how you two play: bullet is mostly about speed, so it only counts for the score.
+  slow() { const G = this.games(), L = G.filter(e => e.tc !== 'bullet'); return L.length > 2 ? L : G; },
   // The newest games still to review
-  pending() { return NET() ? this.games().slice(0, READ).filter(e => e.pgn && !sync.done(e)) : []; },
-  total() { return Math.min(READ, this.games().length); },
+  pending() { return NET() ? this.slow().slice(0, READ).filter(e => e.pgn && !sync.done(e)) : []; },
+  total() { return Math.min(READ, this.slow().length); },
   // Everything scout() needs about each game.
   report() {
-    return scout(this.games().slice(0, FULL).map(e => {
+    return scout(this.slow().slice(0, FULL).map(e => {
       const rec = this.rec(e); let g = null; try { g = e.pgn && parsePGN(e.pgn)[0]; } catch { } const T = (g && g.tags) || {}; if (!g && !rec) return null;
       return { id: e.rid, t: e.end, me: rec ? rec.me : ccName(T.White) === me() ? 'w' : 'b', res: e.kind, how: rec ? rec.how : /checkmate/.test(T.Termination || '') ? 'checkmate' : /resign/.test(T.Termination || '') ? 'resignation' : '', clock: e.clock || '',
         mv: g ? g.moves.map(m => m.uci) : rec.mv.split(' '), clk: g ? g.moves.map(m => m.clk) : [], open: (rec && rec.open) || (T.ECOUrl || '').split('/').pop().replace(/-/g, ' ').split(/\d/)[0].trim(), rec };

@@ -193,7 +193,9 @@ class Phone:
             s = ((+n[1] - 1) << 4) | (n.charCodeAt(0) - 97), [x, y] = b.xy(s); return [q.left + (x + .5) * c, q.top + (y + .5) * c]; })""", n)
     def tap(self, x, y, wait=170): self.p.touchscreen.tap(x, y); self.wait(wait)
     def tap_el(self, loc, wait=250):
-        loc.scroll_into_view_if_needed(); b = loc.bounding_box(); self.tap(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2, wait)
+        loc.scroll_into_view_if_needed()  # what then lies under the tab bar is scrolled up first, as a person would
+        loc.evaluate("e => { const n = document.querySelector('nav'), t = n && n.getBoundingClientRect().top, r = e.getBoundingClientRect(); if (n && !n.contains(e) && !e.closest('dialog') && innerWidth < 860 && r.y + r.height / 2 > t) e.scrollIntoView({ block: 'center', behavior: 'instant' }); }")
+        b = loc.bounding_box(); self.tap(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2, wait)
     def move(self, a, b):
         """Play a move the way a finger does on the phone: tap the piece, tap the square."""
         self.tap(*self.sq(a)); self.tap(*self.sq(b))
