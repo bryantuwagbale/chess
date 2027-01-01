@@ -46,6 +46,10 @@ STEPS = """() => fast(async look => { const { train } = await import('./js/train
 MOVES = """() => fast(async look => { const { review } = await import('./js/review.js'), g = review.game; for (let i = 0; i <= g.n; i++) { g.go(i); await look(); } })"""
 # "See why" for every move that has it: both of its lines, step by step
 WHY = """() => fast(async look => { const { review } = await import('./js/review.js'), g = review.game; for (let i = 1; i <= g.n; i++) { g.go(i); if (g.el.why.hidden) continue; for (let turn = 0; turn < 2; turn++) { if (!turn) g.why(); else { const b = document.querySelector('#panel .acts button:not(.main)'); if (!b) break; b.click(); } for (let k = 0; k < g.story.o.steps.length; k++) { g.story.go(k); await look(); } } g.show(); } })"""
+# The longest reason under the cards after an answer, for a few positions of each kind, solved and shown
+DAILY = """() => fast(async look => { const { train, Rep } = await import('./js/train.js'), cur = train.cur, get = n => fetch(`data/${n}.json`).then(r => r.json()), why = 'From your games: moved onto an attacked square.';
+  cur.leave(); for (const n of ['free', 'safe', 'force', 'plan', 'hang']) for (const r of (await get(n)).slice(0, 9)) for (const show of [0, 1]) { const x = new Rep(r, { why, done() {} }); await x.start(); x.scored = null; x.first = 1; if (show) x.reveal(); else { const b = x.b, before = b.fen(), u = x.key(); x.played = [u]; if (x.seq) x.played = [...x.seq]; x.good(1, before, u, null, { ...x.now, at: 0 }); } const S = x.story; for (let i = 0; i < S.o.steps.length; i++) { S.go(i); await look(); } x.leave(); }
+  train.cur = null; train.go(); await new Promise(r => setTimeout(r, 50)); })"""
 # Moves you try in a review: from every third position the worst-sounding ones (a queen or a rook to anywhere), a few in a row, before and after their label
 TRIES = """() => fast(async look => { const { review } = await import('./js/review.js'), { Board } = await import('./js/core.js'), g = review.game; let seed = 5; const pick = n => (seed = seed * 16807 % 2147483647) % n;
   for (let i = 0; i <= g.n; i += 3) { g.leave(); g.go(i); for (let j = 0; j < 3; j++) { const L = new Board((g.off ? g.off.g : g.g).fen[g.i]).legal(); if (!L.length) break; g.onMove(L[pick(L.length)]); await look(); if (g.off) await g.off.work; await look(); } } g.leave(); g.go(1); })"""
@@ -172,6 +176,14 @@ def train(w):
     w.screen('the longest explanation', lambda: (show(r), w.press('Hint'), w.press('Show me')), 'Your game', STEPS)
     # a set of five, done
     w.keep("for (let i = 0; i < 24; i++) for (const t of ['safe', 'free', 'force', 'plan']) store.act({ k: 'rep', id: 'made' + i, t, r: 1400, ok: i % 3 ? 1 : 0 }); store.pref('streak', { last: '2026-05-12', n: 364 })")
+    # today's five: with reviewed games, the reasons after every answer, the end, and the next day
+    w.js("() => import('./js/train.js').then(({ train: t }) => { if (t.cur) t.cur.leave(); t.cur = null; t.day = null; t.res = []; })"); w.keep("store.S.reps = 50; store.pref('day', null)")
+    w.screen("today's five", lambda: p.select_option('#filter', 'day'), 'made from your own games')
+    w.screen("today's five, every reason, answered and shown", lambda: None, 'Hint', DAILY)
+    for k in range(5): w.ready(); w.press('Hint'); w.press('Show me'); w.press('Next position')
+    w.screen("today's five, done", lambda: None, 'New ones tomorrow'); w.screen('five more', lambda: w.press('Five more'), 'Hint')
+    w.keep("store.pref('streak', { last: '2026-05-11', n: 1364 })"); w.screen('a free day', lambda: w.js("() => import('./js/train.js').then(({ train }) => { train.cur.leave(); train.cur = null; train.filter = 'day'; train.go(); })"), 'Yesterday was your free day')
+    w.keep("store.pref('streak', { last: '2026-05-12', n: 364 }); store.pref('day', null)"); w.js("() => import('./js/train.js').then(({ train }) => { train.filter = 'mix'; train.day = null; })")
     for res, t in ([1] * 5, 'Five of five'), ([1, 1, 0, 1, 0.5], '3 of 5'), ([0] * 5, '0 of 5'):
         w.screen(f'set done, {t}', lambda: w.js("r => import('./js/train.js').then(({ train }) => { if (train.cur) train.cur.leave(); train.cur = null; train.res = r; train.summary(); })", res), t)
     w.cx.route('**/data/*.json', lambda r: r.abort()); w.screen('the positions did not load', lambda: p.reload(), 'did not load'); w.cx.unroute('**/data/*.json')

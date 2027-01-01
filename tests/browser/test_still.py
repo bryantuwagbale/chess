@@ -34,9 +34,12 @@ class Finger(T.Walk):
     def here(self): return [c[0] for c in self.js('() => still.controls()')]
     def tap_on(self, path, kind):
         """Uses one control like a finger does. Returns what looked wrong."""
-        e = self.p.evaluate_handle('p => still.find(p)', path).as_element()
-        if not e: return ['is gone before it is tapped']
-        e.scroll_into_view_if_needed(); self.wait(60); b = e.bounding_box(); self.p.evaluate('e => { still.start(e); }', e)
+        for _ in range(4):  # a review landing in the background can redraw the list before the finger is down: a finger then hits the new one
+            e = self.p.evaluate_handle('p => still.find(p)', path).as_element()
+            if not e: return ['is gone before it is tapped']
+            self.p.evaluate("e => e.scrollIntoViewIfNeeded()", e); self.wait(60); b = e.bounding_box()
+            if b: break
+        self.p.evaluate('e => { still.start(e); }', e)
         if kind == 'select-one': e.select_option(index=1)
         elif kind == 'number': e.fill('900'); self.p.keyboard.press('Tab')
         elif kind == 'date': e.fill('2026-11-30'); self.p.keyboard.press('Tab')

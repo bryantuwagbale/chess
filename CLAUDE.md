@@ -11,7 +11,7 @@ The owner uses it only as a Home Screen app on an iPhone 17 Pro Max (iOS 27). De
 | Path | What it is |
 |---|---|
 | `index.html` | All markup and all CSS (tokens at the top of the `<style>`). |
-| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
+| `js/` | The app, one module per job. `app.js` boots tabs and state; `opening.js` ends the opening screen; `stage.js` is the shared board screen; `board.js` the board; `train.js`, `plans.js`, `play.js`, `review.js`, `climb.js` are the five tabs; `daily.js` picks Today's five and counts the days in a row; `core.js` the rules (0x88 board, FEN, SAN, PGN); `engine.js` + `worker.js` + `think.js` the app's own engine on worker threads (the bot, and hints); `coach.js`, `line.js`, `story.js` turn positions into plain words; `analysis.js` + `sync.js` + `cc.js` review Chess.com games: `fish.js` runs Stockfish, `labels.js` holds the rules for the labels and accuracy, `explain.js` says each move in plain words, `summary.js`, `graph.js` and `gameview.js` are its screens, `tries.js` reads the moves you try there; `motif.js` + `feel.js` sound and touch; `motion.js` motion helpers; `store.js` saved state; `icons.js` generated icons. Each file starts with a comment saying what it does. |
 | `data/` | Training positions, opening book, model games. Generated offline from the Lichess open database; don't hand-edit. `openings.json` holds the positions of every named opening, for the Book label (`tools/openings.mjs` makes it from Lichess's list of openings). `r` on a puzzle is Lichess's measured rating (`tools/ratings.mjs`); on a position from a game it is only a rough difficulty for picking, never shown as a rating. |
 | `engine/` | Stockfish 18 for the game review, as published by [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPLv3, unchanged, license next to it). The 7 MB `.wasm` loads with the first review and then stays on the phone, in a cache of its own that app updates keep. |
 | `icons/`, `splash/` | App icons and iOS launch images (made by `tools/app_icon.py` and `tools/splash.py`). |
@@ -63,7 +63,7 @@ webkit2gtk-driver xvfb` and `pip install selenium`); without it those tests are 
   `tests/fixtures/archivo.woff2`, so text is as wide as on the phone.
 - Reviews run the real Stockfish with a hundredth of the work (`WORK` in `harness.py`, read by `js/fish.js` as `window.__work`), so
   a test doesn't wait for it. Labels from such a run mean nothing: what a label should be is tested in `tests/unit/labels.mjs`,
-  what is said about a move in `tests/unit/explain.mjs`, moves tried out in a review in `tests/unit/tries.mjs`, what is said about the position before it in
+  what is said about a move in `tests/unit/explain.mjs`, moves tried out in a review in `tests/unit/tries.mjs`, what Today's five picks in `tests/unit/daily.mjs`, what is said about the position before it in
   `tests/unit/facts.mjs`, and a review as a whole in `tests/unit/review.mjs`.
 - `js/feel.js` leaves test hooks: `window.__feel` (sounds), `__buzz` (haptic kinds), `__ticks` (iPhone extra taps).
 - A test is a plain script: act, `check(condition, 'what should be true', got)`, end with `done()`. Name checks as
@@ -164,6 +164,10 @@ when asked; it isn't part of shipping.
   bests, count-ups, swipe across the board to step through a game, screen kept awake in Play.
 
 **Features**
+- Today's five: Train opens on one set a day, made from your own mistakes that are due, the causes that came up most in the last ten
+  reviewed games (`MATCH` in `js/daily.js`), and a challenge above your level. It is kept in `prefs.day`, so closing the app goes on with
+  the same five. Why a position was picked is only said after the answer: before it, that would give the question away. One missed
+  day a week doesn't break the days in a row. After it, Train is the mix, where one in five is about those causes too.
 - Train: five positions a set, four questions (Safe? Free? Force? Plan?) as chips that open a sheet explaining them.
 - Review: the Chess.com games of the last 7 days, reviewed in the background, 10 rows at a time with a bar just above the
   tab bar (Show 10 more, Show all). Older games only load and get reviewed when the owner asks, and the app says first how
@@ -206,5 +210,7 @@ when asked; it isn't part of shipping.
   clean slate, so the result doesn't depend on how many there are.
 - A review stored by an older version has a lower `fv` than `V` in `js/analysis.js`, and is read again in the background. Raise `V`
   when labels or accuracy change, or old and new reviews will disagree.
+- The board plays a move on `pointerdown`, and the page may scroll before the finger is up, so the `click` can land on something else.
+  `js/stage.js` drops a click that began on a square and ends outside the board.
 - Elements inside a closed `<details>` report empty `innerText`; read `textContent` in tests.
 - `navigator.vibrate` doesn't exist on iPhone. Don't call vibration APIs directly; use `haptic()` in `js/feel.js`.

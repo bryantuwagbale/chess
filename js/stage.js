@@ -51,7 +51,7 @@ const QUEEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.8h14l-
 const INFO = {
   loop: null, // filled in below from Q
   mat: ['Material count', 'How many points you are up or down: pawn 1, knight 3, bishop 3, rook 5, queen 9.', 'The small line tracks it move by move. The dashed line is where you started, so a dip before a comeback is easy to spot. Tap a dot to jump to that move, or use \u2039 and \u203a.'],
-  filter: ['What to train', 'Mix leans toward the question you miss most. The other choices drill one question at a time.', 'Mistakes holds positions you missed. Each one comes back after 10 minutes, then after 1, 3, 7 and 21 days, until you have solved it several times in a row.'],
+  filter: ['What to train', 'Today\u2019s five is one set a day, made for you: your own mistakes that are due, positions about what goes wrong most in your reviewed games, and a challenge. Skip one and another takes its place.', 'Mix leans toward the question you miss most. The other choices drill one question at a time.', 'Mistakes holds positions you missed. Each one comes back after 10 minutes, then after 1, 3, 7 and 21 days, until you have solved it several times in a row.'],
   bot: ['Bot strength', 'Each level makes mistakes about as often as players near that rating: missed free pieces, blunders and slow mates.', 'The numbers are approximate. In test games, each level usually beat the one below it.'],
   gap: ['Why the clock matters', 'A game lost on time counts as a loss even if you were fine on the board.', 'When a big share of your games end that way, your rating sits below the level you play at when you finish. Finishing your games closes that gap, with no new chess skill needed.'],
   level: ['Your level', 'The difficulty you work at in each kind of position. Every position moves it up or down by up to 26 points, depending on how hard it was and whether you solved it first try.', 'New positions are picked near your level, so a rising level means you are solving harder positions. That is the clearest sign the training is working.', 'Only puzzles have a measured rating. For the other positions this uses a rough difficulty set by the app.'],
@@ -70,7 +70,7 @@ for (const [k, [ic, name, ask, tips]] of Object.entries(Q)) INFO['q-' + k] = [[i
 const titleOf = key => [].concat(INFO[key][0]).pop();
 export const info = key => h('button', { type: 'button', class: 'info', 'data-info': key, 'aria-label': 'About: ' + titleOf(key).toLowerCase() }, icon('info'));
 // Action buttons get a Material icon when their label has one
-const BI = { 'Hint': 'lightbulb', 'Skip': 'skip_next', 'Try again': 'replay', 'Show me': 'visibility', 'Show the move': 'visibility', 'What now?': 'help', 'Take back': 'undo', 'Take it back': 'undo', 'Next position': 'arrow_forward', 'Five more': 'arrow_forward', 'Next': 'arrow_forward', 'Review it': 'troubleshoot', 'End and review': 'troubleshoot', 'Keep playing': 'chess_knight', 'Drop it': 'delete', 'Back to games': 'arrow_back', 'Back to the review': 'arrow_back', 'Back to the game': 'arrow_back', 'Back to plans': 'arrow_back', 'Done': 'check', 'Finish': 'check', 'Got it': 'check', 'Play it anyway': 'arrow_forward' };
+const BI = { 'Hint': 'lightbulb', 'Skip': 'skip_next', 'Try again': 'replay', 'Show me': 'visibility', 'Show the move': 'visibility', 'What now?': 'help', 'Take back': 'undo', 'Take it back': 'undo', 'Next position': 'arrow_forward', 'Five more': 'arrow_forward', 'Today\u2019s five': 'arrow_forward', 'Next': 'arrow_forward', 'Review it': 'troubleshoot', 'End and review': 'troubleshoot', 'Keep playing': 'chess_knight', 'Drop it': 'delete', 'Back to games': 'arrow_back', 'Back to the review': 'arrow_back', 'Back to the game': 'arrow_back', 'Back to plans': 'arrow_back', 'Done': 'check', 'Finish': 'check', 'Got it': 'check', 'Play it anyway': 'arrow_forward' };
 export const actBtn = b => { const e = h('button', { type: 'button', class: [b.main ? 'main' : '', BI[b.t] ? 'ib' : ''].filter(Boolean).join(' '), onclick: b.act, disabled: b.off }, BI[b.t] ? icon(BI[b.t]) : null, b.t); return b.main ? tactile(e) : e; }; // the main action taps on iPhone
 // Segmented picker: one radio per option, as [value, label, small text].
 export const seg = (id, label, o, val, on) => h('fieldset', { class: 'seg', id }, h('legend', {}, label), o.map(([v, t, s]) => h('label', {}, h('input', { type: 'radio', name: id, value: v, checked: String(v) === String(val), onchange: () => on(v) }), h('span', {}, t, s && h('small', {}, s)))));
@@ -95,6 +95,9 @@ function shut(d) {
   d.classList.remove('in'); d.classList.add('out'); if (calm()) return done();
   d.end = e => { if (e.target === d && e.propertyName === 'transform') done(); }; d.addEventListener('transitionend', d.end); d.t = setTimeout(done, 450);
 }
+// A move is played as the finger goes down, and the page may scroll to the answer before it comes up. The end of that tap must not press what came under it.
+let onBoard = false; document.addEventListener('pointerdown', e => { onBoard = !!e.target.closest?.('.board'); }, true);
+document.addEventListener('click', e => { if (onBoard && e.detail && !e.target.closest?.('.board')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-info]'); if (b) { e.preventDefault(); e.stopPropagation(); sheet(b.dataset.info); } }, true);
 
 class Stage {
