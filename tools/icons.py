@@ -25,7 +25,7 @@ NAMES = {  # name used in the app -> file in the package
     # more games in the Review list
     'expand_more': 'keyboard_arrow_down', 'expand_all': 'keyboard_double_arrow_down', 'history': 'history',
     # the menu in Train
-    'shuffle': 'shuffle', 'timer': 'timer', 'campaign': 'campaign',
+    'shuffle': 'shuffle', 'timer': 'timer', 'campaign': 'campaign', 'person_search': 'person_search', 'castle': 'castle', 'chess_queen': 'chess_queen', 'swap_horiz': 'swap_horiz', 'bolt': 'bolt', 'target': 'target',
     # streaks
     'local_fire_department': 'local_fire_department-fill',
 }

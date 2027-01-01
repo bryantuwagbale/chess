@@ -271,6 +271,10 @@ def review(w):
     w.screen('older games did not load', lambda: w.answer('down'), 'Try again'); w.net = 'fine'; w.screen('reading older games', lambda: w.press('Try again'), '10 older games left'); w.js("() => import('./js/sync.js').then(({ sync }) => { sync.enough(); sync.stop(); })")
     w.js(REVIEWS, [played(30), ME]); w.screen('older games', lambda: w.press('10 older games'), '33 games, all reviewed'); w.js("() => import('./js/review.js').then(({ review }) => { review.home(); scrollTo(0, 0); })")
     home = lambda: p.locator('#review button[aria-label="All games"]').click()
+    w.screen('a rival to choose', lambda: p.locator('#rival').click(), 'One player you want to beat'); long = max((g[s]['username'] for g in w.chess.games for s in ('white', 'black') if g[s]['username'] != ME), key=len)
+    w.screen('a rival', lambda: (p.fill('#rname', long), p.press('#rname', 'Enter'), w.until("() => import('./js/rival.js').then(({ rival: r }) => !!r.saved().full)", 9000, 50)), 'How '); w.screen('a rival, further down', lambda: w.unfold('Choose someone else'), 'Their Chess.com username')
+    w.net = 'down'; w.screen('a rival, offline', lambda: (w.js("() => import('./js/rival.js').then(({ rival: r }) => { r.put({ ...r.saved(), full: false }); r.look(); })"), w.wait(500)), 'did not answer'); w.net = 'fine'
+    w.screen('someone you never played', lambda: (w.unfold('Choose someone else'), p.fill('#rname', 'nobody'), p.press('#rname', 'Enter'), w.wait(700)), 'No games in the last two years'); w.screen('a misspelled name', lambda: (w.unfold('Choose someone else'), p.fill('#rname', long + 'zz'), p.press('#rname', 'Enter'), w.wait(700)), 'Did you mean'); home(); w.wait(300)
     for i, (*_, end, _, _) in enumerate(ENDS):
         w.screen(f'summary, {end}', lambda: p.locator('#cclist .row').nth(i).click(), 'Game review'); w.screen(f'more labels, {end}', lambda: w.unfold('More labels'), 'Inaccuracy')
         w.screen(f'every move, {end}', lambda: w.press('Start review'), 'Next key move', MOVES)

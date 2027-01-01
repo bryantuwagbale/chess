@@ -12,6 +12,7 @@ import { sync, NET, week } from './sync.js';
 import { fish } from './fish.js';
 import { Summary } from './summary.js';
 import { GameView } from './gameview.js';
+import { RivalPage, door } from './rivalpage.js';
 export { facts, analyse };
 
 const HOURLY = [['Short lessons', 5.21], ['Reviewing your games', 4.41], ['Playing', .86], ['Puzzles', .73]]; // Southwick et al. 2026, Psychological Science, 44,213 Chess.com players
@@ -41,7 +42,7 @@ async function readNow(start, moves, me, o) {
 export const review = {
   token: 0, draft: '', side: 'auto', fix: null, page: null, game: null, want: '', redo: null, shown: PAGE, y: 0,
   enter() { if (this.fix) return this.runFix(); if (this.game) { stage.own(this); return this.game.show(); } if (this.page) return this.page.show(); this.home(); },
-  leave() { $('#review').hidden = true; if (this.fix && this.fix.rep) this.fix.rep.leave(); if (this.game) this.game.stop(); },
+  leave() { $('#review').hidden = true; sync.keen = false; if (this.fix && this.fix.rep) this.fix.rep.leave(); if (this.game) this.game.stop(); },
   onMove(m) { if (this.game) this.game.onMove(m); else if (this.fix && this.fix.rep) this.fix.rep.onMove(m); },
   reset() { if (this.game) this.game.stop(); if (this.page) this.page.stop(); this.game = null; this.page = null; this.fix = null; },
 
@@ -54,6 +55,7 @@ export const review = {
       h('div', { id: 'pstate', role: 'status' }, note && h('p', { class: 'small' }, note)), h('button', { type: 'button', class: 'main wide', id: 'rgo', onclick: () => this.go() }, 'Review it'),
       h('details', {}, h('summary', {}, 'How to copy a game'), h('p', {}, net ? 'In the Chess.com app, open a finished game, tap Share, then copy the PGN.' : 'In the Chess.com app, open a finished game, tap Share, then copy the PGN. On a computer, your game archive can download many at once. This page cannot reach Chess.com by itself.'))];
     box.replaceChildren(h('header', { class: 'lead' }, h('h1', {}, 'Every game, move by move'), h('p', {}, net ? 'Your Chess.com games of the last 7 days are reviewed on their own. Tap one to step through every move.' : 'Paste a game you played. Every move gets a label, and the turning points become positions to practice.')),
+      net ? h('section', { class: 'rival' }, h('h2', {}, 'Your rival'), door(() => this.rival())) : null,
       net ? h('section', { class: 'cc' }, h('h2', {}, 'Your Chess.com games'), h('div', { class: 'two' }, h('label', { class: 'field' }, h('span', {}, 'Chess.com username'), user), h('button', { type: 'button', class: 'ib', onclick: () => { const v = user.value.trim(); if (v !== S.prefs.user) { store.pref('user', v); this.shown = PAGE; } sync.look(true); this.paint(); } }, icon(S.prefs.user ? 'refresh' : 'download'), S.prefs.user ? 'Refresh' : 'Load')),
         h('div', { id: 'rstate', role: 'status' }), h('div', { id: 'cclist' })) : null,
       net ? h('details', { class: 'paste' }, h('summary', {}, 'Paste a game instead'), ...pasteBits) : h('section', { class: 'paste' }, ...pasteBits),
@@ -126,7 +128,7 @@ export const review = {
     progress(s, text + note, this.frac(), left > 0);
   },
   // How much of the list is reviewed, counting the game being read now.
-  frac() { const G = sync.games(), st = sync.st; return G.length ? (G.length - sync.pending().length + (st.cur ? st.p : 0)) / G.length : 0; },
+  frac() { const G = sync.games(), st = sync.st; return G.length ? (G.length - sync.pending().length + (st.cur && sync.pending().length ? st.p : 0)) / G.length : 0; },
   small(e) {
     const rec = sync.review(e), now = this.now(e.id); if (now) return now;
     return rec && (rec.fv >= V || (sync.st.err === 'noengine' && opens(rec))) ? verdict(rec) : sync.st.cur === e.id ? [`Reviewing, ${Math.round(sync.st.p * 100)}%`] : this.want === e.id ? ['Next up'] : [`${cap(e.tc || 'game')}, ${day(e.end)}`];
@@ -137,7 +139,7 @@ export const review = {
   },
   // While a game is being read, only its row and the status line change.
   step() {
-    const id = sync.st.cur; if (!id) return; this.pc(id, sync.st.p); const bar = $('#rstate .bar'); if (bar) bar.style.setProperty('--p', `${(this.frac() * 100).toFixed(2)}%`);
+    const id = sync.st.cur; if (!id || !sync.pending().some(e => e.id === id)) return; this.pc(id, sync.st.p); const bar = $('#rstate .bar'); if (bar) bar.style.setProperty('--p', `${(this.frac() * 100).toFixed(2)}%`);
   },
   pc(id, p) { const sm = [...document.querySelectorAll('#review .row')].find(r => r.dataset.id === id)?.querySelector('small'); if (sm) sm.textContent = `Reviewing, ${Math.round(p * 100)}%`; },
   openGame(e) {
@@ -167,6 +169,10 @@ export const review = {
   },
   read(rec, at) { // move by move, from the position after move `at`
     this.game = new GameView(rec, { at, back: () => swap(() => this.toPage()), practice: () => swap(() => this.open(rec)) }); $('#review').hidden = true; stage.own(this); this.game.show(); scrollTo(0, 0);
+  },
+  // Why one player keeps beating you. at: a game to open from there, which comes back to it.
+  rival() {
+    this.y = scrollY; swap(() => { this.reset(); const P = this.page = new RivalPage({ back: () => swap(() => this.home('', true)), open: (rec, i) => swap(() => { this.read(rec, i); this.page = P; }) }); P.show(); });
   },
   toPage() { if (this.game) this.game.stop(); this.game = null; this.fix = null; this.page ? this.page.show() : this.home('', true); },
 

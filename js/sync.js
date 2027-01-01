@@ -41,12 +41,12 @@ function written(pgn, u) {
 }
 // When the copy in an answer was made: it is good for a few seconds (max-age) and says when those end, without its time zone.
 const born = r => { const t = Date.parse((r.headers.get('Expires') || '').replace(/\s*(GMT)?$/, ' GMT')); return t ? Math.min(Date.now(), t - 1000 * (/max-age=(\d+)/.exec(r.headers.get('Cache-Control') || '') || [0, 0])[1]) : Date.now(); };
-async function get(path, u, since = 0) {
+export async function get(path, u, since = 0) {
   const r = await fetch(`${API}${encodeURIComponent(u)}/games/${path}`, { cache: 'no-cache' }); if (r.status === 404 || r.status === 410) throw new Error('nouser'); if (!r.ok) throw new Error('offline');
   const L = path.endsWith('/pgn') ? (await r.text()).split(/\n\s*\n(?=\[Event )/).map(t => written(t, u)) : ((await r.json()).games || []).filter(g => g.end_time * 1000 >= since).map(g => listed(g, u)); return { list: L.filter(e => e && e.end >= since), at: born(r) };
 }
 // Reads a game to find the id of its review. That takes a moment, so only games in the list get one.
-function read(e, u) { e.rid = ''; try { const G = parsePGN(e.pgn)[0], f = G && facts(G, u); if (f) { e.rid = f.id; e.n = G.moves.length; } } catch { } }
+export function read(e, u) { e.rid = ''; try { const G = parsePGN(e.pgn)[0], f = G && facts(G, u); if (f) { e.rid = f.id; e.n = G.moves.length; } } catch { } }
 // The list for the time control of your last game: 600+5 is at live/600/5. Correspondence games have none.
 const speed = G => { const e = G.find(e => /^\d+(\+\d+)?$/.test(e.clock || '')); return e ? 'live/' + (e.clock.includes('+') ? e.clock : e.clock + '+0').replace('+', '/') : ''; };
 
@@ -55,6 +55,8 @@ export const sync = {
   // missing (upTo: until when the list is complete); older: '' | loading | err; run: the queue is working (also between games)
   st: { list: '', busy: false, wait: 0, upTo: 0, cur: '', p: 0, left: 0, err: '', older: '', run: false },
   on(f) { subs.add(f); return () => subs.delete(f); },
+  keen: false, // while you look at that page, they come first
+  extra: () => [], // games from further back that wait for a review too: the ones against your rival (rival.js). They come last
   tell(what = 'all') { for (const f of subs) { try { f(what); } catch { } } },
   // { u, at, games, born (when the copy at each address was made), arch (every month Chess.com has), oldest (the oldest month
   // loaded), back (you asked for older games: how far back the list goes) }
@@ -164,8 +166,8 @@ export const sync = {
     try {
       for (; ;) {
         const u = me(), list = this.pending(); this.st.left = list.length;
-        if (my !== token || !u || !list.length) break;
-        const e = list[0], x = source(e.pgn, store.doc('reviews', e.rid), u); if (!x) { skip.add(e.id); continue; } const { g, f } = x;
+        const X = this.extra().filter(e => !skip.has(e.id)), e = this.keen ? X[0] || list[0] : list[0] || X[0]; if (my !== token || !u || !e) break;
+        const x = source(e.pgn, store.doc('reviews', e.rid), u); if (!x) { skip.add(e.id); continue; } const { g, f } = x;
         this.st.cur = e.id; this.st.p = 0; this.tell(); const t0 = Date.now(); let a = null; paused = document.hidden;
         try { a = await analyse(g.start, g.moves.map(m => m.uci), f.me, { elo: f.elo, src: { vs: f.vs, d: f.d }, stop: () => my !== token, onStep: p => { if (my === token) { this.st.p = p; this.tell('step'); } } }); }
         catch (err) { if (/no engine/.test(String(err && err.message))) { this.st.err = 'noengine'; break; } skip.add(e.id); }

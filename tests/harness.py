@@ -62,6 +62,12 @@ class ChessCom:
     gets every game up to that moment, and for 30 minutes everyone after that gets the same copy. When nothing is new by then,
     the copy keeps its old time."""
     def __init__(self, now, ages=AGES): self.now, self.copies, self.games = now, {}, []; [self.play(d, i) for i, d in reversed(list(enumerate(ages)))]
+    def friend(self, name):
+        """Three of the four made-up opponents are this one person."""
+        for g in self.games:
+            for s in ('white', 'black'):
+                n = g[s]['username']
+                if n in ('opp1', 'opp2', 'opp3'): g['pgn'] = g['pgn'].replace(f'"{n}"', f'"{name}"'); g[s]['username'] = name
     def play(self, days=0, i=3):
         """A game that ended this many days ago. i picks the made-up game. Returns its id."""
         g = copy.deepcopy(FIX[i % len(FIX)]); end = int(self.now() - days * DAY); n = f'made-up-{len(self.games)}'; g.update(uuid=n, end_time=end, time_control='600', url=f'https://www.chess.com/game/live/{5000 + len(self.games)}')

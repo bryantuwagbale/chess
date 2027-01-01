@@ -93,6 +93,7 @@ def play(w):
 def review(w):
     home = lambda: w.open('review', "!!document.querySelector('#rsum section')" + (" && !!document.querySelector('#cclist .row')" if w.used else '')); w.every('the list', home)
     if w.used:
+        w.every('a rival to choose', lambda: (home(), w.p.locator('#rival').click(), w.until("() => !!document.querySelector('#rname')", 3000, 50), w.wait(500)))
         def summary(): home(); w.p.locator('#review .row', has_text='%').first.click(); w.until("() => !!document.querySelector('#review.sum .graph')", 6000, 50); w.wait(600)
         w.every('the summary', summary)
         def moves(): summary(); w.press('Start review'); w.until("() => !!document.querySelector('#panel .graph')", 5000, 50); w.wait(300); w.js("() => import('./js/review.js').then(m => m.review.game.go(12))"); w.wait(500)
