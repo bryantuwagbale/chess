@@ -35,6 +35,16 @@ for (const [what, fen, yours, theirs] of CASES) for (const [side, want] of [[0, 
   const b = new Board(fen), t = buildSteps(fen, [], b.turn ^ side).steps[0].text; check(t === want, `${what}: ${t}`, `wanted: ${want}`);
 }
 
+// ---- a piece given up on purpose: what happens to whoever takes it. [what, position, move, what you read, and when they play it]
+const GIVEN = [
+  ['a rook for a knight fork', 'r4k1r/1p1R1ppp/2p1p3/p7/1b4q1/2N1BN2/PPP3PP/2K3R1 w - - 0 1', 'd7f7', "If their king takes it, your knight goes to e5 and attacks their king and queen. That's a fork.", "If your king takes it, their knight goes to e5 and attacks your king and queen. That's a fork."],
+  ['the same fork, but a pawn guards the square', 'r4k1r/1p1R1ppp/2pp4/p7/1b4q1/2N1BN2/PPP3PP/2K3R1 w - - 0 1', 'd7f7', null, null]
+];
+{ const k = JSON.parse(fs.readFileSync(new URL('../../data/force.json', import.meta.url))).find(e => e.id === 'l0sIRu'), b = new Board(k.f); if (k.l) b.play(k.l); GIVEN.push(['a rook for checkmate', b.fen(), 'h1h7', 'If their king takes it, your rook goes to h1. Checkmate.', 'If your king takes it, their rook goes to h1. Checkmate.']); }
+for (const [what, fen, move, yours, theirs] of GIVEN) for (const [side, want] of [[0, yours], [8, theirs]]) {
+  const t = buildSteps(fen, [move], side).steps[1].text; check(want ? t === want : !/If (your|their) \w+ takes it/.test(t), `${what}: ${t}`, `wanted: ${want}`);
+}
+
 // ---- every training position
 const men = (b, c) => [...Array(128).keys()].filter(s => !(s & 0x88) && b.b[s] && (b.b[s] & 8) === c && (b.b[s] & 7) !== K);
 const hitters = (b, s, by) => [...Array(128).keys()].filter(q => !(q & 0x88) && b.b[q] && (b.b[q] & 8) === by && b.hits(q, s));

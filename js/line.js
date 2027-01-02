@@ -75,6 +75,32 @@ export function facts(b, hero = b.turn) {
 
 // Pieces of the other side that the piece on s attacks and that matter: the king, anything worth more, anything unguarded.
 
+// The trap behind a piece given up: m puts it where it can be taken, and whoever takes it runs into checkmate, or into a check that also attacks
+// something big. Checked move by move: the checking piece can't be taken, and after every answer what it attacks falls and pays for the piece.
+// { text, arrow } or null. With more than one way to take, each of them has to run into it.
+export function trap(b, m, hero) {
+  const t = mTo(m), us = b.turn, me = us === hero, [own, opp] = me ? ['your', 'their'] : ['their', 'your'], cost = VAL[b.b[mFrom(m)] & 7] - VAL[mCap(m) & 7]; let first = null;
+  const answer = (need, by) => { // the board after they took
+    let best = null;
+    for (const r of b.legal()) {
+      const z = mTo(r), p = mPro(r) || b.b[mFrom(r)] & 7, f = mFrom(r), took = mCap(r) & 7; b.make(r); let hit = null;
+      if (b.inCheck()) {
+        const L = b.legal(), T = targets(b, z).filter(q => (b.b[q] & 7) !== K), king = b.hits(z, b.kg[b.turn >> 3]);
+        if (!L.length) hit = { mate: true }; else if (king && L.every(x => mTo(x) !== z)) for (const q of T) if (L.every(x => {
+          const lost = VAL[mCap(x) & 7]; b.make(x); const ok = b.legal().some(y => mFrom(y) === z && mTo(y) === q && b.see(y) - lost >= need - VAL[took]); b.unmake(); return ok;
+        })) { hit = { q: b.b[q] & 7 }; break; }
+      }
+      b.unmake(); if (!hit || (best && (best.mate || (!hit.mate && best.q >= hit.q)))) continue;
+      const go = `${own} ${NAMES[b.b[f] & 7]} ${took ? 'takes' : 'goes'} ${took ? 'on' : 'to'} ${sqName(z)}`;
+      best = { ...hit, arrow: [f, z], text: `If ${opp} ${by} takes it, ${go}${hit.mate ? '. Checkmate.' : ` and attacks ${opp} king and ${NAMES[hit.q]}. That's a ${p === N || p === P ? 'fork' : 'double attack'}.`}` };
+    }
+    return best;
+  };
+  b.make(m);
+  for (const x of b.inCheck() && !b.legal().length ? [] : b.legal().filter(x => mTo(x) === t)) { const by = NAMES[b.b[mFrom(x)] & 7]; b.make(x); const a = answer(cost, by); b.unmake(); if (!a) { first = null; break; } first = first || a; }
+  b.unmake(); return first && { text: first.text, arrow: first.arrow };
+}
+
 // One move in words. b is the board before the move. x: material at the start, after this move, at the end.
 export function narrate(b, m, hero, prev, x) {
   const f = mFrom(m), t = mTo(m), p = b.b[f] & 7, c = mCap(m) & 7, pro = mPro(m), us = b.turn, me = us === hero;
@@ -101,19 +127,21 @@ export function narrate(b, m, hero, prev, x) {
     if (disc) d.push('Moving that piece opened a line to the king: a discovered check.');
     if (named.length) d.push(`It ${chk ? 'also ' : ''}attacks ${opp} ${list(named)}${chk || named.length > 1 ? (p === N || p === P ? ". That's a fork" : ". That's a double attack") : ''}.`);
   }
+  const snare = !mate && !back && lost && (!c || sv < -50) ? trap(b, m, hero) : null;
   const bad = !me && !mate && c && VAL[c] >= 300 && sv > 50 && x.after < x.start && x.end > x.start && !x.last;
   if (bad && named.length) d.pop(); // the comeback matters more than what the piece eyes next
   if (c && !back && !mate && (!named.length || c > P || bad)) {
     const why = !guarded ? 'Nothing guarded it.' : sv >= VAL[c] - 50 ? `That wins a ${NAMES[c]}${me ? '' : ' for them'}.`
       : sv > 50 ? `Even if ${other} back, a ${NAMES[c]} is worth more than a ${name}.` : sv >= -50 ? `If ${other} back, it's an even trade.`
-      : me && x.end > x.after ? 'A sacrifice. It pays off a few moves later.' : `${me ? 'You' : 'They'} give up a ${name} for a ${NAMES[c]}.`;
+      : snare ? snare.text : me && x.end > x.after ? 'A sacrifice. It pays off a few moves later.' : `${me ? 'You' : 'They'} give up a ${name} for a ${NAMES[c]}.`;
     if (hung && VAL[c] <= VAL[p] + 50) d.push(lost ? `That ${name} was lost anyway, so it grabs a ${NAMES[c]} first.` : `${why} It also gets ${own} ${name} out of the attack.`);
     else d.push(why);
   }
-  if (bad) d.push('It looks bad, but watch what comes next.');
+  if (snare && !d.includes(snare.text)) { if (d.length > 1) d.length = 1; d.push(snare.text); } else if (bad) d.push('It looks bad, but watch what comes next.');
   if (!c && !pro && !chk && !named.length) { if (hung) d.push(`${Own} ${name} gets out of the attack.`); else if (job) d.push(me ? job.why : `Their idea: ${job.name.toLowerCase()}.`); }
 
   const arrows = T.map(q => [t, q, me ? 'plan' : 'bad']); if (disc) for (const q of from) if (q !== t) arrows.push([q, ksq, me ? 'plan' : 'bad']);
+  if (snare) arrows.push([...snare.arrow, me ? 'plan' : 'bad']);
   return { head, text: d.slice(0, 2).join(' '), arrows, mate };
 }
 

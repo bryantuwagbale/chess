@@ -135,6 +135,8 @@ when asked; it isn't part of shipping.
   reason instead ("is attacked twice and guarded once"). `tests/unit/facts.mjs` checks each sentence in every position.
 - With nothing bigger on the board, the card names every pawn or piece of theirs with too few guards, as a fact and without an
   arrow: "Their pawn on d5 has no guard", never "take it", because in 37 of 129 such positions taking it is a mistake.
+- A piece given up on purpose gets its reason (`trap` in `js/line.js`): "If their king takes it, your knight goes to e5 and attacks their king and
+  queen." Only said when it holds against every answer on the board.
 - Every explanation is built from facts read off the board, never guessed. Train never says whether a position has a
   tactic, because a real game doesn't either.
 - Player names stand out: bold in the accent color (`b.who`); ratings sit next to them in a soft color (`.rt`).
