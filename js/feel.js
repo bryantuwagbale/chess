@@ -64,6 +64,7 @@ const SFX = {
   mate: t => [N.C5, N.G5, N.C6].forEach(f => bell(t + .02, f, { gain: .07, d: 1.4 })),
   fork: t => { bell(t + .02, N.B5, { gain: .08, d: .45, out: pan(-.75) }); bell(t + .07, N.E6, { gain: .08, d: .45, out: pan(.75) }); }, // one piece, two targets: a note to each side
   pin: t => { tone(t + .02, N.C4, N.C4, { gain: .13, d: .34, type: 'sine', cut: 1800 }); tone(t + .02, N.G4, N.G4, { gain: .07, d: .34, type: 'sine', cut: 1800 }); }, // held in place: a low, steady fifth
+  reel: (t, o) => knock(t, o.took ? { f: 2500, q: 2.4, body: 195, gain: .34, d: .05 } : { f: 1700, body: 165, gain: .2, d: .04 }), // one of many in a row
   lift: t => knock(t, { f: 3600, q: 2, body: 0, gain: .1, d: .025 }),
   swap: t => swish(t),
   // the right-answer chime climbs a step with every answer in a row
@@ -81,7 +82,7 @@ const SFX = {
 export function sfx(name, o = {}) {
   if (window.__feel) window.__feel.push(name); // tests listen here
   if (!on('sound') || !SFX[name]) return; const a = audio(); if (!a || a.state !== 'running') return;
-  const t = a.currentTime + .005 + (o.delay || 0); if (Math.abs(t - (heard[name] ?? -1)) < .05) return; heard[name] = t; // a fast swipe through a game clicks once per step, never a pile-up
+  const t = a.currentTime + .005 + (o.delay || 0); if (Math.abs(t - (heard[name] ?? -1)) < (name === 'reel' ? .024 : .05)) return; heard[name] = t; // a fast swipe through a game clicks once per step, never a pile-up
   try { SFX[name](t, o); } catch { }
 }
 const heard = {};
@@ -107,6 +108,12 @@ export function haptic(k, delay = 0) {
   if (VIB) { const go = () => { try { navigator.vibrate(p); } catch { } }; if (delay) timers.push(setTimeout(go, delay)); else go(); return; }
   if (k === 'move' || k === 'tick') return; // the finger's own tap was the feel
   for (const t of taps(p)) { if (now + delay + t > lastTap + 850) break; timers.push(setTimeout(() => { spare.click(); window.__ticks?.push(Math.round(performance.now())); }, delay + t)); }
+}
+// One light tap right now, for moves that fly by (reel.js): firmer for a capture. An iPhone taps along only in the moment after a real tap.
+let flicked = 0;
+export function flick(firm) {
+  const now = performance.now(); if (!canBuzz || !on('haptics') || now - flicked < 30) return; flicked = now;
+  if (VIB) { try { navigator.vibrate(firm ? 20 : 8); } catch { } } else if (now < lastTap + 850) { spare.click(); window.__ticks?.push(Math.round(now)); }
 }
 export const buzzing = () => performance.now() < busyTill;
 // The sound and feel of one kind of move, as the board plays it: the knock, then a layer for what the move did.

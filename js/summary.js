@@ -2,7 +2,7 @@
 // players with their accuracy, and a count for every label. Below that, what a player can use: the moments that decided
 // the game, and the one habit to work on.
 import { store } from './store.js';
-import { stage, h, $, count, num, Q } from './stage.js';
+import { stage, h, $, count, num, swap, Q } from './stage.js';
 import { icon } from './icons.js';
 import { countUp, fadeIn } from './motion.js';
 import { tactile } from './feel.js';
@@ -13,6 +13,7 @@ import { graph, badge } from './graph.js';
 import { ccFace } from './cc.js';
 import { list } from './coach.js';
 import { habitOf } from './habits.js';
+import { reel } from './reel.js';
 
 const MAIN = '!RTBMSX', REST = 'EGIKF'; // the seven labels Chess.com counts on this page, and the quieter ones
 const COACH = '<svg viewBox="126 78 260 340" aria-hidden="true"><path d="M256 92a54 54 0 0 1 32.6 97.1c9.5 1.4 16.4 6.6 16.4 13.4 0 7.9-9.2 14.3-21.4 14.5c2.5 52.6 26.8 86.6 58.4 105.5h-171.9c31.6-18.9 55.9-52.9 58.4-105.5c-12.2-.2-21.4-6.6-21.4-14.5 0-6.8 6.9-12 16.4-13.4A54 54 0 0 1 256 92zM160 334h192c9.9 0 18 8.1 18 18v8c0 5.5-4.5 10-10 10h-208c-5.5 0-10-4.5-10-10v-8c0-9.9 8.1-18 18-18zM140 382h232c7.7 0 14 6.3 14 14v12c0 5.5-4.5 10-10 10h-240c-5.5 0-10-4.5-10-10v-12c0-7.7 6.3-14 14-14z"/></svg>';
@@ -26,7 +27,14 @@ export const result = rec => {
 export class Summary {
   // o: back() to the list, start(i) opens the game at a position, practice() the positions made from it
   constructor(rec, o) { this.r = rec; this.o = o; this.g = reader(rec); this.y = 0; }
+  // The first look at a game: it plays itself once, then the page comes in. Coming back from the moves goes straight to the page.
+  open() {
+    const r = this.r, me = r.me === 'b' ? 1 : 0, names = [0, 1].map(s => s === me ? store.S.prefs.user || 'You' : r.vs || 'Them'), box = $('#review'); stage.own(null); box.hidden = false; box.classList.add('sum'); scrollTo(0, 0);
+    this.end = reel(box, r, this.g, { names, head: this.head('Replaying the game'), done: () => { this.end = null; swap(() => this.show()); } }); if (!this.end) this.show();
+  }
+  head(text) { return h('header', { class: 'rhead' }, h('button', { type: 'button', class: 'plain back', 'aria-label': 'All games', onclick: this.o.back }, icon('arrow_back')), h('div', {}, h('h1', {}, 'Game review'), h('p', { class: 'small' }, text))); }
   show() {
+    this.end?.(); this.end = null;
     const box = $('#review'), r = this.r, g = this.g, me = r.me === 'b' ? 1 : 0, S = g.story(); stage.own(null); box.hidden = false; box.classList.add('sum');
     const names = [0, 1].map(s => s === me ? store.S.prefs.user || 'You' : r.vs || 'Them'), won = r.res === 'w' ? me : 'lta'.includes(r.res) ? 1 - me : -1;
     const face = s => { const f = h('span', { class: 'face', 'data-side': s ? 'b' : 'w', 'data-won': s === won ? 1 : null }); f.innerHTML = COACH; if (!(r.bot && s !== me)) ccFace(names[s]).then(u => { if (!u || !f.isConnected) return; const i = h('img', { src: u, alt: '' }); i.onload = () => { f.replaceChildren(i); fadeIn(i, { dur: 240 }); }; }); return f; };
@@ -35,7 +43,7 @@ export class Summary {
     const T = [0, 1].map(s => tally(r, s === me)), line = k => h('div', { class: 'lab', 'data-k': KIND[k][2], role: 'listitem', 'aria-label': `${KIND[k][0]}: White ${T[0][k] || 0}, Black ${T[1][k] || 0}` }, h('span', {}, KIND[k][0]), h('b', {}, String(T[0][k] || 0)), badge(k), h('b', {}, String(T[1][k] || 0)));
     const keys = g.key(), L = g.lesson(), H = habitOf(r, store.list('reviews')), go = i => { this.y = scrollY; this.o.start(i); };
     box.replaceChildren(...[
-      h('header', { class: 'rhead' }, h('button', { type: 'button', class: 'plain back', 'aria-label': 'All games', onclick: this.o.back }, icon('arrow_back')), h('div', {}, h('h1', {}, 'Game review'), h('p', { class: 'small' }, result(r) + '.' + (r.fv < V ? ' A simpler review.' : '')))),
+      this.head(result(r) + '.' + (r.fv < V ? ' A simpler review.' : '')),
       h('div', { class: 'coach' }, Object.assign(h('span', { class: 'pawn' }), { innerHTML: COACH }), h('p', { class: 'bubble' }, S.text, S.like ? ' ' + S.like : '')),
       graph(g, go),
       h('div', { class: 'duel' }, h('span', {}, 'Players'), ...[0, 1].map(s => h('div', { class: 'pl' }, h('b', { class: 'who' }, names[s]), face(s)))),
@@ -50,5 +58,5 @@ export class Summary {
       g.n ? h('div', { class: 'more' }, tactile(h('button', { type: 'button', class: 'main', onclick: () => go(1) }, 'Start review'))) : null].flat().filter(Boolean));
     this.seen = true; scrollTo(0, this.y);
   }
-  stop() { const b = $('#review'); b.classList.remove('sum'); b.replaceChildren(); }
+  stop() { this.end?.(); this.end = null; const b = $('#review'); b.classList.remove('sum'); b.replaceChildren(); }
 }

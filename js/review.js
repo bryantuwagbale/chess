@@ -165,7 +165,7 @@ export const review = {
   listed() { return !this.fix && !this.page && !$('#review')?.hidden; }, // the list of games is on screen
   view(rec) {
     this.reset(); this.want = '';
-    this.page = new Summary(rec, { back: () => swap(() => this.home('', true)), start: i => swap(() => this.read(rec, i)), practice: () => swap(() => this.open(rec)) }); this.y0 = 0; this.page.show();
+    this.page = new Summary(rec, { back: () => swap(() => this.home('', true)), start: i => swap(() => this.read(rec, i)), practice: () => swap(() => this.open(rec)) }); this.y0 = 0; this.page.open();
   },
   read(rec, at) { // move by move, from the position after move `at`
     this.game = new GameView(rec, { at, back: () => swap(() => this.toPage()), practice: () => swap(() => this.open(rec)) }); $('#review').hidden = true; stage.own(this); this.game.show(); scrollTo(0, 0);
