@@ -27,7 +27,7 @@
 <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<meta name="app-version" content="00c2200f2f">
+<meta name="app-version" content="56576c24d6">
 <link rel="stylesheet" href="pieces.css">
 <style>
 :root,:root[data-theme]{color-scheme:dark;--ground:#1b1f27;--deep:#232833;--raise:#2d3440;--line:#454e5f;--ink:#e9edf5;--soft:#a3acbd;--sqL:#7f8a9c;--sqD:#363d4b;--lastL:#a3acd9;--lastD:#5d6597;--go:#aab2ff;--pen:#151922;--flag:#ff7a68;--card:#262b35;--cink:#e9edf5;--csoft:#a3acbd;--cgood:#233129;--cok:#302e26;--cbad:#352729;--cline:#454e5f}
@@ -401,8 +401,21 @@ button.info .ic{width:24px;height:24px}
 .lab{min-height:37px}.lab b{font-size:20px;font-weight:750;color:var(--k);font-variant-numeric:tabular-nums}
 .more-labs>.labs{border:0;padding:0}.more-labs .lab{color:var(--ink)}.more-labs .small{padding-top:8px}
 .sum section h2{margin-top:10px}
-.rhead:has(+.reel)::before{animation:none;opacity:0}.reel{display:grid;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:0}.reel .board{width:min(100%,46svh);max-width:none;justify-self:center}.reel .men{pointer-events:none}.reel .sq{transition:none}.reel-name{text-align:center;font-size:17px;line-height:1.3}
-.reel-graph{border-radius:10px;background:var(--raise);margin-top:4px}.reel-foot{display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}.reel-foot span{display:flex;align-items:center;gap:6px}.reel-foot .ic{width:20px;height:20px;fill:currentColor}
+.rhead:has(+.reel)::before{animation:none;opacity:0}.reel{display:grid;gap:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:0}.reel-name{text-align:center;font-size:17px;line-height:1.3}.reel-name .who{display:inline-block}
+/* The replay (js/reel.js): a frame the camera moves in. Everything that moves has a layer of its own. */
+.reel-set{position:relative;width:min(100% + 32px,46svh);aspect-ratio:1;justify-self:center;margin:0 -16px;overflow:hidden;overflow:clip;perspective:900px;background:radial-gradient(70% 60% at 50% 45%,#333b4b,#1b1f27 100%)}
+.reel .board{position:absolute;inset:16px;width:auto;max-width:none;margin:0;overflow:visible;will-change:transform;border-radius:4px;box-shadow:0 24px 60px #0009}.reel .grid{border-radius:4px;overflow:hidden}
+.rp,.glow-sq{position:absolute;left:0;top:0;width:12.5%;height:12.5%}.rp{will-change:transform}.rp .man{width:100%;height:100%;transition:none}.glow-sq{background:var(--go);opacity:0}
+.rp.star{z-index:999}.rp.star .kb{position:absolute;right:-12px;top:-12px;box-shadow:0 0 0 2px #1b1f27,0 4px 14px #0008}.rp.star[data-in=low] .kb{top:auto;bottom:-12px}.reel-ring{position:absolute;inset:0;border-radius:50%;border:3px solid var(--k);background:color-mix(in srgb,var(--k) 22%,transparent)}
+.reel-shade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(75% 65% at 50% 50%,transparent 45%,#14171ee6 100%)}
+.reel-graph{position:relative;border-radius:10px;background:var(--raise);margin-top:4px}.reel-pane{overflow:hidden;border-radius:10px;will-change:transform}.reel-pane .graph{will-change:transform}.reel-graph{overflow:hidden;overflow:clip}
+.reel-edge{position:absolute;inset:0;pointer-events:none}.reel-edge i{position:absolute;left:-26px;top:0;bottom:0;width:28px;background:linear-gradient(90deg,transparent,#aab2ff66 90%,#fff)}
+.reel-foot{display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}.reel-foot span{display:flex;align-items:center;gap:6px}.reel-foot .ic{width:20px;height:20px;fill:currentColor}
+/* From the replay into the review: the graph and both names fly to their place */
+html.cut :is(.reel-graph,.sum .graph:not(.reel .graph)){view-transition-name:r-graph}html.cut :is(.reel-name,.pl) .who[data-side=w]{view-transition-name:r-white}html.cut :is(.reel-name,.pl) .who[data-side=b]{view-transition-name:r-black}
+html.cut::view-transition-group(*){animation-duration:.46s;animation-timing-function:cubic-bezier(.32,.72,0,1)}html.cut::view-transition-group(tabs){animation:none}
+html.cut::view-transition-old(root){animation:cut-out .34s cubic-bezier(.4,0,.7,.2) both}html.cut::view-transition-new(root){animation:cut-in .46s .08s cubic-bezier(.22,1,.36,1) both}
+@keyframes cut-out{to{opacity:0}}@keyframes cut-in{from{opacity:0}}
 .row.key{justify-content:flex-start;gap:12px;padding:8px 14px;min-height:60px}.row.key .kb{flex:none}
 .row.key .tt small{white-space:normal}
 .work .ask{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:start;font-size:18px;line-height:1.35;font-weight:650}

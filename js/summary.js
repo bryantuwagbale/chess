@@ -24,13 +24,21 @@ export const result = rec => {
   return rec.res === 'w' ? `You won${how} in ${n}` : rec.res === 'd' ? `A draw${how} in ${n}` : rec.res === 't' ? `You lost on time in ${n}` : rec.res === 'a' ? `You left the game after ${n}` : rec.res === 'l' ? `You lost${how} in ${n}` : `Stopped after ${n}`;
 };
 
+// From the replay into the page: the graph and the names fly to their place (html.cut in index.html). The browser holds the page still meanwhile, so a tap
+// ends the flight and then counts for what is under the finger.
+function cut(f) {
+  const top = document.documentElement; top.classList.add('cut'); const v = swap(f), end = () => { top.classList.remove('cut'); removeEventListener('click', tap, true); };
+  const tap = e => { if (e.target !== top || !e.isTrusted) return; v.skipTransition(); v.finished.then(() => document.elementFromPoint(e.clientX, e.clientY)?.closest('button, a, summary')?.click()); };
+  if (!v?.finished) return end(); addEventListener('click', tap, true); v.finished.then(end, end);
+}
+
 export class Summary {
   // o: back() to the list, start(i) opens the game at a position, practice() the positions made from it
   constructor(rec, o) { this.r = rec; this.o = o; this.g = reader(rec); this.y = 0; }
   // The first look at a game: it plays itself once, then the page comes in. Coming back from the moves goes straight to the page.
   open() {
     const r = this.r, me = r.me === 'b' ? 1 : 0, names = [0, 1].map(s => s === me ? store.S.prefs.user || 'You' : r.vs || 'Them'), box = $('#review'); stage.own(null); box.hidden = false; box.classList.add('sum'); scrollTo(0, 0);
-    this.end = reel(box, r, this.g, { names, head: this.head('Replaying the game'), done: () => { this.end = null; swap(() => this.show()); } }); if (!this.end) this.show();
+    this.end = reel(box, r, this.g, { names, head: this.head('Replaying the game'), done: () => { this.end = null; cut(() => this.show()); } }); if (!this.end) this.show();
   }
   head(text) { return h('header', { class: 'rhead' }, h('button', { type: 'button', class: 'plain back', 'aria-label': 'All games', onclick: this.o.back }, icon('arrow_back')), h('div', {}, h('h1', {}, 'Game review'), h('p', { class: 'small' }, text))); }
   show() {
@@ -46,7 +54,7 @@ export class Summary {
       this.head(result(r) + '.' + (r.fv < V ? ' A simpler review.' : '')),
       h('div', { class: 'coach' }, Object.assign(h('span', { class: 'pawn' }), { innerHTML: COACH }), h('p', { class: 'bubble' }, S.text, S.like ? ' ' + S.like : '')),
       graph(g, go),
-      h('div', { class: 'duel' }, h('span', {}, 'Players'), ...[0, 1].map(s => h('div', { class: 'pl' }, h('b', { class: 'who' }, names[s]), face(s)))),
+      h('div', { class: 'duel' }, h('span', {}, 'Players'), ...[0, 1].map(s => h('div', { class: 'pl' }, h('b', { class: 'who', 'data-side': s ? 'b' : 'w' }, names[s]), face(s)))),
       h('div', { class: 'duel' }, h('span', {}, 'Accuracy'), acc(0), acc(1)),
       like.some(v => v != null) ? [h('div', { class: 'duel' }, h('span', {}, 'Played like'), lv(0), lv(1)), h('p', { class: 'small like-note' }, 'How strong each of you played in this one game, estimated from the accuracy.' + (r.bot ? ` The bot is set to ${num(r.bot)}.` : r.elo[me] && r.elo[1 - me] ? ` Your real rating was ${num(r.elo[me])}, theirs ${num(r.elo[1 - me])}.` : ''))] : null,
       h('div', { class: 'labs', role: 'list', 'aria-label': 'Moves by label' }, [...MAIN].map(line)),

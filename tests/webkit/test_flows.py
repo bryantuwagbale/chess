@@ -55,6 +55,10 @@ opener = d.find_elements(By.XPATH, "//section[@id='review']//summary[contains(.,
 if opener: tap(opener[0]); time.sleep(.4)
 J("const t = document.getElementById('pgn'); t.value = arguments[0]; t.dispatchEvent(new Event('input', { bubbles: true }))", pgn); tap(d.find_element(By.ID, 'rgo')); time.sleep(.8)
 J("[...document.querySelectorAll('#pstate button')].find(b => b.textContent.trim() === 'White').click()")
+if check(until("return !!document.querySelector('.reel')", 90), 'Review: the game plays itself first', J("return document.querySelector('#review').textContent.slice(0, 80)")) is not False:
+    for i in range(5):
+        if not J("return !!document.querySelector('.reel')"): break
+        d.save_screenshot(str(OUT / f'webkit_reel_{i}.png')); time.sleep(.25)
 check(until("return document.querySelectorAll('#review .acc:not(.like)').length === 2", 90), 'Review: a pasted game gets a full review', J("return document.querySelector('#review').textContent.slice(0, 80)"))
 J("[...document.querySelectorAll('#review button')].find(b => b.textContent === 'Start review').click()"); time.sleep(.8); check('1. You:' in ask(), 'Review: Start review goes to the first move', ask()[:60])
 J("location.hash = 'climb'"); time.sleep(.8); d.find_element(By.ID, 'rnow').send_keys('455')
