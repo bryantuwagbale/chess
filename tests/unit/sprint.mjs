@@ -1,6 +1,6 @@
 // The sprint (js/deal.js): which position comes next, and what counts as right.
 import fs from 'node:fs';
-const { pick, right, clock } = await import('../../js/deal.js'), { Board } = await import('../../js/core.js');
+const { pick, right, clock, knightFork } = await import('../../js/deal.js'), { Board } = await import('../../js/core.js');
 let bad = 0; const check = (ok, what, got = '') => { if (!ok) bad++; console.log(ok ? '  ok  ' : '  FAIL', what, ok ? '' : JSON.stringify(got)); };
 const data = n => JSON.parse(fs.readFileSync(new URL(`../../data/${n}.json`, import.meta.url))), bank = { safe: data('safe'), free: [...data('free'), ...data('hang')], force: data('force'), plan: data('plan') };
 const run = (len, good) => { const not = new Set(), out = []; let n = 0; for (let k = 0; k < len; k++) { const r = pick(bank, n, k, not); not.add(r.id); out.push(r); if (good(k)) n++; } return out; }, mean = L => L.reduce((a, r) => a + r.r, 0) / L.length;
@@ -11,4 +11,7 @@ let all = 0, no = []; for (const r of Object.entries(bank).filter(([k]) => k !==
 check(!no.length, `the answer of each of the ${all} positions is right`, no.slice(0, 5));
 const r = bank.safe[0], b = new Board(r.f); b.play(r.l); const wrong = b.legal().filter(m => !right(r, b, m, 0)).length; check(wrong > 5, 'and other moves are not', wrong);
 check(clock(180e3) === '3:00' && clock(59999) === '1:00' && clock(9100) === '0:10' && clock(-5) === '0:00', 'the clock reads like a clock', [clock(59999), clock(9100)]);
+// the knight forks set: in each one a knight of yours moves and then attacks two of king, queen and rooks. Counted here by hand, without the app's helper.
+const F = [...bank.force, ...bank.free].filter(knightFork), two = r => { const b = new Board(r.f); if (r.l) b.play(r.l); const us = b.turn; return r.sol.split(' ').some(u => { const mine = b.turn === us, to = 'abcdefgh'.indexOf(u[2]) + 16 * (u[3] - 1); b.play(u); return mine && (b.b[to] & 7) === 2 && [14, 18, 31, 33, -14, -18, -31, -33].filter(d => !((to + d) & 0x88) && to + d >= 0 && (b.b[to + d] & 7) > 3 && (b.b[to + d] & 8) !== us).length > 1; }); };
+check(F.length >= 90 && F.every(two), `the ${F.length} knight forks are knight forks`, F.filter(r => !two(r)).map(r => r.id)); check(F.filter(r => r.r < 1000).length >= 30, 'and enough of them are easy', F.filter(r => r.r < 1000).length);
 console.log(bad ? `${bad} failed` : 'the sprint is fair'); process.exit(bad ? 1 : 0);

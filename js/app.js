@@ -34,7 +34,7 @@ function go(name, then) {
   document.body.dataset.tab = name; const same = cur === t; cur = t; if (then) return then(); if (!same) { scrollTo(0, 0); t.enter(); }
 }
 // "Show me" in the tour of what's new
-news.go = k => { const tab = { sprint: 'train', menu: 'train', rival: 'review' }[k] || k; if (TABS[tab] === cur && tab !== 'train') { scrollTo(0, 0); return; } location.hash = tab; go(tab); if (k === 'sprint') train.choose('sprint'); if (k === 'rival') review.rival(); if (k === 'menu') setTimeout(() => $('#filter')?.click(), 500); };
+news.go = k => { const tab = { sprint: 'train', fork: 'train', menu: 'train', rival: 'review' }[k] || k; if (TABS[tab] === cur && tab !== 'train') { scrollTo(0, 0); return; } location.hash = tab; go(tab); if (k === 'sprint' || k === 'fork') train.choose(k); if (k === 'rival') review.rival(); if (k === 'menu') setTimeout(() => $('#filter')?.click(), 500); };
 rival.train = () => { location.hash = 'train'; go('train'); train.choose('rival'); }; rival.page = () => { location.hash = 'review'; go('review'); review.rival(); };
 opened.then(() => setTimeout(() => news.check(), 700)); // the first screen comes first
 const here = () => location.hash.slice(1) || 'train';

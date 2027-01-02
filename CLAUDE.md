@@ -91,6 +91,10 @@ Chess.com publishes its bands and the ideas behind the special labels, but not t
   the game was won without the move anyway. Moving that limit from 5 to 7 pawns finds 3 more and adds 8 false ones.
 - One curve turns an engine score into winning chances for every rating. A flatter one for beginners fit worse.
 - The 100 games were also used to set the limits, so on new games expect a little less.
+- "Played like" under the accuracy (`played` in `js/labels.js`) is the app's own estimate: Chess.com shows a rating per game too but never says how. It
+  starts from the player's real rating and adds what the accuracy above or below the usual one is worth. Measured in January 2027 on 2,300 public
+  games by who won: about 40 rating points per point of accuracy near 450, 75 near 1600. Accuracy turned straight into a rating flatters: above 1000
+  it hardly rises. Accuracy worked out on the phone runs about 4 points high in games around 400, so that is taken off first.
 - A second reading of the same game gives the same Brilliants; about 1 other label in 12 moves to its neighbor.
 - The games are not in the repo: they carry no license, and they are real people's games.
 
@@ -174,6 +178,8 @@ when asked; it isn't part of shipping.
   day a week doesn't break the days in a row. After it, Train is the mix, where one in five is about those causes too.
 - Sprint (`js/sprint.js`): three minutes, three misses, easy ones first, against your own best (`prefs.sprint`). It never changes levels,
   mistakes, or the days in a row, because speed rewards guessing. Leaving the app or the tab stops the clock, and it goes on with another position.
+- Knight forks (`knightFork` in `js/deal.js`): a set in Train of the puzzles where your knight attacks two of king, queen and rooks at once. It counts for
+  the level of Force?.
 - Your rival (`js/rival.js`): one player you want to beat (`prefs.rival`). The app looks once through the months Chess.com keeps, up to two years
   back, and counts up to 200 games against them, reads the moves of the newest 60, and reviews the newest 20 after your own week. A misspelled name leads to the one you meant. Bullet only counts for the score. The page in Review says why they win, how they
   play and what to do about it, and Train has a set from your mistakes against them. Every sentence in `js/scout.js` is a count over real games and

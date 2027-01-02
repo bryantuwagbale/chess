@@ -1,7 +1,7 @@
 // The labels of a reviewed game (js/labels.js), checked with made-up engine scores: Brilliant only for a real sacrifice
 // that wasn't needed to win, Great only for the only good move, and Miss, Mistake and Blunder kept apart.
 import { Board, START, sqName } from '../../js/core.js';
-import { labels, gift, chance, band, accuracy, KIND } from '../../js/labels.js';
+import { played, labels, gift, chance, band, accuracy, KIND } from '../../js/labels.js';
 let bad = 0; const check = (ok, what, got = '') => { if (!ok) bad++; console.log(ok ? '  ok  ' : '  FAIL', what, ok ? '' : JSON.stringify(got)); };
 
 // ---- what counts as a gift: a piece they can win, put or left there on purpose. was: the position before their last move.
@@ -76,4 +76,11 @@ check(chance(29990) === chance(1000), 'a forced checkmate counts like ten pawns'
 check([0, .03, .07, .15, .4].map(band).join('') === 'EGIMX', 'the bands follow Chess.com', [0, .03, .07, .15, .4].map(band));
 const A = [[0, 0, 0, 0], [0, .02, .05, 0], [0, .1, .2, 0], [.3, .3, .3, .3]].map(accuracy);
 check(accuracy([]) === null && A[0] === 100 && A.every((v, i) => !i || v < A[i - 1]) && A[3] < 30, 'accuracy: 100 for perfect play, lower with every slip', A);
+// ---- how strong somebody played in one game
+{
+  const p = (...a) => played(...a); check(p(68, 450, 30) >= 400 && p(68, 450, 30) <= 550, 'the usual accuracy for a level gives about that level', p(68, 450, 30)); check(Math.abs(p(79.5, 1500, 40) - 1500) <= 150, 'for a strong player too', p(79.5, 1500, 40));
+  check(p(85, 450, 30) >= 950 && p(85, 450, 30) <= 1300 && p(50, 450, 30) === 100, 'a great game is well above it, a bad one well below, and never under 100', [p(85, 450, 30), p(50, 450, 30)]);
+  check([40, 55, 70, 85, 100].every((a, i, A) => !i || p(a, 800, 30) >= p(A[i - 1], 800, 30)) && p(100, 2900, 60) <= 3000, 'more accuracy never gives less'); check(p(90, 0, 30) === null && p(90, 800, 6) === null && p(null, 800, 30) === null, 'without a rating, or in a very short game, it says nothing');
+  check(p(66, 450, 30, true) < p(66, 450, 30) && p(90, 450, 30, true) === p(90, 450, 30), 'a weak game measured on the phone is not flattered', [p(66, 450, 30, true), p(66, 450, 30)]);
+}
 console.log(bad ? `${bad} failed` : 'every label follows the rules'); process.exit(bad ? 1 : 0);

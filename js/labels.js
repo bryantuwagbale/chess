@@ -137,3 +137,15 @@ function threatensMate(b) {
 export function accuracy(loss) {
   return loss.length ? Math.round(1000 * (loss.reduce((a, d) => a + Math.exp(-3.4 * d), 0) / loss.length) ** 3.3) / 10 : null;
 }
+
+// How strong one side played in this one game, as a rating: its own rating, plus or minus what an accuracy above or below the usual one is worth.
+// USUAL and WORTH were measured in January 2027 on 2,300 public rapid and blitz games with Chess.com's own accuracy: the accuracy that goes with a rating and
+// a length, and how many rating points each point of it is worth, going by who won. Chess.com doesn't say how it gets its own number.
+const USUAL = (elo, moves) => 22.9 + 7.93 * Math.log(elo) - 94.1 / moves, WORTH = elo => 27 + .03 * elo;
+// own: the accuracy was worked out on this phone. In weak games that comes out higher than Chess.com's (4 points on average in 80 games around 400), and
+// without taking it off the rating would flatter.
+export function played(acc, elo, moves, own = false) {
+  if (acc == null || !(elo >= 100) || moves < 10) return null; // too short to say
+  if (own) acc -= Math.max(0, .2 * (80 - acc));
+  return Math.max(100, Math.min(3000, Math.round((elo + WORTH(elo) * (acc - USUAL(elo, moves))) / 50) * 50));
+}

@@ -80,7 +80,7 @@ if side.count(): ph.tap_el(side, 300)
 t0 = time.time(); ok = ph.until("() => !!document.querySelector('#review .acc')", 90000, 250); ph.wait(1000)
 labs = ph.js("() => Object.fromEntries([...document.querySelectorAll('#review .duel ~ .labs .lab')].map(e => [e.children[0].textContent, [+e.children[1].textContent, +e.children[3].textContent]]))")
 check(ok and list(labs) == ['Brilliant', 'Great', 'Tricky', 'Best', 'Mistake', 'Miss', 'Blunder'], 'Review: a pasted game gets a full review, with a count for every label', f'{round(time.time() - t0, 1)} s: {labs}')
-check(all(re.fullmatch(r'\d+\.\d', x) for x in ph.js("() => [...document.querySelectorAll('#review .acc')].map(e => e.textContent)")), 'Review: both players get an accuracy with one decimal', ph.text('#review .acc'))
+check(all(re.fullmatch(r'\d+\.\d', x) for x in ph.js("() => [...document.querySelectorAll('#review .acc:not(.like)')].map(e => e.textContent)")), 'Review: both players get an accuracy with one decimal', ph.text('#review .acc'))
 ph.shot('flows_review_game'); ph.tap_el(ph.p.locator('#review button', has_text='Start review'), 700)
 check('1. You:' in ph.ask(), 'Review: Start review goes to the first move', ph.ask())
 

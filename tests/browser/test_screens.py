@@ -155,6 +155,7 @@ def train(w):
     w.screen('first time', lambda: w.go('train', 0), 'Ask the four questions in order')
     for k, t in {'loop': 'Ask them in this order', 'filter': 'Mix leans toward', 'q-safe': 'What does their', 'q-free': 'Is anything of theirs', 'q-force': 'Do you have a strong', 'q-plan': 'Give a quiet move a job'}.items(): w.about(k, t)
     w.screen('the menu', lambda: p.locator('#filter').click(), 'Mistakes'); p.keyboard.press('Escape'); w.wait(200)
+    w.screen('knight forks', lambda: w.choose('filter', 'fork'), 'attacks two pieces at once')
     w.screen('the sprint', lambda: w.choose('filter', 'sprint'), 'Start the clock'); w.screen('a sprint', lambda: w.press('Start the clock'), 'End sprint')
     w.screen('a sprint, paused', lambda: w.js("() => import('./js/train.js').then(({ train: { sprint: s } }) => { s.left = 65e3; s.n = 128; s.stop(); })"), '128 solved so far')
     w.screen('a sprint, over', lambda: w.js("() => import('./js/train.js').then(({ train: { sprint: s } }) => { s.lost = Object.values(s.bank).flat().slice(0, 3); s.end('Three misses.'); })"), 'See the 3 misses')

@@ -55,7 +55,7 @@ opener = d.find_elements(By.XPATH, "//section[@id='review']//summary[contains(.,
 if opener: tap(opener[0]); time.sleep(.4)
 J("const t = document.getElementById('pgn'); t.value = arguments[0]; t.dispatchEvent(new Event('input', { bubbles: true }))", pgn); tap(d.find_element(By.ID, 'rgo')); time.sleep(.8)
 J("[...document.querySelectorAll('#pstate button')].find(b => b.textContent.trim() === 'White').click()")
-check(until("return document.querySelectorAll('#review .acc').length === 2", 90), 'Review: a pasted game gets a full review', J("return document.querySelector('#review').textContent.slice(0, 80)"))
+check(until("return document.querySelectorAll('#review .acc:not(.like)').length === 2", 90), 'Review: a pasted game gets a full review', J("return document.querySelector('#review').textContent.slice(0, 80)"))
 J("[...document.querySelectorAll('#review button')].find(b => b.textContent === 'Start review').click()"); time.sleep(.8); check('1. You:' in ask(), 'Review: Start review goes to the first move', ask()[:60])
 J("location.hash = 'climb'"); time.sleep(.8); d.find_element(By.ID, 'rnow').send_keys('455')
 tap(d.find_element(By.CSS_SELECTOR, '#climb form:has(#rnow) button[type=submit]')); time.sleep(.6)

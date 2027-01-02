@@ -2,11 +2,11 @@
 // players with their accuracy, and a count for every label. Below that, what a player can use: the moments that decided
 // the game, and the one habit to work on.
 import { store } from './store.js';
-import { stage, h, $, count, Q } from './stage.js';
+import { stage, h, $, count, num, Q } from './stage.js';
 import { icon } from './icons.js';
 import { countUp, fadeIn } from './motion.js';
 import { tactile } from './feel.js';
-import { KIND } from './labels.js';
+import { KIND, played } from './labels.js';
 import { tally, V } from './analysis.js';
 import { reader } from './explain.js';
 import { graph, badge } from './graph.js';
@@ -30,6 +30,7 @@ export class Summary {
     const names = [0, 1].map(s => s === me ? store.S.prefs.user || 'You' : r.vs || 'Them'), won = r.res === 'w' ? me : 'lta'.includes(r.res) ? 1 - me : -1;
     const face = s => { const f = h('span', { class: 'face', 'data-side': s ? 'b' : 'w', 'data-won': s === won ? 1 : null }); f.innerHTML = COACH; if (!(r.bot && s !== me)) ccFace(names[s]).then(u => { if (!u || !f.isConnected) return; const i = h('img', { src: u, alt: '' }); i.onload = () => { f.replaceChildren(i); fadeIn(i, { dur: 240 }); }; }); return f; };
     const acc = s => { const v = r.acc ? r.acc[s] : null, e = h('b', { class: 'acc', 'data-side': s ? 'b' : 'w' }); if (v == null) e.textContent = '\u2013'; else if (this.seen) e.textContent = v.toFixed(1); else countUp(e, v, { dur: 800, fmt: x => x.toFixed(1) }); return e; };
+    const moves = Math.ceil(g.n / 2), like = [0, 1].map(s => r.acc && r.fv >= V ? played(r.acc[s], (r.elo || [])[s], moves, !r.cc) : null), lv = s => { const v = like[s], e = h('b', { class: 'acc like', 'data-side': s ? 'b' : 'w' }); if (v == null) e.textContent = '\u2013'; else if (this.seen) e.textContent = num(v); else countUp(e, v, { dur: 800, fmt: x => num(Math.round(x)) }); return e; };
     const T = [0, 1].map(s => tally(r, s === me)), line = k => h('div', { class: 'lab', 'data-k': KIND[k][2], role: 'listitem', 'aria-label': `${KIND[k][0]}: White ${T[0][k] || 0}, Black ${T[1][k] || 0}` }, h('span', {}, KIND[k][0]), h('b', {}, String(T[0][k] || 0)), badge(k), h('b', {}, String(T[1][k] || 0)));
     const keys = g.key(), L = g.lesson(), go = i => { this.y = scrollY; this.o.start(i); };
     box.replaceChildren(...[
@@ -38,12 +39,13 @@ export class Summary {
       graph(g, go),
       h('div', { class: 'duel' }, h('span', {}, 'Players'), ...[0, 1].map(s => h('div', { class: 'pl' }, h('b', { class: 'who' }, names[s]), face(s)))),
       h('div', { class: 'duel' }, h('span', {}, 'Accuracy'), acc(0), acc(1)),
+      like.some(v => v != null) ? [h('div', { class: 'duel' }, h('span', {}, 'Played like'), lv(0), lv(1)), h('p', { class: 'small like-note' }, 'How strong each of you played in this one game, estimated from the accuracy.' + (r.bot ? ` The bot is set to ${num(r.bot)}.` : r.elo[me] && r.elo[1 - me] ? ` Your real rating was ${num(r.elo[me])}, theirs ${num(r.elo[1 - me])}.` : ''))] : null,
       h('div', { class: 'labs', role: 'list', 'aria-label': 'Moves by label' }, [...MAIN].map(line)),
       h('details', { class: 'more-labs' }, h('summary', {}, 'More labels'), h('div', { class: 'labs', role: 'list', 'aria-label': 'More labels' }, [...REST].map(line)), h('p', { class: 'small' }, r.fv < V ? 'The review engine did not load, so this is a simpler review, without Brilliant, Great and Tricky moves.' : r.cc ? 'Accuracy is the number Chess.com gives for this game.' : r.acc && r.acc[me] != null ? 'Accuracy is worked out on your phone. Chess.com\u2019s number can differ a little.' : 'Too few moves to rate.')),
       keys.length ? h('section', {}, h('h2', {}, 'Key moments'), S.chances ? h('p', {}, S.chances) : null, h('div', { class: 'games' }, keys.map(k => { const s = g.at(k); return h('button', { type: 'button', class: 'row key', onclick: () => go(k + 1) }, badge(g.cl[k]), h('span', { class: 'tt' }, h('span', {}, `${g.mine(k) ? 'You' : 'They'} ${s.short || KIND[g.cl[k]][0].toLowerCase()}`), h('small', {}, `Move ${g.full[k]}`))); }))) : null,
       L ? h('section', { class: 'work' }, h('h2', {}, 'One thing to work on'), h('p', { class: 'ask' }, icon(Q[L.q][0]), h('span', {}, L.ask)), h('p', { class: 'small' }, `It would have helped at move ${list(L.moves.map(k => g.full[k]))}.`)) : null,
       (r.tp || []).length ? h('button', { type: 'button', class: 'wide ib', onclick: () => { this.y = scrollY; this.o.practice(); } }, icon('build'), r.tp.length === 1 ? 'Practice the position you missed' : `Practice ${r.tp.length} positions from this game`) : null,
-      g.n ? h('div', { class: 'more' }, tactile(h('button', { type: 'button', class: 'main', onclick: () => go(1) }, 'Start review'))) : null].filter(Boolean));
+      g.n ? h('div', { class: 'more' }, tactile(h('button', { type: 'button', class: 'main', onclick: () => go(1) }, 'Start review'))) : null].flat().filter(Boolean));
     this.seen = true; scrollTo(0, this.y);
   }
   stop() { const b = $('#review'); b.classList.remove('sum'); b.replaceChildren(); }

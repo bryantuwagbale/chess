@@ -7,6 +7,7 @@ import { PuzzleTry } from './puzzletry.js';
 import { picker, set } from './menu.js';
 import { Sprint } from './sprint.js';
 import { rival } from './rival.js';
+import { knightFork } from './deal.js';
 import { think } from './think.js';
 import { store, today } from './store.js';
 import { plan as makeDay, run, weak, match, said, from } from './daily.js';
@@ -28,6 +29,8 @@ const get = n => fetch(`data/${n}.json`).then(r => { if (!r.ok) throw new Error(
 export function loadBank() { return loading ||= Promise.all(Object.entries(FILES).map(([t, f]) => Promise.all(f.map(get)).then(a => { bank[t] = a.flat(); }))).catch(e => { loading = null; throw e; }); }
 const anyBank = () => new Promise((ok, no) => { loadBank().then(ok, no); const t = setInterval(() => { if (Object.keys(bank).length) { clearInterval(t); ok(); } }, 60); setTimeout(() => clearInterval(t), 3e4); });
 
+let forks = null; // the knight forks among all puzzles, picked out once
+const pool = t => t !== 'fork' ? bank[t] : bank.force && bank.free ? forks ||= [...bank.force, ...bank.free].filter(knightFork) : null;
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : .6;
 const BASE = { plan: .36, safe: .24, free: .18, force: .22 };
 let recent = [], setTurn = 0;
@@ -42,9 +45,9 @@ function pickRep(filter, slot) {
     const last2 = recent.slice(-2).map(id => id[0]), w = Object.keys(bank).map(k => [k, BASE[k] * (1.6 - mean(S.hist[k].slice(-12))) * (last2.length === 2 && last2.every(x => x === kindChar(k)) ? .15 : 1)]);
     let r = Math.random() * w.reduce((a, x) => a + x[1], 0); t = w[0][0]; for (const [k, v] of w) { r -= v; if (r <= 0) { t = k; break; } }
   }
-  const pool = bank[t]; if (!pool) return null; const seen = new Set(S.seen); let c = pool.filter(r => !seen.has(r.id)); if (c.length < 8) c = pool.filter(r => !recent.includes(r.id));
+  const L = pool(t); if (!L) return null; const seen = new Set(S.seen); let c = L.filter(r => !seen.has(r.id)); if (c.length < 8) c = L.filter(r => !recent.includes(r.id));
   if (t === 'plan') { const s = ['london', 'e4', 'd4'][setTurn++ % 3], q = c.filter(r => r.set === s); if (q.length) c = q; }
-  const lv = S.lv[t]; return c.map(r => [r, Math.abs(r.r - lv) - (r.own ? 60 : 0) + Math.random() * 140]).sort((a, b) => a[1] - b[1])[0]?.[0];
+  const lv = S.lv[t === 'fork' ? 'force' : t]; return c.map(r => [r, Math.abs(r.r - lv) - (r.own ? 60 : 0) + Math.random() * 140]).sort((a, b) => a[1] - b[1])[0]?.[0];
 }
 const THEMES = [['backRank', 'back-rank mate'], ['smothered', 'smothered mate'], ['mateIn', 'mate'], ['fork', 'a fork'], ['skewer', 'a skewer'], ['discovered', 'a discovered attack'], ['trapped', 'a trapped piece'], ['capturingDefender', 'take the guard'], ['deflection', 'a deflection'], ['pin', 'a pin'], ['hanging', 'a loose piece']];
 const themeOf = th => { const t = THEMES.find(([k]) => new RegExp(k).test(th || '')); return t ? `Found it: ${t[1]}.` : 'Found it.'; };
@@ -72,7 +75,7 @@ export function tacticText(rep, b, m) { // b before the winning move
 // One exercise on the stage. done(result) when the player taps Next position.
 // After every answer the line that follows is shown as a story: step through it move by move.
 export class Rep {
-  constructor(rep, { done, title = '', tail = 'Your move.', skip = true, why = '', note = '', scored = null, quiet = false } = {}) { this.quiet = quiet; /* it changes no level and comes back in no later set */ this.pick = why; /* why it was picked, said after the answer: before it, that would give it away */ this.note = note; this.scored = scored; this.rep = rep; this.done = done; this.title = title; this.tail = tail; this.skip = skip; this.hints = 0; this.first = null; this.live = true; this.wrong = 0; this.story = null; this.view = 0; }
+  constructor(rep, { done, title = '', tail = 'Your move.', skip = true, why = '', note = '', tip = '', scored = null, quiet = false } = {}) { this.quiet = quiet; /* it changes no level and comes back in no later set */ this.tip = tip; this.pick = why; /* why it was picked, said after the answer: before it, that would give it away */ this.note = note; this.scored = scored; this.rep = rep; this.done = done; this.title = title; this.tail = tail; this.skip = skip; this.hints = 0; this.first = null; this.live = true; this.wrong = 0; this.story = null; this.view = 0; }
   leave() { this.live = false; this.hush(); }
   hush() { if (this.tries) { this.tries.stop(); this.tries = null; } if (this.story) { this.story.stop(); this.story = null; } }
   async start() {
@@ -89,7 +92,7 @@ export class Rep {
     const r = this.rep; if (r.src) return ['No puzzle rating. It\u2019s from your own game.']; if (r.sol) return ['Puzzle rating ', h('b', {}, num(r.r))];
     return r.rt ? ['No puzzle rating. ', h('span', {}, 'A player rated ', h('b', {}, num(r.rt)), ` ${r.t === 'plan' || r.g ? 'found this' : 'got this wrong'}.`)] : null;
   }
-  idle() { stage.panel({ rate: this.rate(), small: !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : this.hints ? '' : this.note, buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
+  idle() { stage.panel({ rate: this.rate(), small: this.tip && !this.hints ? this.tip : !this.rep.src && store.S.reps < 3 && !this.hints ? 'Ask the four questions in order, then move a piece.' : this.hints ? '' : this.note, buttons: [{ t: this.hints ? 'Show me' : 'Hint', act: () => this.hint() }, this.skip && { t: 'Skip', act: () => this.finish(null) }].filter(Boolean) }); }
   key() { return this.seq ? this.seq[this.k] : this.rep.best; }
   hint() {
     if (!this.b || this.busy) return; const t = this.rep.t; this.hints++;
@@ -248,7 +251,7 @@ export const train = {
     this.on = true; this.fresh(); stage.own(this); this.tools(); if (this.filter !== 'sprint') stage.walk(this.res);
     if (this.cur) { // came back mid-rep: same position again, or count it if it was already answered
       const c = this.cur; this.cur = null; if (c.first !== null) return this.next(c.first);
-      this.cur = new Rep(c.rep, { title: c.title, tail: c.tail, why: c.pick, note: c.note, scored: c.scored, done: v => this.next(v) }); return this.cur.start();
+      this.cur = new Rep(c.rep, { title: c.title, tail: c.tail, why: c.pick, note: c.note, tip: c.tip, scored: c.scored, done: v => this.next(v) }); return this.cur.start();
     }
     if (!Object.keys(bank).length) { stage.ask('Setting up the board.'); stage.panel({}); }
     try { await anyBank(); } catch { if (this.on) { stage.ask('The training positions did not load.'); stage.panel({ text: 'Check your connection, then try again.', buttons: [{ t: 'Try again', main: true, act: () => this.enter() }] }); } return; }
@@ -259,7 +262,7 @@ export const train = {
   onMove(m) { if (this.sprint) return this.sprint.onMove(m); this.cur && this.cur.onMove(m); },
   tools() {
     const due = Object.keys(store.S.srs).length, q = k => ({ v: k, t: Q[k][0], ic: ICON[k] }), f = $('#tools #filter');
-    const items = [{ v: 'day', t: 'Today\u2019s five', ic: 'local_fire_department' }, { v: 'mix', t: 'Mix', ic: 'shuffle' }, q('safe'), q('free'), q('force'), q('plan'), { v: 'mine', t: 'Mistakes', ic: 'replay', n: due }, { v: 'rival', t: rival.label, ic: 'person_search' }, { v: 'sprint', t: 'Sprint', ic: 'timer' }];
+    const items = [{ v: 'day', t: 'Today\u2019s five', ic: 'local_fire_department' }, { v: 'mix', t: 'Mix', ic: 'shuffle' }, q('safe'), q('free'), q('force'), q('plan'), { v: 'fork', t: 'Knight forks', ic: 'chess_knight' }, { v: 'mine', t: 'Mistakes', ic: 'replay', n: due }, { v: 'rival', t: rival.label, ic: 'person_search' }, { v: 'sprint', t: 'Sprint', ic: 'timer' }];
     if (f) return set(f, items, this.filter); // the same button, so nothing jumps
     stage.tools([picker('filter', 'What to train', items, this.filter, v => this.choose(v)), info('filter')]);
   },
@@ -310,7 +313,7 @@ export const train = {
     let why = '', r = null; if (this.filter === 'mix' && this.res.length === 2 && store.S.reps >= 5) { const w = weak(store.list('reviews'))[0]; r = w && match(w, store.S, bank, { seen: new Set(store.S.seen), not: new Set(recent), rnd: Math.random }); if (r) why = from(w); } // one in every set is about what goes wrong in your games
     r ||= pickRep(this.filter, this.res.length);
     if (!r) { stage.ask(this.filter === 'mine' ? 'No mistakes waiting.' : 'One moment.'); stage.loop(null); stage.panel({ text: this.filter === 'mine' ? 'Positions you miss land here and come back until they stick. Review one of your own games to add more.' : 'Still loading positions.', buttons: [{ t: this.filter === 'mine' ? 'Back to the mix' : 'Try again', main: true, act: () => { this.filter = 'mix'; this.tools(); this.go(); } }] }); return; }
-    this.show(r, { why });
+    this.show(r, { why, tip: this.filter === 'fork' && !this.res.length ? 'Look for a square where your knight attacks two pieces at once. They always stand on the same color.' : '' });
   },
   show(r, o) {
     recent.push(r.id); if (recent.length > 30) recent.shift(); const title = r.src ? `Your game${r.src.vs ? ' against ' + (/^the( .+)? bot$/.test(r.src.vs) ? r.src.vs : who(r.src.vs)) : ''}, move ${r.src.n}.` : '';
@@ -321,9 +324,10 @@ export const train = {
     if (v !== null) { this.res.push(v); stage.walk(this.res); if (this.res.length >= 5) { store.act({ k: 'set' }); return this.summary(); } } this.go();
   },
   summary() {
+    const stay = ['rival', 'fork'].includes(this.filter); // five more of the same
     const good = this.res.filter(x => x === 1).length, S = store.S, day = this.filter === 'day' && this.day, W = day && day.five.some(f => f && /^From your games/.test(f.why)) ? weak(store.list('reviews'))[0] : null, more = this.todo() && !(day && day.d === today()); this.tools(); stage.loop(null); stage.ask(day && !more ? 'Today\u2019s five are done. New ones tomorrow.' : 'Set done.'); stage.board.allow(-1);
     const low = Object.keys(S.hist).filter(k => S.hist[k].length >= 4).sort((a, b) => mean(S.hist[a].slice(-12)) - mean(S.hist[b].slice(-12)))[0], back = this.res.filter(x => x === 0).length;
     const { n, free } = days(); if (good === 5) celebrate('perfect'); else if (good >= 3) celebrate('done'); else sfx('done');
-    stage.panel({ tone: good > 2 ? 'good' : 'ok', title: good === 5 ? 'Five of five. Promoted.' : `${good} of 5 on the first try.`, text: [n >= 2 ? h('span', { class: 'streak' }, icon('local_fire_department'), `${n} days in a row`) : '', n >= 2 && free ? 'Yesterday was your free day this week.' : '', W ? said(W) : low ? `Weakest question lately: ${Q[low][0]} Expect more of those.` : '', back ? `${back === 1 ? 'The one you missed comes' : `The ${back} you missed come`} back in a later set.` : ''], buttons: [{ t: more && this.filter !== 'rival' ? 'Today\u2019s five' : 'Five more', main: true, act: () => { if (this.filter !== 'rival' && (day || more)) { this.filter = more ? 'day' : 'mix'; this.day = null; this.tools(); } this.res = []; stage.walk(this.res); this.go(); } }, this.filter === 'rival' ? { t: 'Why they win', act: () => rival.page() } : day && !more && { t: 'Sprint', act: () => this.choose('sprint') }].filter(Boolean) });
+    stage.panel({ tone: good > 2 ? 'good' : 'ok', title: good === 5 ? 'Five of five. Promoted.' : `${good} of 5 on the first try.`, text: [n >= 2 ? h('span', { class: 'streak' }, icon('local_fire_department'), `${n} days in a row`) : '', n >= 2 && free ? 'Yesterday was your free day this week.' : '', W ? said(W) : low ? `Weakest question lately: ${Q[low][0]} Expect more of those.` : '', back ? `${back === 1 ? 'The one you missed comes' : `The ${back} you missed come`} back in a later set.` : ''], buttons: [{ t: more && !stay ? 'Today\u2019s five' : 'Five more', main: true, act: () => { if (!stay && (day || more)) { this.filter = more ? 'day' : 'mix'; this.day = null; this.tools(); } this.res = []; stage.walk(this.res); this.go(); } }, this.filter === 'rival' ? { t: 'Why they win', act: () => rival.page() } : day && !more && { t: 'Sprint', act: () => this.choose('sprint') }].filter(Boolean) });
   }
 };
