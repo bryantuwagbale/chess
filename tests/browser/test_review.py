@@ -102,6 +102,11 @@ rowsof = SYNC('return sync.all().map(e => e.rid || e.id)'); check(len(rowsof) ==
 ph.hits.clear(); id = ph.chess.play(0); ph.later(5); ph.wait(500); note = ph.text('#rstate')
 check(not [x for x in ph.hits if x.startswith('/games')] and re.search(r'Games that ended after 4:\d\d.PM show up at 4:\d\d.PM, when Chess.com updates its list', note) or 'show up at' in note, 'a fourth in half an hour: it says when that one comes', [note, ph.hits])
 ph.later(20, away=False); SYNC('sync.plan()'); ph.wait(3600); check(ph.js(TOP1, id), 'and it shows up by itself, with the app open', ph.hits)
+# Chess.com can keep the list of a time control for longer than it says. It then claims to be new, without your last game.
+quiet(); ph.later(40); quiet(); now = ph.chess.now(); ph.chess.copies['live/600/0'] = (now - 50 * 60, now + 3600, list(ph.chess.games)); played('a game after that', 5)
+ph.chess.play(0); ph.hits.clear(); ph.later(3, away=False); p.locator('#review .cc button', has_text='Refresh').click(); ph.wait(1200); n = ph.text('#rstate')
+check([x for x in ph.hits if x.startswith('/games')] == ['/games/2026/05', '/games/2026/05/pgn', '/games/live/600/0'] and 'show up at' in n, 'Refresh asks all three, and an old list never passes for a complete one', [n, ph.hits]); del ph.chess.copies['live/600/0']
+ph.later(60); quiet(); ph.hits.clear()
 quiet(); ph.later(45); ph.wait(600); check('show up at' not in ph.text('#rstate') and len([x for x in ph.hits if x.startswith('/games')]) <= 2, 'when nothing is new, one look is enough', [ph.text('#rstate'), ph.hits])
 row = ph.js("() => document.querySelector('#cclist .row small').textContent"); check(not ph.errors, 'no errors on the page', ph.errors); ph.close()
 

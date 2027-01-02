@@ -220,6 +220,8 @@ when asked; it isn't part of shipping.
   that same copy (measured December 2026; query strings and headers don't change it). The month's list, its `/pgn` file and
   `games/live/<base>/<increment>` each have a copy of their own, so `look()` in `js/sync.js` spends them one after the other,
   only when the app comes back after a while. Don't poll: every look uses one up.
+  How old a copy is, only `Last-Modified` tells (January 2027): a stored month has no `Expires` any more, and the list for a time control has a
+  new `Expires` on a copy that was 49 minutes old and missed a game. That list is also big (4 MB after 1,500 games), so it goes last.
 - Up to three Stockfish engines share a review (`js/fish.js`, `team()` in `js/analysis.js`). They work in short stretches with a
   clean slate, so the result doesn't depend on how many there are.
 - A review stored by an older version has a lower `fv` than `V` in `js/analysis.js`, and is read again in the background. Raise `V`

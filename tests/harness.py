@@ -93,7 +93,8 @@ class ChessCom:
         if now >= until:
             fresh = [g for g in self.games if (kind[1] is None or self.month(g) == kind[1])]
             made, games = (made, games) if fresh == games else (now, fresh); self.copies[path] = (made, now + KEPT, games)
-        h = {'Cache-Control': 'public, max-age=5', 'Expires': time.strftime('%a, %d %b %Y %H:%M:%S', time.gmtime(made + 5)), 'Access-Control-Allow-Origin': '*'}  # without its time zone, like the real one
+        h = {'Cache-Control': 'public, max-age=5', 'Last-Modified': time.strftime('%A, %d-%b-%Y %H:%M:%S GMT+0000', time.gmtime(made)), 'Access-Control-Allow-Origin': '*'}  # the real one's own form
+        if made == now or kind[3]: h['Expires'] = time.strftime('%a, %d %b %Y %H:%M:%S', time.gmtime(now + 5))  # only on a new copy, or wrong: the list for a time control always claims to be new
         return ('application/x-chess-pgn', '\n\n'.join(g['pgn'].strip() for g in reversed(games)), h) if kind[2] else ('application/json', json.dumps({'games': games}), h)
 
 

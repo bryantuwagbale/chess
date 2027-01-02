@@ -40,8 +40,9 @@ function written(pgn, u) {
   const how = T('Termination'), kind = T('Result') === '1/2-1/2' ? 'd' : (T('Result') === '1-0') === w ? 'w' : /on time/.test(how) ? 't' : /abandon/.test(how) ? 'a' : 'l', c = T('TimeControl'), [base, more] = c.split('+'), secs = +base + 40 * (more || 0);
   return { id: link(pgn), pgn, end: Date.parse(`${T('EndDate').replace(/\./g, '-')}T${T('EndTime').slice(0, 8)}Z`) || Date.now(), tc: /\//.test(c) ? 'daily' : secs < 180 ? 'bullet' : secs < 600 ? 'blitz' : 'rapid', clock: c, kind, vs: T(w ? 'Black' : 'White'), vr: +T(w ? 'BlackElo' : 'WhiteElo') || 0, n: half(pgn) };
 }
-// When the copy in an answer was made: it is good for a few seconds (max-age) and says when those end, without its time zone.
-const born = r => { const t = Date.parse((r.headers.get('Expires') || '').replace(/\s*(GMT)?$/, ' GMT')); return t ? Math.min(Date.now(), t - 1000 * (/max-age=(\d+)/.exec(r.headers.get('Cache-Control') || '') || [0, 0])[1]) : Date.now(); };
+// When the copy in an answer was made. Last-Modified says so, in a form of its own: "Saturday, 02-Jan-2027 06:09:16 GMT+0000". Expires is only there
+// on a new copy, and the list for a time control has a new one on an old copy, so it says nothing. 0: unknown, which counts as old.
+const born = r => { const m = /(\d{1,2})[- ](\w{3})[- ](\d{4}) (\d\d):(\d\d):(\d\d)/.exec(r.headers.get('Last-Modified') || ''), k = m ? 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[2]) / 3 : -1; return k < 0 ? 0 : Math.min(Date.now(), Date.UTC(m[3], k, m[1], m[4], m[5], m[6])); };
 export async function get(path, u, since = 0) {
   const r = await fetch(`${API}${encodeURIComponent(u)}/games/${path}`, { cache: 'no-cache' }); if (r.status === 404 || r.status === 410) throw new Error('nouser'); if (!r.ok) throw new Error('offline');
   const L = path.endsWith('/pgn') ? (await r.text()).split(/\n\s*\n(?=\[Event )/).map(t => written(t, u)) : ((await r.json()).games || []).filter(g => g.end_time * 1000 >= since).map(g => listed(g, u)); return { list: L.filter(e => e && e.end >= since), at: born(r) };
@@ -106,8 +107,9 @@ export const sync = {
         for (const path of [m, m + '/pgn', '']) {
           const a = path || speed(this.all()); if (!a || (!force && at[a] > t - KEPT)) continue; // the same copy as last time
           let r; try { r = await get(a, u, path === m ? 0 : week()); } catch (e) { if (path === m) throw e; continue; } if (me() !== u) return; // the name changed while this was loading
-          // A copy older than KEPT was checked again just now, and there was nothing new. When you asked for this look, the other addresses get a say too.
-          const made = r.at > t - KEPT; at[a] = made ? r.at : at[a] > t - KEPT ? at[a] : t; now = force ? made && r.at > t - 2e3 : at[a] > t - 10e3;
+          // A month's copy older than KEPT was checked again just now, and there was nothing new. When you asked for this look, the other addresses get a
+          // say too. The list for a time control is different: an old copy of it can miss your last game (measured January 2027), so it proves nothing.
+          const made = r.at > t - KEPT; if (made) at[a] = r.at; else if (!path) delete at[a]; else if (!(at[a] > t - KEPT)) at[a] = t; now = force ? made && r.at > t - 10e3 : at[a] > t - 10e3;
           const x = this.saved(), whole = x && x.oldest && month(x.at) === m; // whole: nothing is missing between the last look and this one
           this.add(u, r.list, { at: t, born: Object.fromEntries(Object.entries(at).filter(([, v]) => v > t - KEPT)), oldest: whole ? x.oldest.slice(-7) : m });
           st.list = 'ok'; const top = this.games()[0]; if (had && top && !known.has(top.id) && !this.done(top)) { this.tell('list'); this.now(top.id); } // you just played this one
@@ -167,7 +169,7 @@ export const sync = {
     try {
       for (; ;) {
         const u = me(), list = this.pending(); this.st.left = list.length;
-        const X = this.extra().filter(e => !skip.has(e.id)), e = this.keen ? X[0] || list[0] : list[0] || X[0]; if (my !== token || !u || !e) break;
+        const X = this.extra().filter(e => !skip.has(e.id)), e = this.keen && !first ? X[0] || list[0] : list[0] || X[0]; if (my !== token || !u || !e) break;
         const x = source(e.pgn, store.doc('reviews', e.rid), u); if (!x) { skip.add(e.id); continue; } const { g, f } = x;
         this.st.cur = e.id; this.st.p = 0; this.tell(); const t0 = Date.now(); let a = null; paused = document.hidden;
         try { a = await analyse(g.start, g.moves.map(m => m.uci), f.me, { elo: f.elo, src: { vs: f.vs, d: f.d }, stop: () => my !== token, onStep: p => { if (my === token) { this.st.p = p; this.tell('step'); } } }); }
