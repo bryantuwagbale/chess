@@ -11,6 +11,7 @@ const move = (k, name, text, score) => h('div', { class: 'n-move' }, badge(k), h
 const line = (ic, t, end) => h('div', { class: 'n-line' }, icon(ic), h('span', {}, t), end);
 // n: counts up. d: the day it shipped. go: where "Show me" leads (GO in app.js). art: a small picture, made of real parts of the app.
 export const NEWS = [
+  { n: 14, d: '2027-01-02', t: 'Are you getting better?', x: 'Climb now counts the mistakes you repeat, next to the 10 games before. Each game review says it for that game too.', go: 'climb', art: () => [line('query_stats', 'Left a piece to be taken', h('b', {}, '5/10'))] },
   { n: 13, d: '2027-01-02', t: 'How strong you played', x: 'Every game review now gives both players a rating for that one game. It sits under the accuracy.', go: 'review', art: () => [line('query_stats', 'Played like 850')] },
   { n: 12, d: '2027-01-02', t: 'Knight forks', x: 'Train has a new set: find the square where your knight attacks two big pieces at once. Choose it in the menu at the top.', go: 'fork', art: () => [line('chess_knight', 'Knight forks')] },
   { n: 11, d: '2027-01-02', t: 'Why a sacrifice works', x: 'When a move gives up a piece, the app now shows the trap behind it. You see what happens if they take, with an arrow for the next move.', go: 'review', art: () => [line('chess_knight', 'If their king takes, you win the queen')] },

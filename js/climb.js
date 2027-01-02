@@ -9,6 +9,7 @@ import { datePicker, setDate } from './menu.js';
 import { news } from './news.js';
 import { tally, myAcc, V } from './analysis.js';
 import { countUp } from './motion.js';
+import { habits, HABITS } from './habits.js';
 import { celebrate, canBuzz, preview, tactile } from './feel.js';
 const FEELS = [['move', 'Move'], ['capture', 'Capture'], ['castle', 'Castle'], ['promote', 'Promote'], ['check', 'Check'], ['pin', 'Pin'], ['fork', 'Fork'], ['mate', 'Mate']];
 const START_LV = { safe: 560, free: 560, force: 640, plan: 600 }; // where each level starts on a new phone
@@ -83,6 +84,12 @@ function ccCard(P, cc, st) {
 
 // The settings are made once per visit. After that they only follow the values, so a switch slides over instead of being swapped for a
 // new one, and a question about your backup stays until you answer it.
+// The same mistakes, counted over your games: the clearest sign that a review helped.
+function repeats() {
+  const H = habits(store.list('reviews')); if (!H.length) return null; const { n, m } = H[0], all = m >= 10;
+  return h('section', { class: 'repeats' }, h('h2', {}, 'Mistakes you repeat ', info('habits')), h('div', { class: 'bars' }, H.map(x => h('div', { class: 'hbar' }, h('span', {}, HABITS[x.k].t, all ? h('small', {}, `${x.was} in the 10 before`) : null), h('i', { style: `--w:${Math.round(100 * x.now / n)}%` }), h('b', {}, `${x.now}/${n}`)))),
+    h('p', { class: 'small' }, `In how many of your last ${n} reviewed games it cost you. ${all ? 'A change of 1 to 3 games can be luck. 4 or more means something.' : `After ${20 - n - m} more you can compare.`}`));
+}
 const settings = () => h('section', { class: 'set' }, h('h2', {}, 'Settings'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'snd', onchange: e => store.pref('sound', e.target.checked) }), h('span', {}, 'Sounds', h('small', {}, 'Moves, captures, checks, pins, forks and answers. Follows the silent switch.'))),
     canBuzz ? h('label', { class: 'check' }, h('input', { type: 'checkbox', switch: '', id: 'hap', onchange: e => store.pref('haptics', e.target.checked) }), h('span', {}, 'Haptics', h('small', {}, navigator.vibrate ? 'A different buzz for each kind of move.' : 'A tap you can feel on the board and buttons.'))) : null,
@@ -122,7 +129,7 @@ export const climb = {
         h('p', {}, !t ? 'Your rating now shows your real level.' : l === 0 ? `You lost none of the ${w + d} you finished. Right now the clock is the opponent.` : gap === Infinity ? 'Half your games are decided by walking away. Your rating says very little about your chess.' : `At that rate your rating sits ${gap > 250 ? 'well over 200' : 'about ' + gap} points under the level you play at when you finish games.`)) : null,
       R.length ? h('section', { class: 'wide-chart' }, line, h('details', { open: !!box.querySelector('.wide-chart details[open]') }, h('summary', {}, 'See or fix the numbers'), h('table', {}, h('tbody', {}, [...R].reverse().slice(0, 30).map(r => h('tr', {}, h('td', {}, mon(at(r.d))), h('td', { class: 'n' }, String(r.r)), h('td', {}, r.cc ? h('span', { class: 'small' }, 'Chess.com') : h('button', { type: 'button', class: 'plain', 'data-id': r.id, 'aria-label': `Remove ${r.r} from ${mon(at(r.d))}`, onclick: () => store.del('ratings', r.id) }, 'Remove')))))))) : null,
       cc && cc.games.length ? null : h('section', {}, h('form', { class: 'two', onsubmit: e => { e.preventDefault(); const v = parseInt($('#rnow').value, 10); if (!(v >= 100 && v <= 3200)) { $('#rmsg').textContent = 'Type a rating between 100 and 3200.'; return; } $('#rnow').value = ''; $('#rnow').blur(); store.put('ratings', Date.now().toString(36), { d: today(), t: Date.now(), r: v }); } }, h('label', { class: 'field' }, h('span', {}, start ? 'No Chess.com? Type your rapid rating' : 'Rapid rating today'), h('input', { id: 'rnow', type: 'number', inputmode: 'numeric', min: 100, max: 3200, placeholder: last ? String(last.r) : '480' })), h('button', { type: 'submit', class: 'main' }, 'Save')), h('p', { class: 'small', id: 'rmsg', role: 'status' }, '')),
-      games(),
+      games(), repeats(),
       S.reps ? h('section', {}, h('h2', {}, 'The four questions ', info('scores')), h('div', { class: 'bars' }, TYPES.map(k => { const a = S.hist[k].slice(-20), v = a.length ? Math.round(100 * a.reduce((x, y) => x + y, 0) / a.length) : 0; return h('div', { class: 'hbar' }, h('span', {}, Q[k][0]), h('i', { style: `--w:${v}%` }), h('b', {}, a.length ? v + '%' : 'new')); })), h('p', { class: 'small' }, `First-try score over your last 20 of each. ${count(S.reps, 'position')} so far.`),
         h('h3', {}, 'Your level ', info('level')), h('div', { class: 'levels' }, TYPES.map(k => { const d = S.lv[k] - START_LV[k]; return h('div', {}, h('span', {}, Q[k][0]), h('b', {}, String(S.lv[k])), h('small', {}, d ? `${d > 0 ? 'up' : 'down'} ${Math.abs(d)} since you started` : 'where you started')); }))) : null,
       set].filter(Boolean));

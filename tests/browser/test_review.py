@@ -46,6 +46,9 @@ if k:
     check(ph.until("() => document.querySelectorAll('#review .face img').length", 3000) == 1, 'a profile picture shows for the player who has one', None)
     ph.wait(900); like = ph.js("() => [...document.querySelectorAll('#review .like')].map(e => e.textContent)"); note = ph.text('#review .like-note')
     check(len(like) == 2 and all(re.fullmatch(r'\u2013|[\d,]*[05]0', x) for x in like) and 'Your real rating was' in note, 'both players get a rating for this one game, next to the real one', [like, note])
+    ph.js("() => Promise.all([import('./js/store.js'), import('./js/review.js')]).then(([{ store }]) => { for (let i = 0; i < 20; i++) store.put('reviews', 'hab' + i, { t: 1 + i, d: '2026-01-01', vs: 'opp1', me: 'w', res: 'l', mv: 'd2d4', fv: 2, cl: 'X', acc: [60, 60], tp: [{ i: 0, cause: 'guard', drop: 30 }] }); })")
+    ph.tap_el(p.locator('#review .back'), 900); p.locator('#cclist .row').nth(k - 1).click(); ph.wait(900); hab = ph.text('#review .habit')
+    check(re.search(r'It happened in \d+ of (your last 10 reviewed games|the 10 reviewed games up to this one)\.', hab) and 'the 10 before' in hab, 'a review says if its mistake is getting rarer', hab)
     # the way back stays on screen, below the band iOS blurs (98 px), and works from down there
     TOPBAR = "() => { const b = document.querySelector('#review .back').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return [Math.round(b.top), Math.round(b.bottom), !!e.closest('.back')]; }"
     rest = ph.js(TOPBAR); ph.js("() => scrollTo(0, 600)"); ph.wait(300); down = ph.js(TOPBAR)

@@ -322,6 +322,10 @@ def climb(w):
     # your games: twenty reviews, better than before and worse than before; the four questions and your levels
     for what, a in (('better', [71, 58]), ('worse', [58, 71])):
         w.screen(f'your games, {what}', lambda: w.keep("for (let i = 0; i < 20; i++) store.put('reviews', 'v' + i, { t: 1e12 - i, d: '2026-05-13', vs: 'opp1', me: 'w', res: 'l', tp: [], fv: 2, cl: i < 10 ? (x[0] > x[1] ? 'X' : 'XGXGXGXGXGXGXGXGXGXGXGX') : 'XGXGXGX', acc: [x[i < 10 ? 0 : 1], 70] }); store.pref('seenBest', x[0])", a), 'compared with the 10 before')
+    # the mistakes you repeat: fewer than the ten before, and too few games to compare
+    HAB = "for (let i = 0; i < 20; i++) { if (i >= x) { store.del('reviews', 'v' + i); continue; } store.put('reviews', 'v' + i, { t: 1e12 - i, d: '2026-05-13', vs: 'opp1', me: 'w', res: 'l', mv: 'd2d4', tp: (i < 10 ? i < 3 : i < 19) ? [{ i: 0, cause: 'guard', drop: 30 }, { i: 0, cause: 'mate', drop: 20 }] : [], fv: 2, cl: 'X', acc: [70, 70] }); } store.pref('seenBest', x)"
+    w.screen('mistakes you repeat', lambda: w.keep(HAB, 20), '9 in the 10 before'); got = w.js("() => [...document.querySelectorAll('.repeats .hbar b')].map(e => e.textContent)"); check(got == ['3/10', '3/10', '0/10'], 'Climb: each habit has its number of games', got)
+    w.about('habits', 'This counts games'); w.screen('mistakes you repeat, few games', lambda: w.keep(HAB, 7), 'After 13 more'); w.keep(HAB, 20)
     w.screen('the four questions', lambda: w.keep("for (let i = 0; i < 24; i++) ['safe', 'free', 'force', 'plan'].forEach((t, k) => store.act({ k: 'rep', id: 'made' + i, t, r: 1800, ok: k > 1 ? 1 : i % 3 ? 0 : 1 }))"), 'since you started')
     w.about('scores', 'How often you solved'); w.about('level', 'The difficulty you work at')
     # backup
